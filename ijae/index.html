@@ -334,7 +334,13 @@ function renderMomCard(){
 }
 function subjProg(w,d){ const st=stepsFor(d,w); const ds=S.days[dk(w,d)]||{checks:{}}; const o={eng:[0,0],math:[0,0]}; st.forEach(x=>{ o[x[1]][1]++; if(ds.checks&&ds.checks[x[0]]) o[x[1]][0]++; }); return o; }
 function bigRing(p,done){ const r=34,c=2*Math.PI*r; return `<svg class="bigring" viewBox="0 0 84 84"><circle cx="42" cy="42" r="${r}" fill="none" stroke="#ece7df" stroke-width="9"/><circle cx="42" cy="42" r="${r}" fill="none" stroke="${done?'#16a34a':'#22305a'}" stroke-width="9" stroke-linecap="round" stroke-dasharray="${c}" stroke-dashoffset="${c*(1-p/100)}" transform="rotate(-90 42 42)"/><text x="42" y="${done?40:47}" text-anchor="middle" font-size="${done?14:18}" font-weight="800" fill="#1d2433">${done?'완성':p+'%'}</text>${done?'<text x="42" y="58" text-anchor="middle" font-size="16">✅</text>':''}</svg>`; }
+function hasStudy(){ return Object.values(S.days).some(ds=>ds&&(ds.vocab||ds.math||ds.gram||ds.sent||ds.cheon||ds.doneAt||ds.wv)); }
 function renderPayCard(){
+  if(!hasStudy() && Date.now()>LAUNCH.getTime()+86400000) return `<div class="card" style="background:#eef2ff;border-color:#c7d2fe"><h3>📱 이 기기에는 이재 공부 기록이 없어요</h3>
+   <div class="small" style="margin-top:6px;line-height:1.7">적립금·진행률은 <b>이재가 공부한 기기(크롬북)</b>에 저장돼서, 다른 기기에서 열면 0원으로 보여요.<br>
+   👨 <b>아빠·엄마</b>: 아래 <b>🔒 관리</b> 탭 → 「관리 코드로 보기」 → 이재 카톡 보고 맨 아래 '관리 코드'를 붙여넣으면 이재 기록이 그대로 보여요.<br>
+   👦 <b>이재</b>: 예전 주소(claude.ai)에서 [기록] 탭 → 「백업 코드 복사」 → 여기 [기록] 탭 → 「백업 불러오기」로 옮겨 오세요.</div>
+   <div class="row" style="margin-top:8px"><button class="btn sm" data-goto-tab="admin">🔒 관리 탭 열기</button><button class="btn sm ghost" data-goto-tab="rec">기록 탭(백업 불러오기)</button></div></div>`;
   const t=payTotals(); const tw=T.w, td=T.d; const p=dayProgress(tw,td); const tp=dayPay(tw,td); const done=!!(tp&&tp.doneOnTime);
   const sp=subjProg(tw,td); const st=stepsFor(td,tw); const left=st.length-st.filter(x=>(S.days[dk(tw,td)]||{checks:{}}).checks[x[0]]).length;
   const we=isWeekend(dateOf(tw,td));
@@ -433,9 +439,10 @@ function selector(){
 }
 
 function renderToday(){
+  const moved = !/github\.io$/.test(location.hostname) && location.protocol!=='file:' ? `<div class="card" style="background:#fff7ed;border-color:#fdba74"><b>🚚 공부 앱 주소가 바뀌었어요</b><div class="small" style="margin-top:4px;line-height:1.7">새 주소: <b>saenarachild-crypto.github.io/korean-class/ijae/</b><br>이재: 여기서 [기록] 탭 → 「백업 코드 복사」 → 새 주소 [기록] 탭 → 「백업 불러오기」. 옮긴 뒤에는 새 주소만 쓰기!</div><a class="btn sm" style="margin-top:8px;display:inline-block" href="https://saenarachild-crypto.github.io/korean-class/ijae/" target="_blank" rel="noopener">새 주소 열기</a></div>` : '';
   if(cur.w===0&&cur.d<4) cur.d=4;
   const wd=weekData(cur.w), plan=D.plan[Math.max(0,cur.w-1)], p=dayProgress(cur.w,cur.d);
-  let h=renderPayCard()+`<div class="card">${selector()}</div>`;
+  let h=moved+renderPayCard()+`<div class="card">${selector()}</div>`;
   h+=`<div class="card"><div class="row" style="flex-wrap:nowrap;gap:12px">${ring(p)}<div><h2>${wname(cur.w)} · ${cur.w===0?(cur.d<=5?['','','','','목','금'][cur.d]+'요일 · 천일문 '+esc(((wd&&wd.days[cur.d-1])||{cheon:{}}).cheon.unit||''):'보충·휴식'):DAYNAME[cur.d]}</h2><div class="sub">${fmt(dateOf(cur.w,cur.d))} · 영어: ${esc(cur.w===0?D.plan0:plan.eng)}<br>수학: ${esc(plan.math)}</div></div></div></div>`;
   if(!wd){ return h+`<div class="notice">📦 ${cur.w}주차 교재·테스트는 아직 준비 중입니다. 매주 테스트 결과를 반영해 다음 주차 자료가 추가됩니다.</div>`; }
   if(cur.w===0&&cur.d<=5) h+=`<div class="notice">🚀 준비 주간: 천일문 <b>${esc((wd.days[cur.d-1].cheon||{}).unit)}</b>로 구문 공부의 기초를 잡는 날이에요. 월요일부터 Unit 01이 시작됩니다.</div>`+renderStudyDay(wd.days[cur.d-1]);
@@ -904,6 +911,27 @@ function renderAdmin(){
   <div class="stats" style="margin-top:8px"><div class="stat"><b>${avg('vocab')}</b><span>단어</span></div><div class="stat"><b>${avg('gram')}</b><span>구문</span></div><div class="stat"><b>${avg('math')}</b><span>수학A</span></div><div class="stat"><b>${avg('sent')}</b><span>해석</span></div></div>
   <div class="card"><h3>💰 적립금</h3><div class="rule">이재 누적 <b>${wonAbs(sn.pay.all)}</b> · 달별 ${sn.pay.m.map((x,i)=>`${i+1}달 ${wonAbs(x)}`).join(' / ')} (한 달 최대 150,000)</div>
    <div class="rule">엄마 누적 <b>${wonAbs(sn.mom.all)}</b> · 주별 ${sn.mom.wk.map((x,i)=>x?`${i===0?'준비':i+'주'} ${wonAbs(x)}`:'').filter(Boolean).join(' / ')||'–'} (한 주 최대 150,000)</div></div>`;
+  // 엄마 확인 현황
+  { const today=ymd(new Date()); const wd=D2.filter(x=>x.dow>0&&x.dow<6&&x.d<=5&&x.date<=today).slice(-10);
+    const ontime=x=>{ if(!x.mom||!x.mom.at) return false; const dl=new Date(x.date+'T00:00:00'); dl.setDate(dl.getDate()+1); dl.setHours(2,0,0,0); return x.mom.at<=dl.getTime(); };
+    const ft2=t=>{ const z=new Date(t); return String(z.getHours()).padStart(2,'0')+':'+String(z.getMinutes()).padStart(2,'0'); };
+    const curW=(D2.filter(x=>x.date<=today).slice(-1)[0]||{w:0}).w; const tw=wd.filter(x=>x.w===curW);
+    const chk=tw.filter(ontime).length, due=tw.filter(x=>x.date<today||x.mom).length;
+    const accs=wd.filter(x=>x.mom&&x.mom.n).map(x=>x.mom.o/x.mom.n*100); const acc=accs.length?Math.round(accs.reduce((p,c)=>p+c,0)/accs.length):null;
+    const mw=(sn.mom.wk||[])[curW]||0;
+    const bars=wd.map(x=>{ const ok=ontime(x); const late=x.mom&&!ok; const pct=x.mom&&x.mom.n?Math.round(x.mom.o/x.mom.n*100):0; const isT=x.date===today&&!x.mom;
+      const col=ok?'#b5485d':(late?'#f0a3b3':'#e5e7eb'); const hgt=x.mom?Math.max(14,pct):(isT?6:100);
+      return `<div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;min-width:0">
+        <div class="small" style="font-weight:700;color:${ok?'#9d174d':(isT?'#6b7280':'#b91c1c')}">${x.mom?x.mom.o+'/'+x.mom.n:(isT?'대기':'✕')}</div>
+        <div style="height:90px;width:100%;max-width:34px;display:flex;align-items:flex-end;background:#faf5f7;border-radius:8px;overflow:hidden"><div style="width:100%;height:${hgt}%;background:${x.mom?col:(isT?'#e5e7eb':'repeating-linear-gradient(45deg,#fee2e2,#fee2e2 4px,#fff 4px,#fff 8px)')}"></div></div>
+        <div class="small">${x.date.slice(5).replace('-','/')}</div><div class="small">${'일월화수목금토'[x.dow]}${x.done?' ✅':''}</div>
+        <div class="small" style="color:#6b7280">${x.mom?ft2(x.mom.at):''}</div></div>`; }).join('');
+    h+=`<div class="card"><h3>👩 엄마 확인 현황</h3>
+     <div class="stats" style="margin-top:6px"><div class="stat"><b style="color:${chk<due?'#b91c1c':'#9d174d'}">${chk}/${Math.max(due,chk)}</b><span>이번 주 제때 확인</span></div><div class="stat"><b>${acc==null?'–':acc+'%'}</b><span>이재 정답률(엄마 질문)</span></div><div class="stat"><b>${wonAbs(mw)}</b><span>엄마 이번 주 적립금</span></div></div>
+     <div class="mo"><div class="row" style="justify-content:space-between"><span>엄마 이번 주 적립금</span><span><b>${wonAbs(mw)}</b> / 150,000</span></div><div class="tr"><i style="width:${Math.max(0,Math.min(100,mw/1500))}%;background:linear-gradient(90deg,#f0a3b3,#b5485d)"></i></div></div>
+     <div class="small" style="margin-top:10px">평일별 엄마 확인 — 막대 높이 = 이재가 엄마 질문에 맞힌 비율 · 진한 분홍 = 그날(다음날 새벽 2시 전) 확인 · 연한 분홍 = 늦게 확인 · 빗금 = 확인 안 함 · ✅ = 이재 완성</div>
+     <div style="display:flex;gap:6px;margin-top:8px;align-items:flex-end">${bars||'<div class="small">아직 기록이 없어요</div>'}</div>
+     ${wd.some(x=>x.done&&!ontime(x)&&x.date<today)?`<div class="small" style="margin-top:8px;color:#b91c1c">⚠️ 이재는 완성했는데 엄마 확인이 빠진 날: ${wd.filter(x=>x.done&&!ontime(x)&&x.date<today).map(x=>x.date.slice(5).replace('-','/')).join(', ')}</div>`:''}</div>`; }
   // daily time bars
   const maxT=Math.max(14400,...D2.map(x=>x.tm?x.tm.e+x.tm.m:0));
   h+=`<div class="card"><h3>⏱ 하루 공부 시간 (자동 기록)</h3><div class="small">초록 = 수학, 파랑 = 영어 · 세로선 = 4시간 목표</div>${D2.slice(-21).map(x=>{ const m=x.tm?x.tm.m:0,e=x.tm?x.tm.e:0; return `<div class="row" style="flex-wrap:nowrap;margin-top:5px;gap:6px"><span class="small" style="width:64px;flex:none">${fmt(new Date(x.date+'T00:00:00'))}</span><div style="flex:1;position:relative;height:14px;background:#f1ede6;border-radius:4px;overflow:hidden"><i style="position:absolute;left:0;top:0;bottom:0;width:${m/maxT*100}%;background:#13856b"></i><i style="position:absolute;left:${m/maxT*100}%;top:0;bottom:0;width:${e/maxT*100}%;background:#2f6fdb"></i><i style="position:absolute;left:${14400/maxT*100}%;top:0;bottom:0;width:2px;background:#1d2433"></i></div><span class="small" style="width:70px;flex:none;text-align:right">${hm(m+e)}</span></div>`; }).join('')}</div>`;
@@ -941,6 +969,7 @@ let tmr=null, tmrStart=0;
 function bind(){
   document.querySelectorAll('[data-w]').forEach(b=>b.onclick=()=>{cur.w=+b.dataset.w; QZ=null; render(true);});
   document.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{cur.d=+b.dataset.d; QZ=null; render(true);});
+  document.querySelectorAll('[data-goto-tab]').forEach(b=>b.onclick=()=>{ tab=b.dataset.gotoTab; QZ=null; render(true); });
   document.querySelectorAll('[data-goto]').forEach(b=>b.onclick=()=>{ const [w,d]=b.dataset.goto.split('-').map(Number); cur.w=w; cur.d=d; tab='today'; QZ=null; render(true); });
   document.querySelectorAll('[data-chk]').forEach(b=>b.onclick=()=>{ const id=b.dataset.chk; setCheck(id,!DS().checks[id]); render(); });
   document.querySelectorAll('[data-m]').forEach(td=>td.onclick=()=>td.classList.toggle('hide'));
