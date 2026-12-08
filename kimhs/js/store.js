@@ -1,0 +1,288 @@
+/* 데이터 계층: Firebase(실제) 또는 브라우저 저장(데모).
+   화면 코드는 KHS.store의 함수만 부르고, 어느 쪽인지 신경 쓰지 않습니다. */
+(function () {
+  var cfg = window.KHS_CONFIG || {};
+  var fb = cfg.firebase || {};
+  var S = {};
+  S.mode = fb.apiKey && fb.projectId ? "firebase" : "demo";
+
+  function clone(o) { return JSON.parse(JSON.stringify(o)); }
+  function nowIso() { return new Date().toISOString(); }
+  function isTeacherEmail(email) {
+    var list = cfg.teacherEmails || [];
+    for (var i = 0; i < list.length; i++) if (list[i].toLowerCase() === String(email || "").toLowerCase()) return true;
+    return false;
+  }
+
+  /* ---------------- 데모 모드 ---------------- */
+  var DEMO_KEY = "khs-demo-v4";
+  var mem = null;
+  function seed() {
+    var day = 24 * 3600 * 1000;
+    var base = Date.now();
+    function iso(offsetDays, h) { var d = new Date(base + offsetDays * day); d.setHours(h || 23, 0, 0, 0); return d.toISOString(); }
+    var classes = [
+      { id: "c1618", name: "수능 국어 A반", academy: "", schedule: "온라인", order: 1, code: "KA27" },
+      { id: "cnesK", name: "수능 국어 B반", academy: "", schedule: "온라인", order: 2, code: "KB27" },
+      { id: "cnesN", name: "인문 논술반", academy: "", schedule: "온라인", order: 3, code: "NS27" }
+    ];
+    var users = [
+      { uid: "t1", name: "김현석", email: "teacher@demo", role: "teacher", status: "active", classIds: [] },
+      { uid: "s1", name: "김하늘", role: "student", status: "active", classIds: ["c1618"], parentPhone: "010-0000-0001" },
+      { uid: "s2", name: "이도윤", role: "student", status: "active", classIds: ["c1618"], parentPhone: "" },
+      { uid: "s3", name: "박서연", role: "student", status: "active", classIds: ["c1618"], parentPhone: "" },
+      { uid: "s4", name: "최준호", role: "student", status: "active", classIds: ["c1618"], parentPhone: "" },
+      { uid: "s5", name: "정예린", role: "student", status: "active", classIds: ["c1618"], parentPhone: "" },
+      { uid: "s6", name: "오민재", role: "student", status: "active", classIds: ["cnesK"], parentPhone: "" },
+      { uid: "s7", name: "윤채원", role: "student", status: "active", classIds: ["cnesK", "cnesN"], parentPhone: "" },
+      { uid: "s8", name: "서지안", role: "student", status: "active", classIds: ["cnesN"], parentPhone: "" },
+      { uid: "s9", name: "문태오", email: "taeo@demo", role: "student", status: "pending", classIds: [], parentPhone: "", requestClass: "c1618" },
+      { uid: "s10", name: "한지우", email: "jiwoo@demo", role: "student", status: "pending", classIds: [], parentPhone: "" }
+    ];
+    users.forEach(function (u) { if (u.role === "student" && u.status === "active") u.consentAt = iso(-10, 20); });
+    var key10 = [3, 1, 4, 2, 5, 2, 3, 1, 4, 5];
+    var key17 = [2, 4, 1, 5, 3, 3, 2, 4, 1, 5, 2, 3, 4, 1, 5, 2, 3];
+    function items(key, split) {
+      var out = [];
+      for (var i = 0; i < key.length; i++) out.push({ n: i + 1, answer: key[i], area: i < split ? "독서" : "문학" });
+      return out;
+    }
+    var assignments = [
+      { id: "a1", title: "1월 1주차 주간과제", type: "omr", classIds: ["c1618", "cnesK"], week: "1월 1주차",
+        due: iso(3, 23), items: items(key10, 5), maxAttempts: 3, cooldownMin: 0, selfRequired: false,
+        files: [{ name: "문제지 PDF", url: "#" }, { name: "해설지 PDF", url: "#", afterDone: true }], videoUrl: "",
+        note: "독서 1~5번, 문학 6~10번입니다. 채점은 3번까지, 틀린 개수만 알려 줍니다." },
+      { id: "a2", title: "마침내 미니모의고사 1회", type: "omr", classIds: ["c1618", "cnesK"], week: "1월 1주차",
+        due: iso(1, 23), items: items(key17, 9), maxAttempts: 3, cooldownMin: 0, selfRequired: true,
+        files: [{ name: "문제지 PDF", url: "#" }, { name: "해설지 PDF", url: "#", afterDone: true }], videoUrl: "",
+        note: "채점 후 셀프해설지를 써야 제출이 끝납니다." },
+      { id: "a3", title: "개념 강의 1강 · 현대시 개념어", type: "video", classIds: ["c1618", "cnesK"], week: "1월 1주차",
+        due: iso(4, 23), items: [], files: [{ name: "강의 필기본 PDF", url: "#" }], videoUrl: "",
+        note: "강의를 끝까지 보고 '다 봤어요'를 누르세요." },
+      { id: "a4", title: "3월 1주차 논술 답안 · 요약하기", type: "essay", classIds: ["cnesN"], week: "1월 1주차",
+        due: iso(5, 23), items: [], files: [{ name: "제시문·논제 PDF", url: "#" }], videoUrl: "",
+        note: "제시문 (가)의 핵심 주장을 400자 안팎으로 요약하세요.", minChars: 300 },
+      { id: "a0", title: "12월 4주차 주간과제", type: "omr", classIds: ["c1618"], week: "12월 4주차",
+        due: iso(-4, 23), items: items(key10, 5), maxAttempts: 3, cooldownMin: 0, selfRequired: false,
+        files: [], videoUrl: "", note: "" }
+    ];
+    function att(answers, key) {
+      var wrong = [];
+      for (var i = 0; i < key.length; i++) if (answers[i] !== key[i]) wrong.push(i + 1);
+      return { at: iso(-1, 21), answers: answers, wrong: wrong, score: Math.round((key.length - wrong.length) / key.length * 100) };
+    }
+    var submissions = [
+      { id: "a1_s1", aid: "a1", uid: "s1", attempts: [att([3, 1, 4, 2, 5, 2, 3, 1, 4, 5], key10)], done: true, doneAt: iso(-1, 21) },
+      { id: "a1_s2", aid: "a1", uid: "s2", attempts: [att([3, 2, 4, 2, 1, 2, 3, 1, 4, 5], key10), att([3, 1, 4, 2, 1, 2, 3, 1, 4, 5], key10)], done: false },
+      { id: "a1_s6", aid: "a1", uid: "s6", attempts: [att([3, 1, 4, 2, 5, 1, 3, 1, 4, 5], key10)], done: false },
+      { id: "a2_s3", aid: "a2", uid: "s3", attempts: [att([2, 4, 1, 5, 3, 3, 2, 4, 1, 5, 2, 3, 4, 1, 5, 2, 3], key17)], done: true, doneAt: iso(-1, 22),
+        self: { summary: "독서는 시간 안에 풀었고 문학 〈보기〉 문항에서 오래 걸렸다.", items: {}, plan: "문학 〈보기〉 문항을 하루 2개씩 풀기" } },
+      { id: "a2_s4", aid: "a2", uid: "s4", attempts: [att([2, 4, 1, 5, 3, 1, 2, 4, 1, 5, 2, 3, 4, 2, 5, 2, 3], key17)], done: false },
+      { id: "a0_s1", aid: "a0", uid: "s1", attempts: [att([3, 1, 4, 2, 5, 2, 3, 1, 4, 5], key10)], done: true, doneAt: iso(-5, 21) },
+      { id: "a0_s2", aid: "a0", uid: "s2", attempts: [att([3, 1, 4, 2, 5, 2, 3, 2, 4, 5], key10)], done: true, doneAt: iso(-5, 21) },
+      { id: "a4_s8", aid: "a4", uid: "s8", attempts: [], done: true, doneAt: iso(-1, 20),
+        essay: { text: "제시문 (가)는 개인의 자유가 공동체의 규범과 충돌할 때 …(예시 답안)", chars: 320 } }
+    ];
+    var A = ["c1618", "cnesK"], N = ["cnesN"], ALL = ["c1618", "cnesK", "cnesN"];
+    var lectures = [
+      { id: "l1", series: "개념 강의", order: 1, title: "1강 · 현대시 개념어 (화자·정서·태도)", classIds: A, videoUrl: "", minutes: 38, files: [{ name: "필기본 PDF", url: "#" }], note: "강의를 보며 필기본 빈칸을 채우세요.", at: iso(-6, 10) },
+      { id: "l2", series: "개념 강의", order: 2, title: "2강 · 고전시가 개념어 (시상 전개)", classIds: A, videoUrl: "", minutes: 41, files: [{ name: "필기본 PDF", url: "#" }], note: "", at: iso(-3, 10) },
+      { id: "l3", series: "개념 강의", order: 3, title: "3강 · 독서 지문 구조 읽기", classIds: A, videoUrl: "", minutes: 45, files: [], note: "", at: iso(-1, 10) },
+      { id: "l4", series: "주간과제 해설", order: 1, title: "1월 1주차 주간과제 해설", classIds: A, videoUrl: "", minutes: 25, files: [], note: "채점을 끝낸 뒤에 보세요.", at: iso(-1, 12) },
+      { id: "l5", series: "논술 기본 원리", order: 1, title: "1강 · 요약은 '주장+근거'만 남기기", classIds: N, videoUrl: "", minutes: 33, files: [{ name: "제시문 PDF", url: "#" }], note: "", at: iso(-4, 10) }
+    ];
+    var materials = [
+      { id: "m1", kind: "교재", order: 1, title: "2027 수능 국어 개념 교재 1권", classIds: A, url: "#", note: "구글 드라이브 PDF", at: iso(-7, 10) },
+      { id: "m2", kind: "교재", order: 2, title: "간쓸개 1권 (주간과제 지문)", classIds: A, url: "#", note: "", at: iso(-7, 10) },
+      { id: "m3", kind: "양식", order: 1, title: "셀프해설지 양식", classIds: ALL, url: "#", note: "인쇄해서 써도 돼요.", at: iso(-7, 10) },
+      { id: "m4", kind: "교재", order: 1, title: "인문 논술 기본 원리 교재", classIds: N, url: "#", note: "", at: iso(-7, 10) },
+      { id: "m5", kind: "참고 자료", order: 1, title: "2028 수능 국어 출제 범위 정리", classIds: ALL, url: "#", note: "", at: iso(-2, 10) }
+    ];
+    var views = [
+      { id: "lec_l1_s1", kind: "lec", ref: "l1", uid: "s1", count: 2, first: iso(-5, 20), last: iso(-4, 21), done: true, doneAt: iso(-4, 21) },
+      { id: "lec_l2_s1", kind: "lec", ref: "l2", uid: "s1", count: 1, first: iso(-2, 20), last: iso(-2, 20), done: false },
+      { id: "lec_l1_s3", kind: "lec", ref: "l1", uid: "s3", count: 1, first: iso(-5, 22), last: iso(-5, 22), done: true, doneAt: iso(-5, 22) },
+      { id: "mat_m1_s1", kind: "mat", ref: "m1", uid: "s1", count: 3, first: iso(-6, 19), last: iso(-1, 19) }
+    ];
+    var questions = [
+      { id: "q1", uid: "s1", name: "김하늘", classId: "c1618", refType: "assignment", refId: "a1", refTitle: "1월 1주차 주간과제", qnum: "4", text: "4번에서 ③이 왜 틀린지 모르겠어요. 지문 3문단이랑 같은 말 아닌가요?", link: "", at: iso(-1, 22), status: "open" },
+      { id: "q2", uid: "s3", name: "박서연", classId: "c1618", refType: "lecture", refId: "l1", refTitle: "1강 · 현대시 개념어 (화자·정서·태도)", qnum: "", text: "'관조적 태도'와 '달관적 태도'는 어떻게 구별하나요?", link: "", at: iso(-3, 21), status: "answered",
+        answer: { text: "관조는 거리를 두고 바라보는 것, 달관은 거기서 더 나아가 세속의 일에 초연한 경지까지 간 것이에요. 선지에서 '달관'이 나오면 초월·체념의 근거가 시에 있는지 확인하세요.", tag: "개념", at: iso(-2, 9) }, faqId: "f1" }
+    ];
+    var faq = [
+      { id: "f1", classIds: A, refTitle: "1강 · 현대시 개념어", q: "'관조적 태도'와 '달관적 태도'는 어떻게 구별하나요?", a: "관조는 거리를 두고 바라보는 것, 달관은 거기서 더 나아가 세속의 일에 초연한 경지까지 간 것이에요. 선지에서 '달관'이 나오면 초월·체념의 근거가 시에 있는지 확인하세요.", tag: "개념", at: iso(-2, 9) }
+    ];
+    var messages = [
+      { id: "msg1", uid: "s2", from: "student", kind: "request", topic: "학습 방법", slots: "토요일 오후, 일요일 오전", text: "독서 지문을 읽는 데 시간이 너무 오래 걸려요. 상담 받고 싶어요.", at: iso(-2, 21) },
+      { id: "msg2", uid: "s2", from: "teacher", kind: "msg", text: "도윤아, 토요일 오후 3시에 15분 통화하자. 지난주 주간과제 독서 파트 풀 때 걸린 시간을 문항별로 적어 와라.", at: iso(-1, 9) },
+      { id: "msg3", uid: "s1", from: "student", kind: "msg", text: "선생님, 다음 주 과제 마감을 하루만 미룰 수 있을까요? 학교 시험이 있어요.", at: iso(0, 7) }
+    ];
+    var threads = [
+      { uid: "s2", name: "이도윤", lastAt: iso(-1, 9), lastFrom: "teacher", teacherReadAt: iso(-1, 9), studentReadAt: iso(-2, 21), open: true },
+      { uid: "s1", name: "김하늘", lastAt: iso(0, 7), lastFrom: "student", teacherReadAt: "", studentReadAt: iso(0, 7), open: false }
+    ];
+    var notes = [{ uid: "s2", text: "독서 1지문 평균 9분. 문단 요약 없이 선지부터 보는 습관. 2주 동안 문단 옆 한 줄 요약 숙제.", at: iso(-1, 9) }];
+    return { classes: classes, users: users, assignments: assignments, submissions: submissions, lectures: lectures, materials: materials,
+      views: views, questions: questions, faq: faq, messages: messages, threads: threads, notes: notes, session: null };
+  }
+  function load() { // 매번 저장소에서 다시 읽어 다른 탭의 변경을 덮어쓰지 않게 한다
+    try { var raw = window.localStorage.getItem(DEMO_KEY); if (raw) mem = JSON.parse(raw); } catch (e) { /* 저장 불가: 메모리 사용 */ }
+    if (!mem) { mem = seed(); persist(); }
+    return mem;
+  }
+  function persist() { try { window.localStorage.setItem(DEMO_KEY, JSON.stringify(mem)); } catch (e) { /* 저장 불가: 메모리에만 */ } }
+  function find(arr, k, v) { for (var i = 0; i < arr.length; i++) if (arr[i][k] === v) return arr[i]; return null; }
+  function upsert(arr, k, obj) {
+    for (var i = 0; i < arr.length; i++) if (arr[i][k] === obj[k]) { arr[i] = obj; return; }
+    arr.push(obj);
+  }
+  var demoListeners = [];
+  var demo = {
+    init: function () { load(); return Promise.resolve(); },
+    onAuth: function (cb) { demoListeners.push(cb); var d = load(); cb(d.session ? clone(find(d.users, "uid", d.session)) : null); },
+    demoLogin: function (uid) { var d = load(); d.session = uid; persist(); var u = clone(find(d.users, "uid", uid)); demoListeners.forEach(function (f) { f(u); }); return Promise.resolve(u); },
+    signIn: function () { return Promise.reject(new Error("데모 모드에서는 아래에서 학생을 골라 들어가세요.")); },
+    signOut: function () { var d = load(); d.session = null; persist(); demoListeners.forEach(function (f) { f(null); }); return Promise.resolve(); },
+    resetDemo: function () { mem = seed(); persist(); return Promise.resolve(); },
+    listClasses: function () { return Promise.resolve(clone(load().classes).sort(function (a, b) { return a.order - b.order; })); },
+    saveClass: function (c) { upsert(load().classes, "id", clone(c)); persist(); return Promise.resolve(); },
+    listUsers: function () { return Promise.resolve(clone(load().users.filter(function (u) { return u.role === "student"; }))); },
+    saveUser: function (u) { upsert(load().users, "uid", clone(u)); persist(); return Promise.resolve(); },
+    listAssignments: function (classIds) {
+      var a = load().assignments.filter(function (x) {
+        if (!classIds) return true;
+        for (var i = 0; i < x.classIds.length; i++) if (classIds.indexOf(x.classIds[i]) >= 0) return true;
+        return false;
+      });
+      return Promise.resolve(clone(a));
+    },
+    saveAssignment: function (a) { if (!a.id) a.id = "a" + Date.now(); upsert(load().assignments, "id", clone(a)); persist(); return Promise.resolve(a); },
+    deleteAssignment: function (id) { var d = load(); d.assignments = d.assignments.filter(function (x) { return x.id !== id; }); persist(); return Promise.resolve(); },
+    getSubmission: function (aid, uid) { return Promise.resolve(clone(find(load().submissions, "id", aid + "_" + uid))); },
+    listSubmissionsFor: function (aid) { return Promise.resolve(clone(load().submissions.filter(function (s) { return s.aid === aid; }))); },
+    listAllSubmissions: function () { return Promise.resolve(clone(load().submissions)); },
+    listMySubmissions: function (uid) { return Promise.resolve(clone(load().submissions.filter(function (s) { return s.uid === uid; }))); },
+    saveSubmission: function (s) { s.id = s.aid + "_" + s.uid; s.updatedAt = nowIso(); upsert(load().submissions, "id", clone(s)); persist(); return Promise.resolve(s); },
+    updateMe: function (uid, fields) { var u = find(load().users, "uid", uid); for (var k in fields) u[k] = fields[k]; persist(); return Promise.resolve(); }
+  };
+  // 강의·자료·질문·상담: 같은 모양의 함수들
+  function dList(name, pred) { return Promise.resolve(clone((load()[name] || []).filter(pred || function () { return true; }))); }
+  function dSave(name, key, prefix) { return function (o) { if (!o[key]) o[key] = prefix + Date.now() + Math.floor(Math.random() * 1000); var d = load(); d[name] = d[name] || []; upsert(d[name], key, clone(o)); persist(); return Promise.resolve(o); }; }
+  function dDel(name) { return function (id) { var d = load(); d[name] = d[name].filter(function (x) { return x.id !== id; }); persist(); return Promise.resolve(); }; }
+  function inClasses(ids) { return function (x) { if (!ids) return true; for (var i = 0; i < x.classIds.length; i++) if (ids.indexOf(x.classIds[i]) >= 0) return true; return false; }; }
+  function byUid(uid) { return function (x) { return x.uid === uid; }; }
+  demo.listLectures = function (ids) { return dList("lectures", inClasses(ids)); };
+  demo.saveLecture = dSave("lectures", "id", "l");
+  demo.deleteLecture = dDel("lectures");
+  demo.listMaterials = function (ids) { return dList("materials", inClasses(ids)); };
+  demo.saveMaterial = dSave("materials", "id", "m");
+  demo.deleteMaterial = dDel("materials");
+  demo.saveView = function (v) { v.id = v.kind + "_" + v.ref + "_" + v.uid; return dSave("views", "id", "v")(v); };
+  demo.listMyViews = function (uid) { return dList("views", byUid(uid)); };
+  demo.listAllViews = function () { return dList("views"); };
+  demo.saveQuestion = dSave("questions", "id", "q");
+  demo.listMyQuestions = function (uid) { return dList("questions", byUid(uid)); };
+  demo.listAllQuestions = function () { return dList("questions"); };
+  demo.listFaq = function (ids) { return dList("faq", inClasses(ids)); };
+  demo.saveFaq = dSave("faq", "id", "f");
+  demo.deleteFaq = dDel("faq");
+  demo.sendMessage = dSave("messages", "id", "msg");
+  demo.listMessages = function (uid) { return dList("messages", byUid(uid)); };
+  demo.listAllMessages = function () { return dList("messages"); };
+  demo.getThread = function (uid) { return dList("threads", byUid(uid)).then(function (a) { return a[0] || null; }); };
+  demo.listThreads = function () { return dList("threads"); };
+  demo.saveThread = function (t) { var d = load(); var cur = find(d.threads, "uid", t.uid) || {}; for (var k in t) cur[k] = t[k]; upsert(d.threads, "uid", clone(cur)); persist(); return Promise.resolve(cur); };
+  demo.getNote = function (uid) { return dList("notes", byUid(uid)).then(function (a) { return a[0] || null; }); };
+  demo.saveNote = dSave("notes", "uid", "n");
+
+  /* ---------------- Firebase 모드 ---------------- */
+  var fire = (function () {
+    var app, auth, db;
+    function loadScript(src) {
+      return new Promise(function (res, rej) {
+        var s = document.createElement("script"); s.src = src; s.onload = res; s.onerror = function () { rej(new Error("Firebase를 불러오지 못했어요: " + src)); };
+        document.head.appendChild(s);
+      });
+    }
+    var V = "10.12.5";
+    function col(name) { return db.collection(name); }
+    function byClasses(name, ids) {
+      if (!ids) return docs(col(name));
+      if (!ids.length) return Promise.resolve([]);
+      return docs(col(name).where("classIds", "array-contains-any", ids.slice(0, 10)));
+    }
+    function saveAuto(name, o) { var ref = o.id ? col(name).doc(o.id) : col(name).doc(); o.id = ref.id; return ref.set(o).then(function () { return o; }); }
+    function docs(q) { return q.get().then(function (snap) { var out = []; snap.forEach(function (d) { var o = d.data(); o.id = o.id || d.id; out.push(o); }); return out; }); }
+    return {
+      init: function () {
+        var base = "https://www.gstatic.com/firebasejs/" + V + "/";
+        return loadScript(base + "firebase-app-compat.js")
+          .then(function () { return loadScript(base + "firebase-auth-compat.js"); })
+          .then(function () { return loadScript(base + "firebase-firestore-compat.js"); })
+          .then(function () { app = firebase.initializeApp(fb); auth = firebase.auth(); db = firebase.firestore(); });
+      },
+      onAuth: function (cb) {
+        auth.onAuthStateChanged(function (fu) {
+          if (!fu) { cb(null); return; }
+          var ref = col("users").doc(fu.uid);
+          ref.get().then(function (snap) {
+            if (snap.exists) { var u = snap.data(); u.uid = fu.uid; cb(u); return; }
+            var teacher = isTeacherEmail(fu.email);
+            var nu = { uid: fu.uid, name: fu.displayName || "", email: fu.email || "", role: teacher ? "teacher" : "student",
+              status: teacher ? "active" : "pending", classIds: [], parentPhone: "", createdAt: nowIso() };
+            return ref.set(nu).then(function () { cb(nu); });
+          }).catch(function (e) { cb({ uid: fu.uid, error: String(e.message || e) }); });
+        });
+      },
+      signIn: function () { var p = new firebase.auth.GoogleAuthProvider(); p.setCustomParameters({ prompt: "select_account" }); return auth.signInWithPopup(p).catch(function () { return auth.signInWithRedirect(p); }); },
+      signOut: function () { return auth.signOut(); },
+      demoLogin: function () { return Promise.reject(new Error("실제 모드입니다.")); },
+      resetDemo: function () { return Promise.resolve(); },
+      listClasses: function () { return docs(col("classes")).then(function (a) { return a.sort(function (x, y) { return (x.order || 0) - (y.order || 0); }); }); },
+      saveClass: function (c) { return col("classes").doc(c.id).set(c); },
+      listUsers: function () { return docs(col("users").where("role", "==", "student")); },
+      saveUser: function (u) { return col("users").doc(u.uid).set(u, { merge: true }); },
+      listAssignments: function (classIds) {
+        if (!classIds) return docs(col("assignments"));
+        if (!classIds.length) return Promise.resolve([]);
+        return docs(col("assignments").where("classIds", "array-contains-any", classIds.slice(0, 10)));
+      },
+      saveAssignment: function (a) { var ref = a.id ? col("assignments").doc(a.id) : col("assignments").doc(); a.id = ref.id; return ref.set(a).then(function () { return a; }); },
+      deleteAssignment: function (id) { return col("assignments").doc(id).delete(); },
+      getSubmission: function (aid, uid) { return col("submissions").doc(aid + "_" + uid).get().then(function (s) { return s.exists ? s.data() : null; }); },
+      listSubmissionsFor: function (aid) { return docs(col("submissions").where("aid", "==", aid)); },
+      listAllSubmissions: function () { return docs(col("submissions")); },
+      listMySubmissions: function (uid) { return docs(col("submissions").where("uid", "==", uid)); },
+      saveSubmission: function (s) { s.id = s.aid + "_" + s.uid; s.updatedAt = nowIso(); return col("submissions").doc(s.id).set(s).then(function () { return s; }); },
+      updateMe: function (uid, fields) { return col("users").doc(uid).set(fields, { merge: true }); },
+      listLectures: function (ids) { return byClasses("lectures", ids); },
+      saveLecture: function (o) { return saveAuto("lectures", o); },
+      deleteLecture: function (id) { return col("lectures").doc(id).delete(); },
+      listMaterials: function (ids) { return byClasses("materials", ids); },
+      saveMaterial: function (o) { return saveAuto("materials", o); },
+      deleteMaterial: function (id) { return col("materials").doc(id).delete(); },
+      saveView: function (v) { v.id = v.kind + "_" + v.ref + "_" + v.uid; return col("views").doc(v.id).set(v).then(function () { return v; }); },
+      listMyViews: function (uid) { return docs(col("views").where("uid", "==", uid)); },
+      listAllViews: function () { return docs(col("views")); },
+      saveQuestion: function (o) { return saveAuto("questions", o); },
+      listMyQuestions: function (uid) { return docs(col("questions").where("uid", "==", uid)); },
+      listAllQuestions: function () { return docs(col("questions")); },
+      listFaq: function (ids) { return byClasses("faq", ids); },
+      saveFaq: function (o) { return saveAuto("faq", o); },
+      deleteFaq: function (id) { return col("faq").doc(id).delete(); },
+      sendMessage: function (o) { return saveAuto("messages", o); },
+      listMessages: function (uid) { return docs(col("messages").where("uid", "==", uid)); },
+      listAllMessages: function () { return docs(col("messages")); },
+      getThread: function (uid) { return col("threads").doc(uid).get().then(function (d) { return d.exists ? d.data() : null; }); },
+      listThreads: function () { return docs(col("threads")); },
+      saveThread: function (t) { return col("threads").doc(t.uid).set(t, { merge: true }).then(function () { return t; }); },
+      getNote: function (uid) { return col("notes").doc(uid).get().then(function (d) { return d.exists ? d.data() : null; }); },
+      saveNote: function (n) { return col("notes").doc(n.uid).set(n).then(function () { return n; }); }
+    };
+  })();
+
+  var impl = S.mode === "firebase" ? fire : demo;
+  for (var k in impl) if (impl.hasOwnProperty(k)) S[k] = impl[k];
+  window.KHS = window.KHS || {};
+  window.KHS.store = S;
+})();

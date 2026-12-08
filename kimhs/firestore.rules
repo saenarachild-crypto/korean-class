@@ -1,0 +1,90 @@
+rules_version = '2';
+// 김현석 국어 플랫폼 보안 규칙
+// - 학생: 자기 정보와 자기 제출만 읽고 쓴다. 선생님 첨삭(feedback)은 고칠 수 없다.
+// - 질문·상담: 학생은 자기 것만 보고, 답변·공개 여부는 선생님만 정한다.
+// - 선생님 상담 메모(notes)는 선생님만 본다.
+// - 선생님: config.js의 teacherEmails에 있는 구글 계정. 모든 것을 읽고 쓴다.
+service cloud.firestore {
+  match /databases/{db}/documents {
+    function signedIn() { return request.auth != null; }
+    function myDoc() { return /databases/$(db)/documents/users/$(request.auth.uid); }
+    function isTeacher() { return signedIn() && exists(myDoc()) && get(myDoc()).data.role == 'teacher'; }
+    function isActive() { return signedIn() && exists(myDoc()) && get(myDoc()).data.status == 'active'; }
+    function teacherEmail() {
+      return request.auth.token.email_verified == true
+        && request.auth.token.email in ['saenarachild@gmail.com'];
+    }
+
+    match /users/{uid} {
+      allow read: if isTeacher() || (signedIn() && request.auth.uid == uid);
+      // 처음 로그인: 학생은 승인 대기로만, 선생님은 지정된 이메일만
+      allow create: if signedIn() && request.auth.uid == uid && (
+        (request.resource.data.role == 'student' && request.resource.data.status == 'pending'
+          && request.resource.data.classIds.size() == 0)
+        || (request.resource.data.role == 'teacher' && teacherEmail()));
+      // 학생 본인은 동의 시각·학부모 연락처·실명·초대 코드로 고른 반(요청)만 고칠 수 있다 (반 배정·승인은 선생님만)
+      allow update: if isTeacher() || (signedIn() && request.auth.uid == uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['consentAt', 'parentPhone', 'name', 'requestClass']));
+      allow delete: if isTeacher();
+    }
+
+    match /classes/{id} {
+      allow read: if signedIn();
+      allow write: if isTeacher();
+    }
+
+    match /assignments/{id} {
+      allow read: if isTeacher() || isActive();
+      allow write: if isTeacher();
+    }
+
+    match /submissions/{id} {
+      allow read: if isTeacher() || (signedIn() && resource.data.uid == request.auth.uid);
+      allow create: if isTeacher() || (isActive()
+        && request.resource.data.uid == request.auth.uid
+        && id == request.resource.data.aid + '_' + request.auth.uid
+        && !('feedback' in request.resource.data.keys()));
+      allow update: if isTeacher() || (isActive()
+        && resource.data.uid == request.auth.uid
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['uid', 'aid', 'feedback']));
+      allow delete: if isTeacher();
+    }
+    // 강의·자료·공개 질문(FAQ): 승인된 학생은 읽기만
+    match /lectures/{id} { allow read: if isTeacher() || isActive(); allow write: if isTeacher(); }
+    match /materials/{id} { allow read: if isTeacher() || isActive(); allow write: if isTeacher(); }
+    match /faq/{id} { allow read: if isTeacher() || isActive(); allow write: if isTeacher(); }
+
+    // 시청·열람 기록: 문서 이름은 종류_대상_학생
+    match /views/{id} {
+      allow read: if isTeacher() || (signedIn() && resource.data.uid == request.auth.uid);
+      allow create, update: if isTeacher() || (isActive() && request.resource.data.uid == request.auth.uid
+        && id == request.resource.data.kind + '_' + request.resource.data.ref + '_' + request.auth.uid);
+      allow delete: if isTeacher();
+    }
+
+    // 질문: 학생은 새 질문만 올린다. 답변은 선생님만
+    match /questions/{id} {
+      allow read: if isTeacher() || (signedIn() && resource.data.uid == request.auth.uid);
+      allow create: if isTeacher() || (isActive() && request.resource.data.uid == request.auth.uid
+        && request.resource.data.status == 'open' && !('answer' in request.resource.data.keys()));
+      allow update, delete: if isTeacher();
+    }
+
+    // 상담 메시지: 학생 칸(uid)마다 한 줄기
+    match /messages/{id} {
+      allow read: if isTeacher() || (signedIn() && resource.data.uid == request.auth.uid);
+      allow create: if isTeacher() || (isActive() && request.resource.data.uid == request.auth.uid
+        && request.resource.data.from == 'student');
+      allow update, delete: if isTeacher();
+    }
+    match /threads/{uid} {
+      allow read: if isTeacher() || (signedIn() && request.auth.uid == uid);
+      allow create: if isTeacher() || (isActive() && request.auth.uid == uid && request.resource.data.uid == uid);
+      allow update: if isTeacher() || (isActive() && request.auth.uid == uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['studentReadAt', 'lastAt', 'lastFrom', 'name', 'open']));
+    }
+
+    // 선생님 상담 메모
+    match /notes/{uid} { allow read, write: if isTeacher(); }
+  }
+}

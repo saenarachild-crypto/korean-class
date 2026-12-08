@@ -1,0 +1,10 @@
+{
+  "name": "김현석 국어",
+  "short_name": "김현석 국어",
+  "start_url": "app.html",
+  "display": "standalone",
+  "background_color": "#EDEDED",
+  "theme_color": "#EDEDED",
+  "lang": "ko",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}
