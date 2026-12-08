@@ -86,6 +86,16 @@
   U.compo = function () {
     return '<div class="eyebrow"><i></i><span class="mono muted">2027 수능 국어 · 인문 논술 · 약술 논술</span></div>';
   };
+  // 카카오톡·인스타그램 등 앱 안 브라우저: 구글 로그인이 막힘 → 외부 브라우저로 열기 안내
+  U.inApp = function () { return /KAKAOTALK|Instagram|FBAN|FBAV|NAVER\(inapp|Line\//i.test(navigator.userAgent || ""); };
+  U.inAppNotice = function () {
+    if (!U.inApp()) return "";
+    var url = location.href, kakao = /KAKAOTALK/i.test(navigator.userAgent);
+    var ext = kakao ? "kakaotalk://web/openExternal?url=" + encodeURIComponent(url) : "";
+    return '<div class="card" style="margin-top:16px;border-color:var(--tertiary)"><b>앱 안 브라우저에서는 구글 로그인이 안 돼요</b>' +
+      '<p class="small muted" style="margin-top:6px">사파리나 크롬으로 열어 주세요. 카카오톡이면 오른쪽 아래 ⋯ 메뉴 → \'다른 브라우저로 열기\'를 누르면 돼요.</p>' +
+      (ext ? '<a class="btn primary" style="width:100%;margin-top:10px" href="' + ext + '">사파리·크롬으로 열기</a>' : "") + '</div>';
+  };
   window.onerror = function (msg) {
     var b = document.getElementById("errbar");
     if (b) { b.textContent = "화면에 오류가 생겼어요. 새로 고침해도 안 되면 선생님께 이 문구를 캡처해 보내 주세요: " + msg; b.hidden = false; }

@@ -13,7 +13,7 @@
   function renderLogin() {
     var h = '<div class="login">' + U.compo() + '<h1>김현석 국어</h1><p class="lead">과제 제출 · 채점 · 강의 · 자료</p>';
     if (S.mode === "firebase") {
-      h += '<div class="card" style="margin-top:16px"><button class="btn primary" style="width:100%" id="g">구글 계정으로 로그인</button>' +
+      h += U.inAppNotice() + '<div class="card" style="margin-top:16px"><button class="btn primary" style="width:100%" id="g">구글 계정으로 로그인</button>' +
         '<p class="small muted" style="margin-top:10px">처음 로그인하면 선생님이 반을 배정한 뒤부터 쓸 수 있어요.</p></div>';
     } else {
       h += '<div class="card demo-box"><p><b>데모 모드</b> · 예시 학생으로 들어가 보세요.</p><div class="list" id="demo-list" style="margin-top:10px"></div>' +

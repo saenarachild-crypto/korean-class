@@ -531,7 +531,7 @@
     }
     function byUid(uid) { for (var i = 0; i < students.length; i++) if (students[i].uid === uid) return students[i]; return null; }
     function inviteText(c) {
-      return "[김현석 국어] " + c.name + " 초대\n2027년 한 해 무료로 쓰는 온라인 학습방이에요.\n\n1) " + base + "app.html 에서 구글 계정으로 로그인\n2) 개인정보 동의 + 실명 확인\n3) 초대 코드 " + (c.code || "") + " 입력\n\n선생님이 확인하면 바로 과제와 강의가 열려요.\n처음 쓰는 법: " + base + "help.html";
+      return "[김현석 국어] " + c.name + " 초대\n2027년 한 해 무료로 쓰는 온라인 학습방이에요.\n\n1) " + base + "app.html 을 사파리나 크롬에서 열고 구글 계정으로 로그인 (카톡 안에서는 로그인이 안 돼요)\n2) 개인정보 동의 + 실명 확인\n3) 초대 코드 " + (c.code || "") + " 입력\n\n선생님이 확인하면 바로 과제와 강의가 열려요.\n처음 쓰는 법: " + base + "help.html";
     }
     U.$$("[data-inv]").forEach(function (el) {
       var c = cls(el.getAttribute("data-inv"));
@@ -624,7 +624,7 @@
   /* ---------- 시작 ---------- */
   function renderLogin() {
     var h = '<div class="login">' + U.compo() + '<h1>선생님 화면</h1><p class="lead">제출 현황 · 과제 · 강의·자료 · 질문 · 상담 · 데이터</p><div class="card">';
-    h += S.mode === "firebase" ? '<button class="btn primary" style="width:100%" id="g">구글 계정으로 로그인</button>' :
+    h += S.mode === "firebase" ? '<button class="btn primary" style="width:100%" id="g">구글 계정으로 로그인</button>' + U.inAppNotice() :
       '<p><b>데모 모드</b> · 예시 데이터로 선생님 화면을 봅니다.</p><button class="btn primary" style="width:100%;margin-top:10px" id="d">선생님으로 들어가기</button>';
     h += '</div></div>';
     root.innerHTML = h;

@@ -234,7 +234,16 @@
           }).catch(function (e) { cb({ uid: fu.uid, error: String(e.message || e) }); });
         });
       },
-      signIn: function () { var p = new firebase.auth.GoogleAuthProvider(); p.setCustomParameters({ prompt: "select_account" }); return auth.signInWithPopup(p).catch(function () { return auth.signInWithRedirect(p); }); },
+      signIn: function () {
+        var p = new firebase.auth.GoogleAuthProvider(); p.setCustomParameters({ prompt: "select_account" });
+        return auth.signInWithPopup(p).catch(function (e) {
+          var c = e && e.code || "";
+          if (c === "auth/popup-closed-by-user" || c === "auth/cancelled-popup-request") return null;
+          if (c === "auth/popup-blocked") throw new Error("로그인 창이 막혔어요. 브라우저에서 팝업을 허용한 뒤 다시 눌러 주세요.");
+          if (c === "auth/operation-not-supported-in-this-environment" || c === "auth/web-storage-unsupported") throw new Error("이 브라우저에서는 구글 로그인이 안 돼요. 사파리나 크롬으로 열어 주세요.");
+          throw new Error("로그인하지 못했어요 (" + (c || e.message) + ")");
+        });
+      },
       signOut: function () { return auth.signOut(); },
       demoLogin: function () { return Promise.reject(new Error("실제 모드입니다.")); },
       resetDemo: function () { return Promise.resolve(); },
