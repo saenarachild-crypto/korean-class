@@ -118,6 +118,13 @@ body.quizzing .stephd~.small{display:none}
 .gate{background:#f4f6fb;border:1px dashed #b9c2da;border-radius:12px;padding:12px;margin-top:8px}
 .guardbar{position:sticky;top:0;z-index:5;display:flex;justify-content:space-between;background:#22305a;color:#fff;border-radius:10px;padding:7px 12px;font-size:13px;margin:6px 0}
 .qbar{height:5px;background:#ece7df;border-radius:9px;overflow:hidden;margin-top:6px}.qbar i{display:block;height:100%;background:#d97706}
+.dash .top{display:flex;gap:14px;align-items:center}.dash .bigring{width:84px;height:84px;flex:none}
+.dash .stat{font-size:13px;font-weight:700;padding:3px 10px;border-radius:999px;display:inline-block}
+.st-done{background:#dcfce7;color:#166534}.st-prog{background:#e0e7ff;color:#3730a3}.st-miss{background:#fee2e2;color:#991b1b}.st-rest{background:#f3f4f6;color:#374151}
+.dash .bars{margin-top:6px;display:grid;gap:5px}.dash .bar{display:flex;align-items:center;gap:8px;font-size:12.5px}.dash .bar .tr{flex:1;height:8px;background:#ece7df;border-radius:9px;overflow:hidden}.dash .bar .tr i{display:block;height:100%;border-radius:9px}
+.coins{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}.coin{font-size:12.5px;border-radius:10px;padding:6px 9px;background:#faf8f4;border:1px solid #ece7df}.coin.ok{background:#fff8e1;border-color:#f2d27a;font-weight:700;color:#7a5200}.coin.minus{background:#fee2e2;border-color:#fca5a5;color:#991b1b}
+.wk{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:10px}.wk button{border:1px solid #ece7df;background:#fff;border-radius:10px;padding:5px 0;font-size:11px;line-height:1.35;cursor:pointer;color:inherit}.wk button.today{border:2px solid #22305a}.wk .p{font-weight:800;font-size:12px}.wk .w0{color:#9a6b00;font-weight:700}
+.mo{margin-top:10px;font-size:12.5px}.mo .tr{height:10px;background:#f3ead2;border-radius:9px;overflow:hidden;margin-top:4px}.mo .tr i{display:block;height:100%;background:linear-gradient(90deg,#f2b705,#d08a00)}
 .paycard{background:linear-gradient(135deg,#fff8e1,#fff);border-color:#f2d27a}
 .paybig{font-size:30px;font-weight:800;color:#9a6b00;margin:4px 0 2px;font-variant-numeric:tabular-nums}
 .pl{color:#15803d}.mi{color:#b91c1c}
@@ -294,7 +301,7 @@ const MPAY={check:10000, both:10000, week:50000, weekCap:150000}; // 한 주 최
 function srand(seed){ let x=seed>>>0||1; return ()=>{ x^=x<<13; x>>>=0; x^=x>>17; x^=x<<5; x>>>=0; return x/4294967296; }; }
 function momQ(w,d){
   const wd=weekData(w); if(!wd||!wd.days[d-1]) return null; const day=wd.days[d-1]; const ds=S.days[dk(w,d)]||{};
-  const r=srand((w+1)*1000+d*37+7); const idx=[...Array(day.vocab.length).keys()].sort(()=>r()-0.5).slice(0,3);
+  const r=srand((w+1)*1000+d*37+7); const seed=w*31+d*17; const idx=[0,1,2].map(k=>(seed+k*7)%day.vocab.length);
   const words=idx.map(i=>day.vocab[i]);
   const c=ds.cheon; let cheon=[];
   if(w>0&&cheonValid(c)){ const nums=[]; for(let n=+c.from;n<=+c.to;n++) nums.push(n); cheon=nums.sort(()=>r()-0.5).slice(0,2).sort((a,b)=>a-b); }
@@ -325,16 +332,34 @@ function renderMomCard(){
   <div class="row" style="margin-top:10px"><input class="ans" style="width:130px" type="password" inputmode="numeric" maxlength="6" id="mompin" placeholder="${S.momPin?'엄마 비밀번호':'새 비밀번호 4자리'}"><button class="btn sm" style="background:#b5485d" data-act="mom-done">확인 완료</button></div>
   <div class="small" style="margin-top:4px">${S.momPin?'':'처음 한 번은 엄마가 비밀번호(숫자 4~6자리)를 정해요. 이재에게는 알려주지 마세요.'} 엄마 적립금 이번 주 ${wonAbs(momWeek(cur.w).total)} / 150,000 · 누적 ${wonAbs(mt.all)}</div></div>`;
 }
+function subjProg(w,d){ const st=stepsFor(d,w); const ds=S.days[dk(w,d)]||{checks:{}}; const o={eng:[0,0],math:[0,0]}; st.forEach(x=>{ o[x[1]][1]++; if(ds.checks&&ds.checks[x[0]]) o[x[1]][0]++; }); return o; }
+function bigRing(p,done){ const r=34,c=2*Math.PI*r; return `<svg class="bigring" viewBox="0 0 84 84"><circle cx="42" cy="42" r="${r}" fill="none" stroke="#ece7df" stroke-width="9"/><circle cx="42" cy="42" r="${r}" fill="none" stroke="${done?'#16a34a':'#22305a'}" stroke-width="9" stroke-linecap="round" stroke-dasharray="${c}" stroke-dashoffset="${c*(1-p/100)}" transform="rotate(-90 42 42)"/><text x="42" y="${done?40:47}" text-anchor="middle" font-size="${done?14:18}" font-weight="800" fill="#1d2433">${done?'완성':p+'%'}</text>${done?'<text x="42" y="58" text-anchor="middle" font-size="16">✅</text>':''}</svg>`; }
 function renderPayCard(){
-  const t=payTotals(); const ti=dayIdxToday(); const cw=T.w;
-  let wsum=0; for(let d=1;d<=7;d++){ const p=dayPay(cw,d); if(p) wsum+=p.total; } wsum+=weekBonus(cw);
-  const tp= dayPay(T.w,T.d);
-  return `<div class="card paycard"><div class="row" style="justify-content:space-between"><h3>💰 공부 적립금</h3><span class="small">한 달 최대 150,000원</span></div>
-  <div class="paybig">${wonAbs(t.all)}</div>
-  <div class="row small" style="gap:12px"><span>이번 주 ${wonAbs(wsum)}</span><span>이번 달 ${wonAbs(t.byMonth[monthOf(Math.max(T.w,1))].total)} / 150,000</span><span>연속 완성 ${streakDays()}일</span>${tp?`<span>오늘: ${tp.status} ${won(tp.total)}</span>`:''}</div>
-  ${tp&&!tp.doneOnTime?(tp.weekend?`<div class="small" style="margin-top:6px">오늘은 주말 예외날 — 안 해도 차감 없음. 하면 <b>+3,000원</b>!</div>`:`<div class="small" style="margin-top:6px">오늘 임무를 완성하면 <b>+3,000원</b>, 못 하면 <b>−1,000원</b>이에요.</div>`):''}
-  ${(()=>{ const pr=pendingRecover(); if(!pr.length) return ''; const sum=pr.reduce((x,y)=>x+y.minus,0);
-     return `<div class="small" style="margin-top:6px;color:#b91c1c">🔁 밀린 과제 ${pr.map(x=>x.w+'주 '+x.d+'일차').join(', ')} — 이번 주말에 완수하면 <b>${wonAbs(-sum)} 차감 취소</b></div>`; })()}</div>`;
+  const t=payTotals(); const tw=T.w, td=T.d; const p=dayProgress(tw,td); const tp=dayPay(tw,td); const done=!!(tp&&tp.doneOnTime);
+  const sp=subjProg(tw,td); const st=stepsFor(td,tw); const left=st.length-st.filter(x=>(S.days[dk(tw,td)]||{checks:{}}).checks[x[0]]).length;
+  const we=isWeekend(dateOf(tw,td));
+  const stat= done?['st-done','✅ 오늘 임무 완성']:(td===7&&tw>=1&&weekAllDone(tw)?['st-done','🎉 이번 주 완수 · 휴식']:(we&&td===7?['st-rest','일요일 · 밀린 것만']:['st-prog',`진행 중 · ${left}단계 남음`]));
+  const bar=(lab,col,a)=>`<div class="bar"><span style="width:44px">${lab}</span><div class="tr"><i style="width:${a[1]?a[0]/a[1]*100:0}%;background:${col}"></i></div><span style="width:34px;text-align:right">${a[0]}/${a[1]}</span></div>`;
+  // 오늘 적립금 내역
+  let coins='';
+  if(tp){ coins+=`<span class="coin ${tp.visit?'ok':''}">접속 ${tp.visit?'+1,000 ✓':'+1,000'}</span>`;
+    coins+=`<span class="coin ${tp.done?'ok':''}">완성 ${tp.done?'+3,000 ✓':'+3,000 '+(we?'(주말 보너스)':'대기')}</span>`;
+    if(tp.minus) coins+=`<span class="coin minus">${wonAbs(tp.minus)}</span>`;
+    coins+=`<span class="coin" style="margin-left:auto">오늘 <b>${won(tp.total)}</b>${!tp.done?` → 완성하면 <b>${won(tp.total+PAY.done)}</b>`:''}</span>`; }
+  // 이번 주 7칸
+  let wk='<div class="wk">';
+  for(let d=1;d<=7;d++){ const dt=dateOf(tw,d); const pd=dayPay(tw,d); const pp=dayProgress(tw,d); const fut=dt>new Date();
+    const mark= pd&&pd.doneOnTime?'✅':(pd&&pd.recovered?'🔁':(pd&&pd.minus?'❌':(fut?'·':pp+'%')));
+    wk+=`<button class="${d===td?'today':''}" data-goto="${tw}-${d}"><div>${DOW[dt.getDay()]}</div><div class="p">${mark}</div><div class="w0">${pd?won(pd.total):''}</div></button>`; }
+  wk+='</div>';
+  const m=t.byMonth[monthOf(Math.max(tw,1))];
+  let wsum=0; for(let d=1;d<=7;d++){ const x=dayPay(tw,d); if(x) wsum+=x.total; } wsum+=weekBonus(tw);
+  const pr=pendingRecover();
+  return `<div class="card dash"><div class="top">${bigRing(p,done)}<div style="flex:1;min-width:0"><div class="small">${fmt(dateOf(tw,td))} · ${wname(tw)} ${DAYNAME[td]}</div><div style="margin:3px 0"><span class="stat ${stat[0]}">${stat[1]}</span></div><div class="bars">${bar('🇬🇧 영어','#2f6fdb',sp.eng)}${bar('📐 수학','#13856b',sp.math)}</div></div></div>
+  <div class="coins">${coins}</div>
+  ${wk}
+  <div class="mo"><div class="row" style="justify-content:space-between"><span>💰 이번 달 <b>${wonAbs(m.total)}</b> / 150,000</span><span>이번 주 ${wonAbs(wsum)} · 누적 <b>${wonAbs(t.all)}</b> · 연속 ${streakDays()}일</span></div><div class="tr"><i style="width:${Math.max(0,Math.min(100,m.total/1500))}%"></i></div></div>
+  ${pr.length?`<div class="small" style="margin-top:6px;color:#b91c1c">🔁 밀린 과제 ${pr.map(x=>x.w+'주 '+x.d+'일차').join(', ')} — 이번 주말에 완수하면 <b>${wonAbs(-pr.reduce((x,y)=>x+y.minus,0))} 차감 취소</b></div>`:''}</div>`;
 }
 /* ---------- 레벨(난도) 자동 조절: 문항 수는 그대로, 어제의 시간·정답률로 난도만 ---------- */
 const TGT={math:120*60, eng:120*60};
@@ -916,6 +941,7 @@ let tmr=null, tmrStart=0;
 function bind(){
   document.querySelectorAll('[data-w]').forEach(b=>b.onclick=()=>{cur.w=+b.dataset.w; QZ=null; render(true);});
   document.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{cur.d=+b.dataset.d; QZ=null; render(true);});
+  document.querySelectorAll('[data-goto]').forEach(b=>b.onclick=()=>{ const [w,d]=b.dataset.goto.split('-').map(Number); cur.w=w; cur.d=d; tab='today'; QZ=null; render(true); });
   document.querySelectorAll('[data-chk]').forEach(b=>b.onclick=()=>{ const id=b.dataset.chk; setCheck(id,!DS().checks[id]); render(); });
   document.querySelectorAll('[data-m]').forEach(td=>td.onclick=()=>td.classList.toggle('hide'));
   document.querySelectorAll('[data-mc]').forEach(b=>b.onclick=()=>{ const n=b.dataset.mc,i=b.dataset.i; const ds=DS(); if(!ds.open||!ds.open[n]) return; ds.open[n].sel[i]=+b.dataset.j; save(); document.querySelectorAll(`[data-mc="${n}"][data-i="${i}"]`).forEach(x=>x.classList.remove('sel')); b.classList.add('sel'); });

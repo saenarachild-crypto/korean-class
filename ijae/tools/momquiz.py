@@ -1,0 +1,39 @@
+# -*- coding: utf-8 -*-
+"""엄마 확인용 카톡 메시지 만들기: python3 momquiz.py [YYYY-MM-DD]
+ijae/index.html 안의 데이터로 그날 문제와 답을 뽑는다. 주말·자료 없는 날은 SKIP 출력."""
+import json, re, sys, datetime, html, os
+here = os.path.dirname(os.path.abspath(__file__))
+src = open(os.path.join(here, '..', 'index.html'), encoding='utf-8').read()
+m = re.search(r'<script type="application/json" id="data">(.*?)</script>', src, re.S)
+D = json.loads(m.group(1))
+day = datetime.date.fromisoformat(sys.argv[1]) if len(sys.argv) > 1 else (datetime.datetime.utcnow() + datetime.timedelta(hours=9)).date()
+start = datetime.date.fromisoformat(D['start'])
+diff = (day - start).days
+DOW = '월화수목금토일'
+if diff < 0: print('SKIP'); sys.exit()
+w, d = diff // 7 + 1, diff % 7 + 1
+wk = D['weeks'].get(str(w))
+if d > 5 or not wk or not wk['days'][d-1]: print('SKIP'); sys.exit()
+dd = wk['days'][d-1]
+seed = w * 31 + d * 17
+txt = lambda s: html.unescape(re.sub(r'<[^>]+>', '', s)).strip()
+L = [f"[👩 엄마 확인] {day.month}/{day.day}({DOW[day.weekday()]}) 이재 과제 체크",
+     "이재가 오늘 공부를 끝냈으면 아래를 물어보고, 앱의 '엄마 확인' 카드에 ⭕/❌ 누른 뒤 엄마 비밀번호로 완료(엄마 +10,000원).", ""]
+n = len(dd['vocab'])
+L.append("① 단어 — 영어를 불러 주고 뜻 말하기 (앱 카드와 같은 단어)")
+for k in range(3):
+    v = dd['vocab'][(seed + k * 7) % n]; L.append(f"   • {v['w']} → {v['m']}")
+g = dd['gram']['q'][seed % len(dd['gram']['q'])]
+L += ["", "② 구문 — 문제를 읽어 주고 고르게 하기", f"   Q. {txt(g['q'])}", "   보기: " + " / ".join(txt(c) for c in g['c']), f"   정답: {txt(g['c'][g['a']])}"]
+s = dd['sent'][(seed + 2) % len(dd['sent'])]
+L += ["", "③ 해석 — 영어 문장을 보여 주고 우리말로", f"   {s['e']}", f"   모범 해석: {s['k']} (뜻이 같으면 정답)"]
+cu = dd.get('cheon') or {}
+if cu.get('unit'):
+    L += ["", f"④ 천일문 {cu['unit']} ({cu.get('title','')}) — 책을 펴서 오늘 범위 문장 2개를 골라 해석시키기", "   정답 확인: 천일비급(해설집)"]
+if dd.get('pool'):
+    B = dd['pool']['B']; q = B[0] if seed % 2 == 0 else B[8 if len(B) > 8 else 0]
+else:
+    qs = dd['math']['q']; q = qs[seed % len(qs)]
+L += ["", "⑤ 수학 — 오늘 학습지에 있는 문제. 노트에서 이 문제 풀이를 찾아 설명해 보라고 하기", f"   Q. {q['q']}", f"   정답: {q['a']}"]
+L += ["", "❌가 2개 이상이면 그 부분을 내일 아침에 다시 보게 해 주세요."]
+print("\n".join(L))
