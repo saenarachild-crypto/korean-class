@@ -561,7 +561,7 @@
   }
 
   /* ---------- 과제 상세 ---------- */
-  var cur = null, answers = [];
+  var cur = null, answers = [], confs = [], optPick = "", coolTimer = null, clockTimer = null;
   function openTask(aid) {
     for (var i = 0; i < assignments.length; i++) if (assignments[i].id === aid) cur = assignments[i];
     var s = subs[aid] || { aid: aid, uid: me.uid, attempts: [], done: false };
@@ -569,6 +569,7 @@
     answers = [];
     var last = s.attempts && s.attempts.length ? s.attempts[s.attempts.length - 1] : null;
     if (last) answers = last.answers.slice();
+    confs = last && last.conf ? last.conf.slice() : []; optPick = s.opt || "";
     renderTask();
     window.scrollTo(0, 0);
   }
@@ -611,18 +612,53 @@
     $("#ask").onclick = function () { askRef = { refType: "assignment", refId: a.id, refTitle: a.title }; tab = "qna"; renderMain(); window.scrollTo(0, 0); };
   }
 
+  function coolLeft(a, s) { // 채점 뒤 대기 시간이 얼마나 남았나(ms)
+    var tries = s.attempts ? s.attempts.length : 0; if (!tries || finished(a, s) || s.done) return 0;
+    var left = (a.cooldownMin || 0) * 60000 - (Date.now() - new Date(s.attempts[tries - 1].at)); return left > 0 ? left : 0;
+  }
+  function mmss(ms) { var t = Math.max(0, Math.ceil(ms / 1000)); return Math.floor(t / 60) + ":" + ("0" + t % 60).slice(-2); }
+  function timerKey(a) { return "khs-timer-" + a.id + "-" + me.uid; }
+  function timerGet(a) { try { return JSON.parse(localStorage.getItem(timerKey(a)) || "{}"); } catch (e) { return {}; } }
+  function timerSet(a, t) { try { localStorage.setItem(timerKey(a), JSON.stringify(t)); } catch (e) { /* 무시 */ } }
+  function riskHtml(a, s) { // 확신도와 실제 결과가 어긋난 문항
+    var t = s.attempts[0]; if (!t || !t.conf) return "";
+    var items = U.itemsOf(a, s.opt), bad = [], lucky = [];
+    items.forEach(function (it, i) { var w = t.wrong.indexOf(it.n) >= 0, c = t.conf[i]; var lb = (it.ln || it.n) + "번"; if (c === "o" && w) bad.push(lb); if ((c === "t" || c === "x") && !w) lucky.push(lb + (c === "t" ? "△" : "✕")); });
+    if (!bad.length && !lucky.length) return '<div class="card"><b>위험 문항 없음</b><p class="small muted">확신한 문항은 맞았고, 애매하거나 몰랐던 문항은 틀렸어요. 내 판단이 정확했어요.</p></div>';
+    return '<div class="card risk"><b>위험 문항</b> <span class="small muted">첫 채점 기준</span>' +
+      (bad.length ? '<p style="margin-top:8px"><span class="pill none">○인데 틀림</span> ' + bad.join(", ") + '<br><span class="small muted">확실하다고 생각했는데 틀렸어요. 가장 먼저 다시 보세요.</span></p>' : '') +
+      (lucky.length ? '<p style="margin-top:8px"><span class="pill progress">애매·모름인데 맞음</span> ' + lucky.join(", ") + '<br><span class="small muted">운이 좋았을 수 있어요. 근거를 다시 확인하세요.</span></p>' : '') + '</div>';
+  }
   function omrHtml(a, s) {
     var tries = s.attempts ? s.attempts.length : 0, max = a.maxAttempts || 3, fin = finished(a, s);
     var lastWrong = tries ? s.attempts[tries - 1].wrong : [];
-    var h = "";
+    var cool = coolLeft(a, s), locked = fin || s.done || cool > 0;
+    var items = U.itemsOf(a, optPick);
+    var h = "", pre = "";
+    if (!tries) pre += '<div class="card guide small">채점은 최대 <b>' + max + '번</b>' + (a.cooldownMin ? ', 채점 사이 <b>' + a.cooldownMin + '분</b>은 다시 풀어 보는 시간이에요' : '') + '. 틀린 <b>개수</b>만 알려 주고, ' + max + '번을 다 쓰거나 100점이면 틀린 번호와 해설지가 열려요. 문항마다 <b>○ 확실 · △ 애매 · ✕ 모름</b>도 함께 표시하세요.</div>';
+    if (a.readings && a.readings.length) pre += '<div class="card"><b>📌 지정 지문</b> <span class="small muted">꼭 풀어야 할 핵심 지문</span><ul class="readings">' + a.readings.map(function (r) { return '<li>' + (r.qRange ? '<b>' + esc(r.qRange) + '</b> ' : '') + esc(r.title) + '</li>'; }).join("") + '</ul></div>';
+    if (a.timeLimit && !tries) {
+      var tm = timerGet(a);
+      pre += '<div class="card timer"><div><b>⏱ 제한 시간 ' + a.timeLimit + '분</b><div class="clock" id="clock">' + (tm.start ? "" : a.timeLimit + ":00") + '</div><span class="small muted" id="clockmsg">' + (tm.start ? (tm.end ? "풀이 끝" : "푸는 중") : "문제지를 펴고 [시작]을 누르세요") + '</span></div>' +
+        (tm.end ? '<button class="btn small" id="treset">다시 재기</button>' : tm.start ? '<button class="btn primary" id="tstop">풀이 끝</button>' : '<button class="btn primary" id="tstart">시작</button>') + '</div>';
+    }
+    if (a.opt) {
+      var ch = Object.keys(a.opt.sets);
+      pre += '<div class="card"><b>📝 선택과목</b> <span class="small muted">' + (tries ? "채점한 뒤에는 바꿀 수 없어요" : "응시한 과목을 골라야 채점돼요") + '</span><div class="vrow" style="margin-top:8px">' +
+        ch.map(function (c) { return '<button type="button" class="chip' + (optPick === c ? " on" : "") + '" data-opt="' + esc(c) + '"' + (tries ? " disabled" : "") + '>' + esc(c) + '</button>'; }).join("") + '</div></div>';
+    }
     if (tries) {
       var last = s.attempts[tries - 1];
       h += '<div class="result' + (last.score === 100 ? "" : " bad") + '">';
       if (last.score === 100) h += '<div class="big">100점</div><p>모두 맞았어요.</p>';
       else if (fin) h += '<div class="big">' + last.score + '점</div><p>틀린 문항: <b class="late">' + last.wrong.map(function (n) { var it = a.items[n - 1] || {}; return it.ln ? it.area + " " + it.ln : n; }).join(", ") + '번</b> · 해설지가 열렸어요.</p>';
       else h += '<div class="big">틀린 개수 ' + last.wrong.length + '개</div><p>어느 문항인지 다시 찾아서 고친 뒤 채점하세요. (남은 채점 ' + (max - tries) + '번)</p>';
-      h += '<div class="attempts">' + s.attempts.map(function (t, i) { return '<span>' + (i + 1) + '차 ' + t.score + '점</span>'; }).join("") + '</div></div>';
+      h += '<div class="attempts">' + s.attempts.map(function (t, i) { return '<span>' + (i + 1) + '차 ' + t.score + '점</span>'; }).join("") + '</div>';
+      if (cool > 0) h += '<p class="cool">⏳ 다음 채점까지 <b id="cooldown">' + mmss(cool) + '</b> · 그동안 문제지를 다시 풀어 보세요. 대기가 끝나면 답을 고칠 수 있어요.</p>';
+      h += '<p style="margin-top:10px"><button class="btn small" id="report">카톡 보고서 복사</button> <span class="small muted">선생님은 결과를 이미 보고 있어요. 부모님께 보낼 때 쓰세요.</span></p></div>';
+      if (fin || s.done) h += riskHtml(a, s);
     }
+    h += pre;
     if ((fin || s.done) && a.sol && a.sol.lid && tries) {
       var everWrong = [];
       s.attempts.forEach(function (t) { t.wrong.forEach(function (n) { if (everWrong.indexOf(n) < 0) everWrong.push(n); }); });
@@ -634,16 +670,17 @@
     }
     var lastArea = "";
     h += '<div class="omr" id="omr">';
-    a.items.forEach(function (it, i) {
+    items.forEach(function (it, i) {
       if (it.area && it.area !== lastArea) { h += '<div class="area">' + esc(it.area) + '</div>'; lastArea = it.area; }
       var wrongCls = fin && lastWrong.indexOf(it.n) >= 0 ? " wrong" : "";
       h += '<div class="row' + wrongCls + '"><span class="num">' + (it.ln || it.n) + '</span>';
-      for (var c = 1; c <= 5; c++) h += '<button type="button" data-i="' + i + '" data-c="' + c + '" aria-label="' + (it.area && it.ln ? it.area + ' ' : '') + (it.ln || it.n) + '번 ' + c + '번" aria-pressed="' + (answers[i] === c) + '"' + (fin || s.done ? " disabled" : "") + '>' + c + '</button>';
+      for (var c = 1; c <= 5; c++) h += '<button type="button" data-i="' + i + '" data-c="' + c + '" aria-label="' + (it.area && it.ln ? it.area + ' ' : '') + (it.ln || it.n) + '번 ' + c + '번" aria-pressed="' + (answers[i] === c) + '"' + (locked ? " disabled" : "") + '>' + c + '</button>';
+      h += '<span class="conf">' + ["o", "t", "x"].map(function (k) { return '<button type="button" data-ci="' + i + '" data-k="' + k + '" aria-label="' + (it.ln || it.n) + '번 ' + U.confName[k] + '" aria-pressed="' + (confs[i] === k) + '"' + (locked ? " disabled" : "") + '>' + U.confMark[k] + '</button>'; }).join("") + '</span>';
       h += '</div>';
     });
     h += '</div>';
     if (fin && a.selfRequired && !s.done) h += selfHtml(a, s);
-    if (!fin && !s.done) h += '<div class="stickybar"><button class="btn primary" id="grade">채점하기 (' + (tries + 1) + '/' + max + ')</button></div>';
+    if (!fin && !s.done) h += '<div class="stickybar"><button class="btn primary" id="grade"' + (cool > 0 ? " disabled" : "") + '>' + (cool > 0 ? "대기 중 · " + mmss(cool) : "채점하기 (" + (tries + 1) + "/" + max + ")") + '</button></div>';
     if (s.done && s.self) h += '<div class="card"><h3 style="font-size:1.05rem">내 셀프해설지</h3><p class="small" style="margin-top:6px">' + esc(s.self.summary) + '</p></div>';
     if (s.done) h += '<div class="card" style="margin-top:12px"><b>제출 완료</b> <span class="muted small">' + U.fmtDate(s.doneAt, true) + '</span></div>';
     return h;
@@ -661,7 +698,42 @@
   }
   function bindOmr(a, s) {
     U.$$("[data-sol]").forEach(function (b) { b.onclick = function () { openLecture(a.sol.lid, a.sol.times[+b.getAttribute("data-sol")]); }; });
-    U.$$("#omr button").forEach(function (b) {
+    clearInterval(coolTimer); clearInterval(clockTimer);
+    if (coolLeft(a, s) > 0) coolTimer = setInterval(function () {
+      var l = coolLeft(a, s), el = $("#cooldown"), g0 = $("#grade");
+      if (!el || cur !== a) { clearInterval(coolTimer); return; }
+      if (l <= 0) { clearInterval(coolTimer); renderTask(); U.toast("다시 채점할 수 있어요"); return; }
+      el.textContent = mmss(l); if (g0) g0.textContent = "대기 중 · " + mmss(l);
+    }, 1000);
+    U.$$("[data-ci]").forEach(function (b) {
+      b.onclick = function () {
+        var i = +b.getAttribute("data-ci"), k = b.getAttribute("data-k");
+        confs[i] = confs[i] === k ? undefined : k;
+        U.$$('[data-ci="' + i + '"]').forEach(function (x) { x.setAttribute("aria-pressed", String(x.getAttribute("data-k") === confs[i])); });
+      };
+    });
+    U.$$("[data-opt]").forEach(function (b) { b.onclick = function () { optPick = b.getAttribute("data-opt"); renderTask(); }; });
+    var rep0 = $("#report");
+    if (rep0) rep0.onclick = function () {
+      var t = s.attempts, last = t[t.length - 1], items = U.itemsOf(a, s.opt);
+      var txt = "[김현석 국어 보고서] " + me.name + "\n" + a.title + (s.opt ? " (" + s.opt + ")" : "") + "\n채점 " + t.length + "/" + (a.maxAttempts || 3) + " · " + t.map(function (x, i) { return (i + 1) + "차 " + x.score + "점"; }).join(" → ") +
+        (finished(a, s) ? "\n틀린 문항: " + (last.wrong.map(function (n) { var it = items[n - 1] || {}; return it.ln || n; }).join(", ") || "없음") : "\n틀린 개수: " + last.wrong.length + "개") + (s.secs ? "\n푼 시간: " + Math.round(s.secs / 60) + "분" : "");
+      U.copy(txt).then(function (ok) { U.toast(ok ? "복사했어요" : "복사하지 못했어요"); });
+    };
+    if (a.timeLimit) {
+      var tickClock = function () {
+        var tm = timerGet(a), el = $("#clock"); if (!el || cur !== a) { clearInterval(clockTimer); return; }
+        if (!tm.start) return;
+        var used = (tm.end || Date.now()) - tm.start, left = a.timeLimit * 60000 - used;
+        el.textContent = left >= 0 ? mmss(left) : "+" + mmss(-left); el.className = "clock" + (left < 0 ? " over" : left < 300000 ? " soon" : "");
+        if (!tm.end && left < 0 && !tm.alerted) { tm.alerted = true; timerSet(a, tm); U.toast("제한 시간이 끝났어요"); }
+      };
+      tickClock(); clockTimer = setInterval(tickClock, 1000);
+      if ($("#tstart")) $("#tstart").onclick = function () { timerSet(a, { start: Date.now() }); renderTask(); };
+      if ($("#tstop")) $("#tstop").onclick = function () { var tm = timerGet(a); tm.end = Date.now(); timerSet(a, tm); renderTask(); };
+      if ($("#treset")) $("#treset").onclick = function () { timerSet(a, {}); renderTask(); };
+    }
+    U.$$("#omr button[data-c]").forEach(function (b) {
       b.onclick = function () {
         var i = +b.getAttribute("data-i"), c = +b.getAttribute("data-c");
         answers[i] = answers[i] === c ? undefined : c;
@@ -670,17 +742,23 @@
     });
     var g = $("#grade");
     if (g) g.onclick = function () {
-      var blank = [];
-      for (var i = 0; i < a.items.length; i++) if (!answers[i]) blank.push(a.items[i].n);
+      if (a.opt && !optPick) { U.toast("선택과목을 먼저 고르세요"); return; }
+      var items = U.itemsOf(a, optPick), blank = [];
+      for (var i = 0; i < items.length; i++) if (!answers[i]) blank.push(items[i].ln || items[i].n);
       if (blank.length) { U.toast("안 고른 문항: " + blank.slice(0, 8).join(", ") + (blank.length > 8 ? " …" : "") + "번"); return; }
       var last = s.attempts && s.attempts.length ? s.attempts[s.attempts.length - 1] : null;
       var cool = (a.cooldownMin || 0) * 60000;
       if (last && cool && Date.now() - new Date(last.at) < cool) {
         U.toast(Math.ceil((cool - (Date.now() - new Date(last.at))) / 60000) + "분 뒤에 다시 채점할 수 있어요. 그동안 다시 풀어 보세요."); return;
       }
-      var r = U.grade(a, answers);
+      var r = U.grade(a, answers, items);
       s.attempts = s.attempts || [];
-      s.attempts.push({ at: new Date().toISOString(), answers: answers.slice(), wrong: r.wrong, score: r.score });
+      if (a.opt) s.opt = optPick;
+      var tm = a.timeLimit ? timerGet(a) : {};
+      if (tm.start && !s.secs) s.secs = Math.round(((tm.end || Date.now()) - tm.start) / 1000);
+      var at = { at: new Date().toISOString(), answers: answers.slice(), wrong: r.wrong, score: r.score };
+      if (confs.some(function (x) { return x; })) at.conf = items.map(function (_, i) { return confs[i] || ""; });
+      s.attempts.push(at);
       if (finished(a, s) && !a.selfRequired) { s.done = true; s.doneAt = new Date().toISOString(); }
       g.disabled = true;
       S.saveSubmission(s).then(function () { renderTask(); var r = $(".result") || $("#self") || $("#omr"); if (r) { r.scrollIntoView(); window.scrollBy(0, -80); } }, function (e) { g.disabled = false; U.toast("저장 실패: " + e.message); });

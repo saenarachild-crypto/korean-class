@@ -49,6 +49,7 @@
      일부만 냈거나 과제는 못 냈어도 강의·채점·질문 활동이 있으면 부분(△), 아무것도 없으면 결석(✕).
      그 주에 낼 과제도 활동도 없으면 빈칸(–). 가입하기 전 주는 셈하지 않는다. */
   function ymdL(d) { return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2); }
+  U.confMark = { o: "○", t: "△", x: "✕" }; U.confName = { o: "확실", t: "애매", x: "모름" };
   U.weekStart = function (d) { d = new Date(d); var w = (d.getDay() + 6) % 7; d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - w); return d; };
   U.weeks = function (n) { var out = [], s = U.weekStart(new Date()); for (var i = n - 1; i >= 0; i--) { var a = new Date(s); a.setDate(a.getDate() - 7 * i); var e = new Date(a); e.setDate(e.getDate() + 7); out.push({ start: a, end: e, label: (a.getMonth() + 1) + "/" + a.getDate() }); } return out; };
   // o: { student, assignments(그 학생 반 과제), sub(aid)→제출, views(그 학생 것), questions(그 학생 것), weeks }
@@ -99,10 +100,16 @@
   };
   U.typeLabel = { omr: "OMR", video: "영상 강의", essay: "논술 답안", material: "자료" };
   // 채점: 정답 개수와 틀린 번호
-  U.grade = function (a, answers) {
-    var wrong = [];
-    for (var i = 0; i < a.items.length; i++) if (answers[i] !== a.items[i].answer) wrong.push(a.items[i].n);
-    return { wrong: wrong, score: Math.round((a.items.length - wrong.length) / a.items.length * 100) };
+  // 채점할 문항: 공통 + 고른 선택과목(화작·언매)
+  U.itemsOf = function (a, choice) {
+    var list = (a.items || []).slice();
+    if (a.opt && choice && a.opt.sets[choice]) a.opt.sets[choice].forEach(function (ans, i) { list.push({ n: list.length + 1, ln: a.opt.start + i, answer: ans, area: choice }); });
+    return list;
+  };
+  U.grade = function (a, answers, items) {
+    items = items || a.items; var wrong = [];
+    for (var i = 0; i < items.length; i++) if (answers[i] !== items[i].answer) wrong.push(items[i].n);
+    return { wrong: wrong, score: Math.round((items.length - wrong.length) / items.length * 100) };
   };
   // 제출 상태: 'none' | 'progress' | 'done'
   U.subState = function (a, s) {

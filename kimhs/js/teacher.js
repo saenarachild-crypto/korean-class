@@ -126,7 +126,8 @@
           var o = b.omr[+bt.getAttribute("data-bo")];
           var d = new Date(); d.setDate(d.getDate() + ((5 - d.getDay() + 7) % 7 || 7)); d.setHours(23, 0, 0, 0); // 다음 금요일 밤 11시
           preset = { title: o.title, type: "omr", classIds: [], week: "", due: d.toISOString(), items: JSON.parse(JSON.stringify(o.items)), maxAttempts: o.maxAttempts || 3, cooldownMin: 10,
-            selfRequired: false, files: JSON.parse(JSON.stringify(o.files || [])), videoUrl: "", note: o.note || "", minChars: 0, src: o.src };
+            selfRequired: false, files: JSON.parse(JSON.stringify(o.files || [])), videoUrl: "", note: o.note || "", minChars: 0, src: o.src,
+            readings: o.readings || [], opt: o.opt || null, timeLimit: o.timeLimit || 0 };
           bankView = null; editId = ""; render();
           U.toast("정답·문제지를 채웠어요. 반과 마감을 정해 저장하세요");
         };
@@ -355,7 +356,10 @@
       var pill = state === "done" ? '<span class="pill done">완료</span>' : state === "progress" ? '<span class="pill progress">진행 중</span>' : '<span class="pill none">미제출</span>';
       var extra = "";
       if (a.type === "omr") {
+        var t0 = s && s.attempts && s.attempts[0], risk = "–";
+        if (t0 && t0.conf) { var it0 = U.itemsOf(a, s.opt), rb = 0; it0.forEach(function (it, i) { if (t0.conf[i] === "o" && t0.wrong.indexOf(it.n) >= 0) rb++; }); risk = rb ? '<b class="late">' + rb + '</b>' : "0"; }
         extra = '<td class="num">' + (U.firstScore(s) != null ? U.firstScore(s) : "–") + '</td><td class="num">' + (U.lastScore(s) != null ? U.lastScore(s) : "–") + '</td><td class="num">' + (s && s.attempts ? s.attempts.length : 0) + '</td>' +
+          '<td class="num" title="확실(○)이라고 했는데 틀린 문항 수">' + risk + '</td>' + (a.timeLimit ? '<td class="num">' + (s && s.secs ? Math.round(s.secs / 60) + "분" : "–") + '</td>' : '') + (a.opt ? '<td>' + esc(s && s.opt ? s.opt.replace("화법과 작문", "화작").replace("언어와 매체", "언매") : "–") + '</td>' : '') +
           (a.selfRequired ? '<td>' + (s && s.self ? "작성" : "–") + '</td>' : "");
       } else if (a.type === "essay") {
         extra = '<td class="num">' + (s && s.essay ? s.essay.chars + "자" : "–") + '</td><td>' + (s && s.feedback ? esc(s.feedback.score) + "점" : (s && s.done ? '<button class="btn small" data-grade="' + st.uid + '">첨삭</button>' : "–")) + '</td>';
@@ -363,7 +367,7 @@
       return '<tr><td>' + esc(cls(firstClassOf(a, st)).name) + '</td><td>' + esc(st.name) + '</td><td>' + pill + '</td>' + extra + '<td>' + (s && s.doneAt ? U.fmtDate(s.doneAt, true) : "") + '</td></tr>';
     }).join("");
     var head = '<th>반</th><th>학생</th><th>상태</th>' +
-      (a.type === "omr" ? '<th>첫 점수</th><th>최종</th><th>채점</th>' + (a.selfRequired ? '<th>셀프해설</th>' : "") : a.type === "essay" ? '<th>분량</th><th>첨삭</th>' : "") + '<th>제출 시각</th>';
+      (a.type === "omr" ? '<th>첫 점수</th><th>최종</th><th>채점</th><th>○인데 틀림</th>' + (a.timeLimit ? '<th>푼 시간</th>' : '') + (a.opt ? '<th>선택</th>' : '') + (a.selfRequired ? '<th>셀프해설</th>' : "") : a.type === "essay" ? '<th>분량</th><th>첨삭</th>' : "") + '<th>제출 시각</th>';
     var avg = firsts.length ? Math.round(firsts.reduce(function (x, y) { return x + y; }, 0) / firsts.length) : null;
     var h = '<div class="field" style="max-width:520px"><label for="selA">과제</label><select id="selA">' + opts + '</select></div>' +
       '<div class="stats"><div class="stat"><b>' + done + '/' + tg.length + '</b><span>제출 완료 (' + (tg.length ? Math.round(done / tg.length * 100) : 0) + '%)</span></div>' +
@@ -454,7 +458,7 @@
     var rows = assignments.map(function (a) {
       var tg = targets(a), done = tg.filter(function (st) { return U.subState(a, sub(a.id, st.uid)) === "done"; }).length;
       return '<tr><td><span class="tag">' + U.typeLabel[a.type] + '</span>' + esc(a.title) + '</td><td>' + esc(a.classIds.map(function (c) { return cls(c).name; }).join(", ")) + '</td><td>' + U.fmtDate(a.due, true) + '</td><td class="num">' + done + '/' + tg.length + '</td>' +
-        '<td style="white-space:nowrap"><button class="btn small" data-ashare="' + a.id + '">카톡</button> <button class="btn small" data-edit="' + a.id + '">수정</button></td></tr>';
+        '<td style="white-space:nowrap">' + (a.type === "omr" ? '<button class="btn small" data-qr="' + a.id + '">QR</button> ' : '') + '<button class="btn small" data-ashare="' + a.id + '">카톡</button> <button class="btn small" data-edit="' + a.id + '">수정</button></td></tr>';
     }).join("");
     if (bankView === "omr") return renderBankOmr();
     frame('<p style="margin-bottom:12px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary" id="new">새 과제 만들기</button><button class="btn" id="bankO">지난 과제 보관함에서 내기</button></p>' +
@@ -463,6 +467,32 @@
     $("#bankO").onclick = function () { bankView = "omr"; render(); };
     U.$$("[data-edit]").forEach(function (b) { b.onclick = function () { editId = b.getAttribute("data-edit"); render(); }; });
     U.$$("[data-ashare]").forEach(function (b) { b.onclick = function () { var a = asg(b.getAttribute("data-ashare")); U.share(shareText(a), U.appUrl("a=" + a.id)); }; });
+    U.$$("[data-qr]").forEach(function (b) { b.onclick = function () { showQr(asg(b.getAttribute("data-qr"))); }; });
+  }
+  /* 문제지 표지에 넣을 OMR QR: 찍으면 로그인 후 바로 이 과제 답안 입력 화면 */
+  function loadQrLib() {
+    if (window.qrcode) return Promise.resolve();
+    return new Promise(function (ok, no) { var sc = document.createElement("script"); sc.src = "js/qrcode.js?v=20261209d"; sc.onload = ok; sc.onerror = function () { no(new Error("QR 도구를 불러오지 못했어요")); }; document.head.appendChild(sc); });
+  }
+  function showQr(a) {
+    var url = U.appUrl("a=" + a.id);
+    loadQrLib().then(function () {
+      var q = window.qrcode(0, "M"); q.addData(url); q.make();
+      var n = q.getModuleCount(), cell = 10, pad = 4, size = (n + pad * 2) * cell;
+      var cv = document.createElement("canvas"); cv.width = size; cv.height = size + 70;
+      var g = cv.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, cv.width, cv.height); g.fillStyle = "#000";
+      for (var r = 0; r < n; r++) for (var c = 0; c < n; c++) if (q.isDark(r, c)) g.fillRect((c + pad) * cell, (r + pad) * cell, cell, cell);
+      g.font = "bold 26px sans-serif"; g.textAlign = "center"; g.fillText(a.title.slice(0, 22), size / 2, size + 22); g.font = "20px sans-serif"; g.fillText("찍어서 답 입력 · 자동 채점", size / 2, size + 54);
+      var img = cv.toDataURL("image/png");
+      var ov = document.createElement("div"); ov.className = "qr-ov";
+      ov.innerHTML = '<div class="card"><h3 style="font-size:1.1rem">' + esc(a.title) + ' · OMR QR</h3><p class="small muted" style="margin:4px 0 12px">문제지 표지에 넣으세요. 학생이 카메라로 찍으면 로그인한 뒤 바로 이 과제의 답안 입력 화면이 열려요.</p>' +
+        '<img src="' + img + '" alt="OMR QR" style="width:260px;max-width:100%;display:block;margin:0 auto"><p class="small" style="word-break:break-all;margin-top:10px">' + esc(url) + '</p>' +
+        '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><a class="btn primary" download="QR_' + esc(a.title.replace(/[^\w가-힣 -]/g, "")) + '.png" href="' + img + '">그림 파일로 받기</a><button class="btn" id="qrcopy">주소 복사</button><button class="btn" id="qrx">닫기</button></div></div>';
+      document.body.appendChild(ov);
+      ov.onclick = function (e) { if (e.target === ov) ov.remove(); };
+      ov.querySelector("#qrx").onclick = function () { ov.remove(); };
+      ov.querySelector("#qrcopy").onclick = function () { U.copy(url).then(function (ok) { U.toast(ok ? "복사했어요" : "복사하지 못했어요"); }); };
+    }, function (e) { U.toast(e.message); });
   }
   function shareText(a) {
     var note = (a.note || "").split("\n")[0];
@@ -498,6 +528,11 @@
       '<div class="field"><label for="f-area">영역 구분</label><span class="hint">예: 독서:1-17, 문학:18-34 (비우면 구분 없음)</span><input type="text" id="f-area" value="' + esc(a.items.length ? areasText(a.items) : "") + '"></div>' +
       '<div class="grid2"><div class="field"><label for="f-max">최대 채점 횟수</label><input type="number" id="f-max" min="1" max="10" value="' + (a.maxAttempts || 3) + '"></div>' +
       '<div class="field"><label for="f-cool">채점 사이 대기(분)</label><input type="number" id="f-cool" min="0" max="120" value="' + (a.cooldownMin == null ? 10 : a.cooldownMin) + '"></div></div>' +
+      '<div class="grid2"><div class="field"><label for="f-time">제한 시간(분)</label><span class="hint">미니모의고사처럼 시간을 재려면. 비우면 타이머 없음</span><input type="number" id="f-time" min="0" max="200" value="' + (a.timeLimit || "") + '"></div>' +
+      '<div class="field"><label for="f-optstart">선택과목 시작 번호</label><span class="hint">화작·언매가 있으면 (보통 35)</span><input type="number" id="f-optstart" min="0" value="' + (a.opt ? a.opt.start : "") + '"></div></div>' +
+      '<div class="grid2"><div class="field"><label for="f-opt1">화법과 작문 정답</label><input type="text" id="f-opt1" value="' + esc(a.opt && a.opt.sets["화법과 작문"] ? a.opt.sets["화법과 작문"].join("") : "") + '"></div>' +
+      '<div class="field"><label for="f-opt2">언어와 매체 정답</label><input type="text" id="f-opt2" value="' + esc(a.opt && a.opt.sets["언어와 매체"] ? a.opt.sets["언어와 매체"].join("") : "") + '"></div></div>' +
+      '<div class="field"><label for="f-read">지정 지문</label><span class="hint">꼭 풀어야 할 지문. 한 줄에 하나: 문항 범위 | 지문 이름 (예: 1~6 | 독서 인문 AI 책임 귀속)</span><textarea id="f-read">' + esc((a.readings || []).map(function (r) { return r.qRange + " | " + r.title; }).join("\n")) + '</textarea></div>' +
       '<div class="checks"><label><input type="checkbox" id="f-self"' + (a.selfRequired ? " checked" : "") + '> 셀프해설지를 써야 제출 완료</label></div>' +
       '<div class="field"><label for="f-sol">해설 강의</label><span class="hint">채점이 끝나면 틀렸던 문항 옆에 해설 장면 바로가기가 생겨요</span><select id="f-sol"><option value="">없음</option>' +
       lectures.map(function (l) { return '<option value="' + l.id + '"' + (a.sol && a.sol.lid === l.id ? " selected" : "") + '>' + esc(l.series + " · " + l.title) + '</option>'; }).join("") + '</select></div>' +
@@ -545,6 +580,13 @@
         }
         if (a.src) na.src = a.src;
         na.maxAttempts = +$("#f-max").value || 3; na.cooldownMin = +$("#f-cool").value || 0; na.selfRequired = $("#f-self").checked;
+        na.timeLimit = +$("#f-time").value || 0;
+        na.readings = $("#f-read").value.split("\n").map(function (line) { var p = line.split("|"); return p.length > 1 ? { qRange: p[0].trim(), title: p.slice(1).join("|").trim() } : (line.trim() ? { qRange: "", title: line.trim() } : null); }).filter(Boolean);
+        var o1 = $("#f-opt1").value.replace(/[^1-5]/g, ""), o2 = $("#f-opt2").value.replace(/[^1-5]/g, "");
+        if (o1 || o2) {
+          if (o1.length !== o2.length) return U.toast("화작과 언매 정답 개수가 달라요 (" + o1.length + " / " + o2.length + ")");
+          na.opt = { start: +$("#f-optstart").value || key.length + 1, sets: { "화법과 작문": o1.split("").map(Number), "언어와 매체": o2.split("").map(Number) } };
+        } else na.opt = null;
         var solLid = $("#f-sol").value, times = {}, solBad = "";
         $("#f-soltimes").value.split("\n").forEach(function (line) {
           line = line.trim(); if (!line) return;

@@ -34,7 +34,6 @@ for p in sorted(glob.glob(os.path.join(ROOT, "*.html"))):
             if start + i != n: it["ln"] = start + i
             items.append(it)
     note = re.sub(r"\s*·?\s*제출 기한[^·]*$", "", d.get("subTitle", "")).strip(" ·")
-    if B and B.get("variants"): note += " · 선택과목(화작·언매)은 빠져 있어요. 공통 문항만 채점해요."
     m = re.search(r"(\d{4}-\d{2}-\d{2})", b)
     t = d.get("title", title(p))
     if "mini" in b and m: grp = "미니모의고사"; t = m.group(1)[5:].replace("-", "/") + " 주 " + t
@@ -45,8 +44,14 @@ for p in sorted(glob.glob(os.path.join(ROOT, "*.html"))):
     files = []
     if d.get("problemLink"): files.append({"name": d.get("problemLinkLabel") or "문제지 PDF", "url": d["problemLink"]})
     if d.get("solutionLink"): files.append({"name": "해설지 PDF", "url": d["solutionLink"], "afterDone": True})
-    omr.append({"id": b[:-5], "group": grp, "title": t, "date": m.group(1) if m else "", "items": items, "files": files,
-                "maxAttempts": d.get("maxAttempts", 3), "note": note, "src": BASE + b})
+    extra = {}
+    if d.get("requiredReadings"): extra["readings"] = [{"qRange": r.get("qRange", ""), "title": r.get("title", "")} for r in d["requiredReadings"]]
+    if B and B.get("variants"):
+        extra["opt"] = {"start": B.get("startNum", 35), "sets": {v.get("name", k): v["answers"] for k, v in B["variants"].items() if v.get("answers")}}
+    tm = re.search(r"(\d+)분", d.get("subTitle", ""))
+    if tm and len(items) <= 20: extra["timeLimit"] = int(tm.group(1))
+    omr.append(dict({"id": b[:-5], "group": grp, "title": t, "date": m.group(1) if m else "", "items": items, "files": files,
+                "maxAttempts": d.get("maxAttempts", 3), "cooldownMin": d.get("cooldownMin", 10), "note": note, "src": BASE + b}, **extra))
 
 links = []
 def add(group, t, url, url2=None, order=0):

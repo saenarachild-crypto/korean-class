@@ -332,3 +332,23 @@ table.att td.a-x{background:#fdf0ea}
 .bankrow{display:flex;gap:10px;align-items:center;cursor:pointer;padding:12px 16px}
 .bankg{margin-top:10px}
 .bankg>summary{cursor:pointer;padding:8px 0}
+/* QR 창 */
+.qr-ov{position:fixed;inset:0;z-index:90;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:16px}
+.qr-ov .card{max-width:420px;width:100%;max-height:92vh;overflow:auto}
+/* 예전 OMR처럼: 확신도·지정 지문·타이머·대기 시간 */
+.omr .row .conf{display:inline-flex;gap:3px;margin-left:8px;padding-left:8px;border-left:1px solid #ddd}
+.omr .row .conf button{width:30px;height:30px;min-width:0;font-size:.85rem;border-radius:8px;padding:0}
+.omr .row .conf button[aria-pressed="true"]{background:#111;color:#fff;border-color:#111}
+.chip.on{background:#111;color:#fff;border-color:#111}
+.readings{margin:8px 0 0 18px;padding:0}
+.readings li{margin:4px 0;font-size:.95rem}
+.card.timer{display:flex;align-items:center;gap:12px;justify-content:space-between}
+.clock{font-family:'Instrument Serif',serif;font-size:2.6rem;line-height:1.1;font-variant-numeric:tabular-nums}
+.clock.soon{color:#a26a00}.clock.over{color:#c2410c}
+.result .cool{margin-top:10px;font-size:.95rem}
+.card.guide{background:#f6f6f6}
+.card.risk .pill{margin-right:4px}
+@media (max-width:420px){.omr .row .conf button{width:26px;height:26px}}
+.omr .row{grid-template-columns:2.2em repeat(5,minmax(0,1fr)) auto;gap:6px}
+.omr .row .conf button{aspect-ratio:auto;background:#fff;color:#555;box-shadow:none;text-shadow:none;font-family:var(--sans)}
+.omr .row .conf button[aria-pressed="true"]{background:#111;color:#fff;box-shadow:none}
