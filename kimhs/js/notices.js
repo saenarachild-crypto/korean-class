@@ -127,7 +127,7 @@
     if (!el) return;
     if (!list.length) { el.hidden = true; return; }
     var item = list.map(function (n, i) {
-      return '<button type="button" data-ns="' + i + '"><span class="tk-kind">' + esc(n.kind || "공지") + '</span>' + (n.week ? esc(n.week) + ' · ' : "") + esc(n.title) + '</button><i aria-hidden="true">●</i>';
+      return '<button type="button" data-ns="' + i + '"><span class="tk-kind">' + esc(n.kind || "공지") + '</span>' + (n.week && String(n.title).indexOf(n.week) < 0 ? esc(n.week) + ' · ' : "") + esc(n.title) + '</button><i aria-hidden="true">●</i>';
     }).join("");
     el.hidden = false;
     el.innerHTML = '<span class="tk-label">이번 주 소식</span><div class="tk-viewport"><div class="tk-track">' + item + '<span aria-hidden="true" class="tk-copy">' + item.replace(/data-ns=/g, "tabindex=\"-1\" data-ns=") + '</span></div></div>';

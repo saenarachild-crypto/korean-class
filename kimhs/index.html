@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>김현석 국어 · 수능 국어와 논술</title>
-<meta name="claude:search" content="김현석 선생님이 직접 운영하는 수능 국어·인문 논술·약술 논술 온라인 국어학원 홈페이지. 밝은 회색 띠 위 거대한 제목, 검은 화면에 크롬 구슬로 칠한 OMR 답안 격자, 화면 아래에 떠 있는 검은 메뉴 독. 강좌 안내, 수업 원칙, 학습 루틴, 학습 기능, 커리큘럼, 강사 소개를 담은 흑백 갤러리 스타일 학원 사이트.">
+<meta name="claude:search" content="김현석 선생님이 직접 운영하는 수능 국어·인문 논술·약술 논술 온라인 국어학원 홈페이지. 밝은 회색 띠 위 거대한 제목과 로그인 버튼, 검은 화면에 크롬 구슬로 칠한 OMR 모양 목차. 강좌, 수업 원칙, 공부하는 방법, 커리큘럼, 강사 소개, 가입 안내를 담은 흑백 갤러리 스타일 학원 사이트.">
 <meta name="description" content="지문은 EBS로, 문제는 기출로. 김현석 선생님의 수능 국어·인문 논술·약술 논술 온라인 국어학원.">
 <meta property="og:title" content="김현석 국어">
 <meta property="og:description" content="지문은 EBS로, 문제는 기출로. 김현석 온라인 국어학원">
@@ -16,123 +16,125 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&display=swap">
 <link rel="stylesheet" href="css/style.css">
 <style>
-/* VOICE 갤러리처럼 조용하고 단단하게 · IDEA 검은 판 위에 크롬 구슬로 칠한 OMR · COLOUR 회색 #EDEDED, 흑, 백, 크롬 · TYPE Pretendard 900 거대 제목 + Instrument Serif 이탤릭 숫자 · LAYOUT 가운데 정렬 제목, 전폭 검은 판, 하단 떠 있는 독 */
-body{background:#EDEDED;padding-bottom:110px;font-size:16px}
-.top{display:flex;align-items:center;gap:14px;padding:14px 24px;max-width:1200px;margin:0 auto}
-.top .logo{font-family:'Pretendard Variable',Pretendard,-apple-system,'Apple SD Gothic Neo',sans-serif;font-weight:900;font-size:24px;letter-spacing:-1px;text-decoration:none}
+/* 단순하게: 위쪽 로그인 하나, 검은 OMR 목차 하나, 마지막 가입 안내 하나 */
+html{scroll-behavior:smooth}
+body{background:#EDEDED;font-size:16px}
+.top{position:sticky;top:0;z-index:20;background:rgba(237,237,237,.92);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+.top .in{display:flex;align-items:center;gap:16px;padding:12px 24px;max-width:1200px;margin:0 auto}
+.top .logo{font-weight:900;font-size:24px;letter-spacing:-1px;text-decoration:none}
 .top .sp{flex:1}
-.top a.t{font-size:14px;font-weight:600;text-decoration:none;margin-left:16px}
-.head{text-align:center;padding:28px 20px 40px}
-.head .meta{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:10px;font-size:14px;color:#333}
-.head .meta span.box{border:1px solid #333;border-radius:4px;padding:1px 8px;font-weight:500}
-.head h1{font-family:'Pretendard Variable',Pretendard,-apple-system,'Apple SD Gothic Neo',sans-serif;font-weight:900;font-size:clamp(56px,13vw,150px);line-height:1;letter-spacing:-.06em;margin:18px 0 14px;color:#222}
+.top .t{font-size:14px;font-weight:600;text-decoration:none;color:#333}
+.btn-k{display:inline-block;background:#111;color:#fff;border-radius:999px;padding:11px 22px;font-weight:700;font-size:15px;text-decoration:none;white-space:nowrap}
+.btn-o{display:inline-block;border:1.5px solid #111;color:#111;border-radius:999px;padding:10px 22px;font-weight:700;font-size:15px;text-decoration:none;white-space:nowrap}
+.top .btn-k{padding:9px 18px;font-size:14px}
+.head{text-align:center;padding:36px 20px 56px}
+.head .meta{font-size:14px;color:#444;font-weight:500}
+.head h1{font-weight:900;font-size:clamp(56px,13vw,150px);line-height:1;letter-spacing:-.06em;margin:16px 0 14px;color:#222}
 .head .sub{font-size:clamp(17px,2.4vw,22px);font-weight:500;color:#333;letter-spacing:-.02em}
-.head .free{display:inline-block;margin-top:18px;font-size:14px;font-weight:700;background:#111;color:#fff;border-radius:999px;padding:6px 16px}
-.stage{position:relative;background:#000;color:#fff;overflow:hidden;min-height:min(78vh,760px);display:flex;align-items:center;justify-content:center;padding:60px 20px}
-.stage::before{content:"";position:absolute;inset:0;background-image:radial-gradient(rgba(255,255,255,.35) .6px,transparent 1px),radial-gradient(rgba(255,255,255,.18) .5px,transparent .9px);background-size:97px 89px,53px 61px;background-position:13px 7px,31px 41px;opacity:.6}
-.omrboard{position:relative;display:grid;gap:clamp(8px,1.6vw,16px)}
-.omrboard .r{display:grid;grid-template-columns:3ch repeat(5,clamp(38px,7.2vw,70px));gap:clamp(10px,2.2vw,22px);align-items:center}
-.omrboard b{font-family:'Instrument Serif',serif;font-style:italic;font-weight:400;font-size:17px;color:#777;text-align:right}
-.orb{aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 34% 28%,#fff 0,#e4e4e4 12%,#9b9b9b 36%,#2a2a2a 68%,#050505 100%);box-shadow:inset 0 -6px 10px rgba(0,0,0,.65),0 0 0 3px #161616,0 0 0 4px #3c3c3c,0 10px 22px rgba(0,0,0,.9)}
+.head .cta{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:28px}
+.head .cta .btn-k,.head .cta .btn-o{padding:14px 28px;font-size:16px}
+.head .hnote{margin-top:16px;font-size:14px;color:#555}
+.head .hnote b{color:#111}
+/* 검은 OMR 목차 */
+.stage{position:relative;background:#000;color:#fff;padding:clamp(48px,8vw,90px) 20px}
+.stage::before{content:"";position:absolute;inset:0;background-image:radial-gradient(rgba(255,255,255,.35) .6px,transparent 1px),radial-gradient(rgba(255,255,255,.18) .5px,transparent .9px);background-size:97px 89px,53px 61px;background-position:13px 7px,31px 41px;opacity:.55;pointer-events:none}
+.toc{position:relative;max-width:760px;margin:0 auto}
+.toc .cap{font-size:13px;color:rgba(255,255,255,.5);margin:0 0 18px 4px}
+.toc a{display:grid;grid-template-columns:2.4em repeat(5,clamp(26px,5.6vw,46px)) minmax(0,1fr);gap:clamp(8px,1.6vw,14px);align-items:center;padding:10px 8px;border-radius:16px;color:#fff;text-decoration:none;transition:background .2s}
+.toc a:hover,.toc a:focus-visible{background:rgba(255,255,255,.07);outline:none}
+.toc b{font-family:'Instrument Serif',serif;font-style:italic;font-weight:400;font-size:20px;color:#888;text-align:right}
+.toc .lbl{font-size:clamp(17px,2.6vw,24px);font-weight:800;letter-spacing:-.03em;padding-left:clamp(6px,2vw,18px);display:flex;align-items:center;gap:8px}
+.toc .lbl::after{content:"→";font-weight:400;opacity:0;transform:translateX(-6px);transition:opacity .2s,transform .2s}
+.toc a:hover .lbl::after,.toc a:focus-visible .lbl::after{opacity:1;transform:none}
+.orb{display:block;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 34% 28%,#fff 0,#e4e4e4 12%,#9b9b9b 36%,#2a2a2a 68%,#050505 100%);box-shadow:inset 0 -6px 10px rgba(0,0,0,.65),0 0 0 3px #161616,0 0 0 4px #3c3c3c,0 10px 22px rgba(0,0,0,.9)}
 .orb.off{background:radial-gradient(circle at 36% 30%,#3d3d3d 0,#1b1b1b 55%,#0a0a0a 100%);box-shadow:inset 0 2px 3px rgba(255,255,255,.08),0 0 0 3px #121212,0 0 0 4px #2a2a2a}
-.omrboard .r{position:relative}
-.omrboard .orb{border:0;padding:0;cursor:pointer;display:block;width:100%;transition:transform .18s ease,filter .18s ease}
-.omrboard .orb.off:hover{background:radial-gradient(circle at 36% 30%,#5a5a5a 0,#262626 55%,#0c0c0c 100%)}
-.omrboard .r:hover .orb,.omrboard .r:focus-within .orb{transform:scale(1.04)}
-.omrboard .orb:focus-visible{outline:2px solid #fff;outline-offset:4px}
-.omrboard .orb.pop{animation:pop .45s ease}
-@keyframes pop{0%{transform:scale(.7);filter:brightness(2)}60%{transform:scale(1.12)}100%{transform:scale(1)}}
-.omrboard .lbl{position:absolute;left:calc(100% + 18px);top:50%;transform:translate(-6px,-50%);white-space:nowrap;font-size:15px;font-weight:700;letter-spacing:-.02em;color:#fff;opacity:0;transition:opacity .2s,transform .2s;pointer-events:none}
-.omrboard .r:hover .lbl,.omrboard .r:focus-within .lbl,.omrboard .r.on .lbl{opacity:1;transform:translate(0,-50%)}
-.omrboard b{cursor:default}
-@media (hover:none),(max-width:640px){.omrboard .lbl{opacity:.6;transform:translate(0,-50%);font-size:12px;left:calc(100% + 10px)}}
-@media (max-width:640px){.omrboard{margin-right:64px}.omrboard .r{grid-template-columns:2.4ch repeat(5,clamp(34px,10vw,52px));gap:clamp(8px,2.4vw,14px)}}
-@media (prefers-reduced-motion:reduce){.omrboard .orb,.omrboard .lbl{transition:none}.omrboard .orb.pop{animation:none}}
-.ghost{position:absolute;font-family:'Pretendard Variable',Pretendard,-apple-system,'Apple SD Gothic Neo',sans-serif;font-size:11px;line-height:1.5;color:rgba(255,255,255,.35);letter-spacing:.04em;text-transform:uppercase}
-.ghost.l{left:7%;top:18%;max-width:220px;border-bottom:1px solid rgba(255,255,255,.25);padding-bottom:6px}
-.ghost.r{right:6%;bottom:16%;text-align:right}
-.ghost.r strong{display:block;font-size:30px;color:rgba(255,255,255,.8);font-weight:700;letter-spacing:-.04em;text-transform:none}
-@media (max-width:640px){.ghost{display:none}}
-.sec{max-width:1200px;margin:0 auto;padding:clamp(56px,9vw,110px) 24px 0}
-.sec h2{font-weight:900;font-size:clamp(36px,6vw,64px);line-height:1.02;letter-spacing:-.05em;margin-bottom:28px}
-.sec .lead{font-size:17px;color:#444;max-width:34em;margin:-12px 0 28px}
+.toc a:hover .orb.off{background:radial-gradient(circle at 36% 30%,#4a4a4a 0,#222 55%,#0b0b0b 100%)}
+.toc .slogan{position:relative;text-align:right;margin-top:26px;font-size:13px;color:rgba(255,255,255,.45)}
+.toc .slogan strong{display:block;font-size:clamp(24px,4vw,34px);color:#fff;font-weight:800;letter-spacing:-.04em}
+/* 본문 */
+.sec{max-width:1200px;margin:0 auto;padding:clamp(56px,9vw,100px) 24px 0;scroll-margin-top:60px}
+.sec h2{font-weight:900;font-size:clamp(34px,5.5vw,58px);line-height:1.04;letter-spacing:-.05em;margin-bottom:24px}
+.sec .lead{font-size:17px;color:#444;max-width:34em;margin:-8px 0 26px}
 .rows{border-top:1.5px solid #111}
-.rows .row{display:grid;grid-template-columns:minmax(0,9em) minmax(0,1fr) minmax(0,1fr) auto;gap:6px 24px;align-items:baseline;padding:22px 0;border-bottom:1px solid #cfcfcf}
-.rows .k{font-size:13px;font-weight:600;color:#777}
+.rows .row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr) auto;gap:6px 24px;align-items:baseline;padding:22px 0;border-bottom:1px solid #cfcfcf}
 .rows h3{font-size:clamp(20px,2.6vw,26px);font-weight:900;letter-spacing:-.03em}
 .rows .v{font-size:15px;color:#333}
-.rows .c{font-family:'Pretendard Variable',Pretendard,-apple-system,'Apple SD Gothic Neo',sans-serif;font-size:13px;font-weight:600;border:1px solid #111;border-radius:999px;padding:3px 12px;white-space:nowrap}
-@media (max-width:760px){.rows .row{grid-template-columns:minmax(0,1fr) auto}.rows .k{grid-column:1/-1}.rows .v{grid-column:1/-1}}
-.prin{counter-reset:p;border-top:1.5px solid #111}
-.prin li{list-style:none;display:grid;grid-template-columns:3.2em minmax(0,16em) minmax(0,1fr);gap:4px 24px;padding:20px 0;border-bottom:1px solid #cfcfcf}
-.prin li::before{counter-increment:p;content:counter(p,decimal-leading-zero);font-family:'Instrument Serif',serif;font-style:italic;font-weight:400;color:#888;font-size:30px;line-height:1;padding-top:0}
-.prin h3{font-size:19px;font-weight:700}
+.rows .c{font-size:13px;font-weight:600;border:1px solid #111;border-radius:999px;padding:3px 12px;white-space:nowrap}
+@media (max-width:760px){.rows .row{grid-template-columns:minmax(0,1fr) auto}.rows .v{grid-column:1/-1}}
+.rows .c{justify-self:start}
+.prin{counter-reset:p;border-top:1.5px solid #111;padding:0;margin:0}
+.prin li{list-style:none;display:grid;grid-template-columns:3em minmax(0,15em) minmax(0,1fr);gap:4px 24px;padding:20px 0;border-bottom:1px solid #cfcfcf}
+.prin li::before{counter-increment:p;content:counter(p,decimal-leading-zero);font-family:'Instrument Serif',serif;font-style:italic;color:#888;font-size:28px;line-height:1}
+.prin h3{font-size:18px;font-weight:700}
 .prin p{color:#444}
-@media (max-width:760px){.prin li{grid-template-columns:2.6em minmax(0,1fr)}.prin p{grid-column:2}}
+@media (max-width:760px){.prin li{grid-template-columns:2.4em minmax(0,1fr)}.prin p{grid-column:2}}
 .loop{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
 .loop div{background:#fff;border-radius:16px;padding:22px 20px 24px}
-.loop .orb{width:34px;margin-bottom:18px}
+.loop .orb{width:30px;margin-bottom:16px}
 .loop b{display:block;font-size:19px;font-weight:900;letter-spacing:-.03em}
 .loop p{font-size:14px;color:#555;margin-top:4px}
+.also{margin-top:18px;font-size:15px;color:#444}
 @media (max-width:820px){.loop{grid-template-columns:repeat(2,minmax(0,1fr))}}
-.feat{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:1.5px solid #111}
-.feat div{padding:20px 22px 22px 0;border-bottom:1px solid #cfcfcf}
-.feat h3{font-size:17px;font-weight:700;margin-bottom:4px}
-.feat p{font-size:14px;color:#555}
-@media (max-width:760px){.feat{grid-template-columns:minmax(0,1fr)}}
 .year{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));border-top:1.5px solid #111}
 .year div{padding:18px 16px 0 0}
-.year .m{font-family:'Instrument Serif','Pretendard Variable',Pretendard,-apple-system,'Apple SD Gothic Neo',sans-serif;font-style:italic;font-weight:400;font-size:clamp(28px,3.6vw,40px);letter-spacing:-.01em}
+.year .m{font-family:'Instrument Serif',serif;font-style:italic;font-size:clamp(28px,3.6vw,40px)}
 .year h3{font-size:15px;font-weight:700;margin-top:4px}
 .year p{font-size:14px;color:#555;margin-top:4px}
 @media (max-width:760px){.year{grid-template-columns:repeat(2,minmax(0,1fr))}.year div{padding-bottom:18px}}
 .prof{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:24px;border-top:1.5px solid #111;padding-top:20px}
 .prof .n{font-weight:900;font-size:clamp(40px,7vw,80px);letter-spacing:-.06em;line-height:1}
 .prof ul{list-style:none;margin:0;padding:0}
-.prof li{padding:9px 0;border-bottom:1px solid #cfcfcf;font-size:16px}
+.prof li{padding:9px 0;border-bottom:1px solid #cfcfcf}
 .prof li:last-child{font-weight:700}
 @media (max-width:700px){.prof{grid-template-columns:minmax(0,1fr)}}
-footer{max-width:1200px;margin:0 auto;padding:60px 24px 20px;font-size:13px;color:#666}
-@media (max-width:520px){.dock a.d.x{display:none}.dock .logo{min-width:44px}.stage{min-height:auto}}
+/* 마지막 가입 안내 */
+.join{background:#111;color:#fff;text-align:center;margin-top:clamp(64px,10vw,110px);padding:clamp(56px,9vw,90px) 24px}
+.join h2{font-weight:900;font-size:clamp(30px,5vw,52px);letter-spacing:-.05em;line-height:1.1}
+.join p{color:rgba(255,255,255,.7);margin:12px 0 26px}
+.join .btn-k{background:#fff;color:#111;padding:14px 28px;font-size:16px}
+.join .btn-o{border-color:#fff;color:#fff;padding:13px 28px;font-size:16px}
+.join .cta{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+footer{max-width:1200px;margin:0 auto;padding:28px 24px 32px;font-size:13px;color:#666}
+@media (max-width:520px){.top .t{display:none}.toc a{grid-template-columns:1.8em repeat(5,clamp(22px,7vw,34px)) minmax(0,1fr);gap:7px;padding:8px 4px}.toc b{font-size:16px}.toc .lbl{font-size:15px}}
 </style>
 </head>
 <body>
-<header class="top"><a class="logo" href="index.html">김.</a><span class="sp"></span><a class="t" href="app.html">로그인</a></header>
+<header class="top"><div class="in"><a class="logo" href="#">김.</a><span class="sp"></span><a class="t" href="help.html">처음 쓰는 법</a><a class="btn-k" href="app.html">수강생 로그인</a></div></header>
+
 <section class="head">
-  <div class="meta"><span>수능 국어 · 인문 논술 · 약술 논술</span><span class="box">온라인 국어학원</span></div>
+  <p class="meta">수능 국어 · 인문 논술 · 약술 논술 온라인 국어학원</p>
   <h1>김현석 국어</h1>
   <p class="sub">지문은 EBS로, 문제는 기출로.</p>
-  <p class="free">2027년 한 해 무료로 운영합니다</p>
+  <div class="cta"><a class="btn-k" href="app.html">수강생 로그인</a><a class="btn-o" href="#classes">강좌 보기</a></div>
+  <p class="hnote"><b>2027년 한 해 무료</b> · 초대 코드를 받은 학생은 로그인 후 코드를 넣으면 시작해요</p>
 </section>
 <div class="ticker" id="ticker" hidden></div>
-<section class="stage" aria-label="크롬 구슬로 칠한 OMR 답안지">
-  <p class="ghost l">2028학년도 수능 국어 · 공통 45문항 · 80분 · 틀린 개수만 알려 주는 채점</p>
-  <nav class="omrboard" aria-label="OMR 바로가기 — 구슬을 칠하면 그곳으로 이동합니다">
-<div class="r" data-go="#classes"><b>01</b><button type="button" class="orb off" aria-label="01 강좌로 이동"></button><button type="button" class="orb off" aria-label="01 강좌로 이동"></button><button type="button" class="orb" aria-label="01 강좌로 이동"></button><button type="button" class="orb off" aria-label="01 강좌로 이동"></button><button type="button" class="orb off" aria-label="01 강좌로 이동"></button><span class="lbl">강좌</span></div>
-<div class="r" data-go="#principles"><b>02</b><button type="button" class="orb" aria-label="02 수업 원칙로 이동"></button><button type="button" class="orb off" aria-label="02 수업 원칙로 이동"></button><button type="button" class="orb off" aria-label="02 수업 원칙로 이동"></button><button type="button" class="orb off" aria-label="02 수업 원칙로 이동"></button><button type="button" class="orb off" aria-label="02 수업 원칙로 이동"></button><span class="lbl">수업 원칙</span></div>
-<div class="r" data-go="#week"><b>03</b><button type="button" class="orb off" aria-label="03 학습 루틴로 이동"></button><button type="button" class="orb off" aria-label="03 학습 루틴로 이동"></button><button type="button" class="orb off" aria-label="03 학습 루틴로 이동"></button><button type="button" class="orb" aria-label="03 학습 루틴로 이동"></button><button type="button" class="orb off" aria-label="03 학습 루틴로 이동"></button><span class="lbl">학습 루틴</span></div>
-<div class="r" data-go="#app"><b>04</b><button type="button" class="orb off" aria-label="04 학습 기능로 이동"></button><button type="button" class="orb" aria-label="04 학습 기능로 이동"></button><button type="button" class="orb off" aria-label="04 학습 기능로 이동"></button><button type="button" class="orb off" aria-label="04 학습 기능로 이동"></button><button type="button" class="orb off" aria-label="04 학습 기능로 이동"></button><span class="lbl">학습 기능</span></div>
-<div class="r" data-go="#curriculum"><b>05</b><button type="button" class="orb off" aria-label="05 커리큘럼로 이동"></button><button type="button" class="orb off" aria-label="05 커리큘럼로 이동"></button><button type="button" class="orb off" aria-label="05 커리큘럼로 이동"></button><button type="button" class="orb off" aria-label="05 커리큘럼로 이동"></button><button type="button" class="orb" aria-label="05 커리큘럼로 이동"></button><span class="lbl">커리큘럼</span></div>
-<div class="r" data-go="#teacher"><b>06</b><button type="button" class="orb off" aria-label="06 약력로 이동"></button><button type="button" class="orb" aria-label="06 약력로 이동"></button><button type="button" class="orb off" aria-label="06 약력로 이동"></button><button type="button" class="orb off" aria-label="06 약력로 이동"></button><button type="button" class="orb off" aria-label="06 약력로 이동"></button><span class="lbl">약력</span></div>
-<div class="r" data-go="app.html"><b>07</b><button type="button" class="orb off" aria-label="07 수강생 로그인로 이동"></button><button type="button" class="orb off" aria-label="07 수강생 로그인로 이동"></button><button type="button" class="orb" aria-label="07 수강생 로그인로 이동"></button><button type="button" class="orb off" aria-label="07 수강생 로그인로 이동"></button><button type="button" class="orb off" aria-label="07 수강생 로그인로 이동"></button><span class="lbl">수강생 로그인</span></div>
+
+<section class="stage" aria-label="목차">
+  <nav class="toc">
+    <p class="cap">목차</p>
+    <a href="#classes"><b>01</b><span class="orb off"></span><span class="orb off"></span><span class="orb"></span><span class="orb off"></span><span class="orb off"></span><span class="lbl">강좌</span></a>
+    <a href="#principles"><b>02</b><span class="orb"></span><span class="orb off"></span><span class="orb off"></span><span class="orb off"></span><span class="orb off"></span><span class="lbl">수업 원칙</span></a>
+    <a href="#week"><b>03</b><span class="orb off"></span><span class="orb off"></span><span class="orb off"></span><span class="orb"></span><span class="orb off"></span><span class="lbl">공부하는 방법</span></a>
+    <a href="#curriculum"><b>04</b><span class="orb off"></span><span class="orb"></span><span class="orb off"></span><span class="orb off"></span><span class="orb off"></span><span class="lbl">커리큘럼</span></a>
+    <a href="#teacher"><b>05</b><span class="orb off"></span><span class="orb off"></span><span class="orb off"></span><span class="orb off"></span><span class="orb"></span><span class="lbl">선생님</span></a>
+    <p class="slogan">꾸준함이 특별함이다<strong>100점까지</strong></p>
   </nav>
-  <p class="ghost r">꾸준함이 특별함이다<strong>100점까지</strong></p>
 </section>
 
 <section class="sec" id="classes">
   <h2>강좌</h2>
-  <p class="lead">강의를 보고, 과제를 풀고, 스스로 고칩니다. 모든 과정이 이 사이트 안에서 이루어집니다.</p>
   <div class="rows">
-    <div class="row"><span class="k">수능</span><h3>수능 국어</h3><span class="v">개념 강의 · 주간 과제 · 실전 모의고사 · 셀프해설지</span><span class="c">영상 + 과제</span></div>
-    <div class="row"><span class="k">논술</span><h3>인문 논술</h3><span class="v">어떤 대학에도 통하는 기본 원리 · 개인별 첨삭 · 성적표 · 포트폴리오</span><span class="c">첨삭</span></div>
-    <div class="row"><span class="k">논술</span><h3>약술 논술</h3><span class="v">대학별 출제 유형 실전 · 맞춤 회차 · 시험 전날 시크릿북</span><span class="c">대학별</span></div>
+    <div class="row"><h3>수능 국어</h3><span class="v">개념 강의 · 주간 과제 · 실전 모의고사 · 셀프해설지</span><span class="c">영상 + 과제</span></div>
+    <div class="row"><h3>인문 논술</h3><span class="v">어떤 대학에도 통하는 기본 원리 · 개인별 첨삭 · 성적표 · 포트폴리오</span><span class="c">첨삭</span></div>
+    <div class="row"><h3>약술 논술</h3><span class="v">대학별 출제 유형 실전 · 맞춤 회차 · 시험 전날 시크릿북</span><span class="c">대학별</span></div>
   </div>
 </section>
 
 <section class="sec" id="principles">
   <h2>수업 원칙</h2>
   <p class="lead">혼자 할 수 있는 지문과 문제는 수업에서 다루지 않습니다. 배워야 깨칠 수 있는 것에 시간을 씁니다.</p>
-  <ol class="prin" style="padding:0;margin:0">
+  <ol class="prin">
     <li><h3>지문은 EBS로, 문제는 기출로</h3><p>EBS는 지문이 변형되어 출제됩니다. 작품의 출제 포인트와 독서 개념어를 익히고, 문제는 기출로 풉니다.</p></li>
     <li><h3>문학은 선택지로 읽습니다</h3><p>지문을 감상하지 않고 선택지로 바꾸며 기출과 연결해 질문합니다.</p></li>
     <li><h3>한 번 읽고 기억하는 독서</h3><p>단락별 단기 암기 훈련으로 지문을 기억하는 법을 익힙니다. 지문을 기억하면 함정이 보입니다.</p></li>
@@ -142,27 +144,15 @@ footer{max-width:1200px;margin:0 auto;padding:60px 24px 20px;font-size:13px;colo
 </section>
 
 <section class="sec" id="week">
-  <h2>학습 루틴</h2>
-  <p class="lead">매주 같은 순서로 반복합니다.</p>
+  <h2>공부하는 방법</h2>
+  <p class="lead">매주 같은 네 단계를 이 사이트 하나에서 합니다.</p>
   <div class="loop">
-    <div><span class="orb" style="display:block"></span><b>강의</b><p>그 주의 개념 강의와 지문 분석 영상을 봅니다.</p></div>
-    <div><span class="orb" style="display:block"></span><b>과제</b><p>주간 과제와 단기 암기 훈련을 풉니다.</p></div>
-    <div><span class="orb" style="display:block"></span><b>채점</b><p>OMR로 채점합니다. 틀린 개수만 보고 다시 고칩니다.</p></div>
-    <div><span class="orb" style="display:block"></span><b>셀프해설 · 첨삭</b><p>왜 틀렸는지 스스로 쓰고, 선생님 첨삭을 받습니다.</p></div>
+    <div><span class="orb"></span><b>강의</b><p>그 주의 개념 강의를 봅니다. 멈춘 곳부터 이어 보고, 배속도 바꿀 수 있어요.</p></div>
+    <div><span class="orb"></span><b>과제</b><p>주간 과제와 단기 암기 훈련을 풉니다.</p></div>
+    <div><span class="orb"></span><b>채점</b><p>틀린 개수만 보고 다시 고칩니다. 채점이 끝나면 틀린 문항의 해설 강의로 바로 갑니다.</p></div>
+    <div><span class="orb"></span><b>셀프해설 · 질문</b><p>왜 틀렸는지 스스로 쓰고, 모르는 건 질문하거나 1:1 상담을 신청합니다.</p></div>
   </div>
-</section>
-
-<section class="sec" id="app">
-  <h2>학습 기능</h2>
-  <p class="lead">휴대폰 홈 화면에 추가하면 앱처럼 열립니다.</p>
-  <div class="feat">
-    <div><h3>과제 제출 · 자동 채점</h3><p>틀린 개수만 알려 줍니다. 스스로 찾아 고치고, 채점이 끝나면 셀프해설지를 써야 제출이 끝납니다.</p></div>
-    <div><h3>강의실 · 자료실</h3><p>개념 강의 영상과 교재, 필기본, 양식을 반별로 바로 엽니다.</p></div>
-    <div><h3>질문 게시판</h3><p>과제 문항이나 강의마다 질문을 올리고 답을 받습니다. 좋은 질문은 이름을 빼고 모두와 나눕니다.</p></div>
-    <div><h3>1:1 상담</h3><p>공부 방법, 성적, 입시 고민을 선생님께 직접 보내고 상담을 신청합니다.</p></div>
-    <div><h3>논술 답안 · 첨삭</h3><p>답안을 앱으로 내고 점수와 코멘트를 받습니다. 쓴 글은 포트폴리오로 쌓입니다.</p></div>
-    <div><h3>내 기록 · 학부모 리포트</h3><p>점수 변화와 시청 기록을 한눈에 보고, 주마다 학부모님께 리포트를 보내 드립니다.</p></div>
-  </div>
+  <p class="also">휴대폰 홈 화면에 추가하면 앱처럼 열려요. 학부모님께는 매주 학습 리포트가 갑니다.</p>
 </section>
 
 <section class="sec" id="curriculum">
@@ -188,35 +178,14 @@ footer{max-width:1200px;margin:0 auto;padding:60px 24px 20px;font-size:13px;colo
     </ul>
   </div>
 </section>
+
+<section class="join">
+  <h2>초대 코드를 받았나요?</h2>
+  <p>구글 계정으로 로그인하고 코드를 넣으면 바로 시작해요. 2027년 한 해 무료입니다.</p>
+  <div class="cta"><a class="btn-k" href="app.html">수강생 로그인</a><a class="btn-o" href="help.html">처음 쓰는 법</a></div>
+</section>
 <footer>김현석 국어 · 온라인 국어학원 · <a href="help.html">사용 안내</a> · <a href="privacy.html">개인정보 처리방침</a></footer>
 
-<nav class="dock" aria-label="바로가기">
-  <a class="logo" href="#">김.</a>
-  <a class="d" href="#classes">강좌</a><a class="d x" href="#principles">원칙</a><a class="d" href="#app">학습 기능</a><a class="d x" href="#curriculum">커리큘럼</a>
-  <a class="cta" href="app.html">수강생 로그인</a>
-</nav>
-<script>
-/* OMR 바로가기: 구슬을 칠하면(누르면) 그 줄의 곳으로 이동 */
-(function () {
-  var rows = document.querySelectorAll(".omrboard .r");
-  for (var i = 0; i < rows.length; i++) (function (row) {
-    var orbs = row.querySelectorAll(".orb");
-    for (var j = 0; j < orbs.length; j++) orbs[j].onclick = function () {
-      var me = this;
-      for (var k = 0; k < orbs.length; k++) if (orbs[k] !== me) orbs[k].className = "orb off";
-      me.className = "orb pop"; row.className = "r on";
-      var go = row.getAttribute("data-go");
-      setTimeout(function () {
-        row.className = "r";
-        if (go.charAt(0) === "#") {
-          var t = document.querySelector(go);
-          if (t) { if (t.scrollIntoView) t.scrollIntoView({ behavior: "smooth", block: "start" }); if (history.replaceState) history.replaceState(null, "", go); }
-        } else location.href = go;
-      }, 380);
-    };
-  })(rows[i]);
-})();
-</script>
 <script src="js/config.js"></script>
 <script src="js/store.js"></script>
 <script src="js/notices.js"></script>
