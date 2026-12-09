@@ -4,7 +4,7 @@
   var me = null, classes = [], students = [], assignments = [], allSubs = [];
   var tab = "status", selAid = null, editId = null, repClass = null, repWeek = null;
   var lectures = [], materials = [], views = [], questions = [], faq = [], messages = [], threads = [];
-  var learnEdit = null, qFilter = "open", talkUid = null, openLec = null;
+  var learnEdit = null, qFilter = "open", talkUid = null, openLec = null, notices = [], nEdit = null;
   var REMIND_DEFAULT = "(이름), (과제명) 미제출이다. 얼른 해서 내라. 밀리면 끝이 없다.";
   var remindTpl = REMIND_DEFAULT;
   try { remindTpl = localStorage.getItem("khs-remind") || REMIND_DEFAULT; } catch (e) { /* 무시 */ }
@@ -24,7 +24,8 @@
 
   function loadAll() {
     return Promise.all([S.listClasses(), S.listUsers(), S.listAssignments(null), S.listAllSubmissions(), S.listLectures(null), S.listMaterials(null),
-      S.listAllViews(), S.listAllQuestions(), S.listFaq(null), S.listAllMessages(), S.listThreads()]).then(function (r) {
+      S.listAllViews(), S.listAllQuestions(), S.listFaq(null), S.listAllMessages(), S.listThreads(), S.listAllNotices()]).then(function (r) {
+      notices = r[11].sort(function (a, b) { return (b.start || "") < (a.start || "") ? -1 : 1; });
       classes = r[0]; students = r[1].sort(function (a, b) { return a.name < b.name ? -1 : 1; });
       assignments = r[2].sort(function (a, b) { return new Date(b.due) - new Date(a.due); });
       allSubs = r[3];
@@ -46,10 +47,10 @@
     var pend = students.filter(function (s) { return s.status === "pending"; }).length;
     root.innerHTML = '<header class="topbar"><div class="wrap"><a class="brand" href="index.html">' + U.mark() + '김현석 국어<small>선생님</small></a><span class="sp"></span>' +
       '<a class="btn small" href="' + (S.mode === "firebase" ? "app.html?preview=1" : "app.html") + '">학생 화면' + (S.mode === "firebase" ? " 미리보기" : "") + '</a><button class="btn small" id="out">로그아웃</button></div></header>' +
-      '<main class="wrap"><div class="tabs" role="tablist">' + tb("status", "제출 현황") + tb("assign", "과제") + tb("learn", "강의·자료") + tb("qna", "질문" + (openQ() ? " " + openQ() : "")) +
+      '<main class="wrap"><div class="tabs" role="tablist">' + tb("status", "제출 현황") + tb("assign", "과제") + tb("learn", "강의·자료") + tb("news", "공지") + tb("qna", "질문" + (openQ() ? " " + openQ() : "")) +
       tb("talk", "상담" + (unreadThreads().length ? " " + unreadThreads().length : "")) + tb("students", "학생" + (pend ? " · 승인 대기 " + pend : "")) + tb("report", "학부모 리포트") + tb("data", "데이터") + '</div>' + body + '</main>';
     $("#out").onclick = function () { S.signOut(); };
-    U.$$(".tabs button").forEach(function (b) { b.onclick = function () { tab = b.getAttribute("data-t"); editId = null; learnEdit = null; render(); }; });
+    U.$$(".tabs button").forEach(function (b) { b.onclick = function () { tab = b.getAttribute("data-t"); editId = null; learnEdit = null; nEdit = null; render(); }; });
   }
   function openQ() { return questions.filter(function (q) { return q.status === "open"; }).length; }
   function unreadThreads() { return threads.filter(function (t) { return t.lastFrom === "student" && (!t.teacherReadAt || t.teacherReadAt < t.lastAt); }); }
@@ -77,6 +78,7 @@
     if (tab === "assign") return renderAssign();
     if (tab === "students") return renderStudents();
     if (tab === "learn") return renderLearn();
+    if (tab === "news") return renderNews();
     if (tab === "qna") return renderQna();
     if (tab === "talk") return renderTalk();
     if (tab === "data") return renderData();
@@ -347,6 +349,81 @@
         n.url = $("#l-url").value.trim(); if (!n.url) return U.toast("파일 링크를 붙여 넣어 주세요");
       }
       (isL ? S.saveLecture(n) : S.saveMaterial(n)).then(function () { U.toast("저장했어요"); learnEdit = null; return loadAll(); }).then(render);
+    };
+  }
+
+
+  /* ---------- 공지·홍보 ---------- */
+  function ymd(d) { return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2); }
+  function nStatus(n) {
+    var t = ymd(new Date());
+    if (n.start && n.start > t) return '<span class="pill none">예정 ' + esc(n.start.slice(5).replace("-", "/")) + '</span>';
+    if (n.end && n.end < t) return '<span class="pill">종료</span>';
+    return '<span class="pill done">게시 중</span>';
+  }
+  function renderNews() {
+    if (nEdit) return renderNewsForm();
+    var h = '<p style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px"><button class="btn primary" id="nnew">공지·홍보 쓰기</button>' +
+      (KHS.notices.active(notices).length ? '<button class="btn" id="nplay">게시 중인 것 전부 재생</button>' : '') + '</p>' +
+      '<p class="small muted" style="margin-bottom:16px">쓴 글은 스토리처럼 움직이는 카드로 보여요. \'홈페이지에도 공개\'를 켜면 첫 화면의 흐르는 띠에 뜨고, \'바로 띄우기\'를 켜면 처음 들어올 때 한 번 저절로 열려요.</p>' +
+      '<div class="tw"><table><thead><tr><th>상태</th><th>주차</th><th>종류</th><th>제목</th><th>보이는 곳</th><th></th></tr></thead><tbody>' +
+      (notices.map(function (n) {
+        return '<tr><td>' + nStatus(n) + '</td><td>' + esc(n.week || "") + '</td><td>' + esc(n.kind || "") + '</td><td style="white-space:normal">' + esc(n.title) + (n.popup ? ' <span class="pill progress">바로 띄우기</span>' : '') + '</td>' +
+          '<td>' + (n.public ? "홈페이지 + " : "") + esc((n.classIds || []).map(function (c) { return cls(c).name; }).join(", ") || "-") + '</td>' +
+          '<td style="white-space:nowrap"><button class="btn small" data-np="' + n.id + '">재생</button> <button class="btn small" data-ne="' + n.id + '">수정</button></td></tr>';
+      }).join("") || '<tr><td colspan="6">아직 쓴 공지가 없어요</td></tr>') + '</tbody></table></div>';
+    frame(h);
+    $("#nnew").onclick = function () { nEdit = { id: "" }; render(); };
+    if ($("#nplay")) $("#nplay").onclick = function () { KHS.notices.play(KHS.notices.active(notices), 0); };
+    U.$$("[data-np]").forEach(function (b) { b.onclick = function () { var id = b.getAttribute("data-np"); KHS.notices.play(notices.filter(function (n) { return n.id === id; }), 0); }; });
+    U.$$("[data-ne]").forEach(function (b) { b.onclick = function () { nEdit = { id: b.getAttribute("data-ne") }; render(); }; });
+  }
+  function renderNewsForm() {
+    var o = null; notices.forEach(function (n) { if (n.id === nEdit.id) o = n; });
+    var now = new Date(), wk = Math.ceil(now.getDate() / 7);
+    o = o || { kind: "공지", week: (now.getMonth() + 1) + "월 " + wk + "주차", title: "", body: "", cta: null, theme: "dark", public: false, popup: false,
+      classIds: classes.map(function (c) { return c.id; }), start: ymd(now), end: ymd(new Date(Date.now() + 7 * 86400000)), order: 5 };
+    var kinds = ["공지", "홍보", "이벤트", "개강"], themes = [["dark", "검정"], ["chrome", "크롬"], ["light", "밝은 회색"]];
+    var h = '<div class="card narrow" style="margin:0 auto"><h2 style="font-size:1.3rem">공지·홍보 ' + (nEdit.id ? "수정" : "쓰기") + '</h2>' +
+      '<div class="grid2"><div class="field"><label for="n-kind">종류</label><select id="n-kind">' + kinds.map(function (k) { return '<option' + (o.kind === k ? " selected" : "") + '>' + k + '</option>'; }).join("") + '</select></div>' +
+      '<div class="field"><label for="n-week">주차</label><input type="text" id="n-week" value="' + esc(o.week || "") + '" placeholder="1월 1주차"></div></div>' +
+      '<div class="field"><label for="n-title">제목 <span class="req">*</span></label><span class="hint">단어가 하나씩 떠오르며 등장해요. 20자 안팎이 가장 보기 좋아요.</span><input type="text" id="n-title" value="' + esc(o.title) + '" placeholder="1월 1주차, 첫 강의가 열려요"></div>' +
+      '<div class="field"><label for="n-body">본문</label><span class="hint">한 줄씩 차례로 올라와요. 3~4줄을 권해요.</span><textarea id="n-body" placeholder="강의·자료 탭에서 개념 강의 1강부터 보세요&#10;주간과제 마감은 금요일 밤 11시">' + esc(o.body || "") + '</textarea></div>' +
+      '<div class="grid2"><div class="field"><label for="n-ctal">버튼 글자 (선택)</label><input type="text" id="n-ctal" value="' + esc(o.cta ? o.cta.label : "") + '" placeholder="강의 보러 가기"></div>' +
+      '<div class="field"><label for="n-ctau">버튼 링크</label><input type="text" id="n-ctau" value="' + esc(o.cta ? o.cta.url : "") + '" placeholder="app.html 또는 https://…"></div></div>' +
+      '<div class="field"><label>배경</label><div class="seg">' + themes.map(function (t) { return '<button type="button" data-th="' + t[0] + '" aria-pressed="' + (o.theme === t[0]) + '">' + t[1] + '</button>'; }).join("") + '</div></div>' +
+      '<div class="grid2"><div class="field"><label for="n-start">시작일</label><input type="date" id="n-start" value="' + esc(o.start || "") + '"></div>' +
+      '<div class="field"><label for="n-end">종료일</label><input type="date" id="n-end" value="' + esc(o.end || "") + '"></div></div>' +
+      '<div class="field"><label>보이는 반</label>' + classBoxes(o.classIds) + '</div>' +
+      '<div class="checks"><label><input type="checkbox" id="n-pub"' + (o.public ? " checked" : "") + '> 홈페이지에도 공개 (로그인 안 한 사람도 봐요)</label>' +
+      '<label><input type="checkbox" id="n-pop"' + (o.popup ? " checked" : "") + '> 바로 띄우기 (처음 들어올 때 한 번 저절로 열림)</label></div>' +
+      '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:16px"><button class="btn" id="n-prev">미리 보기</button><button class="btn primary" id="n-save">저장</button><button class="btn" id="n-cancel">취소</button>' +
+      (nEdit.id ? '<span style="flex:1"></span><button class="btn danger" id="n-del">삭제</button>' : '') + '</div></div>';
+    frame(h);
+    var theme = o.theme || "dark";
+    U.$$("[data-th]").forEach(function (b) { b.onclick = function () { theme = b.getAttribute("data-th"); U.$$("[data-th]").forEach(function (x) { x.setAttribute("aria-pressed", x === b ? "true" : "false"); }); }; });
+    function collect() {
+      var n = { kind: $("#n-kind").value, week: $("#n-week").value.trim(), title: $("#n-title").value.trim(), body: $("#n-body").value.trim(), theme: theme,
+        start: $("#n-start").value, end: $("#n-end").value, public: $("#n-pub").checked, popup: $("#n-pop").checked, order: o.order || 5, at: o.at || new Date().toISOString(),
+        classIds: U.$$(".l-cls").filter(function (c) { return c.checked; }).map(function (c) { return c.value; }) };
+      var cl = $("#n-ctal").value.trim(), cu = $("#n-ctau").value.trim();
+      n.cta = cu ? { label: cl || "자세히 보기", url: cu } : null;
+      if (o.id) n.id = o.id;
+      return n;
+    }
+    $("#n-prev").onclick = function () { var n = collect(); if (!n.title) return U.toast("제목을 써 주세요"); KHS.notices.play([n], 0); };
+    $("#n-cancel").onclick = function () { nEdit = null; render(); };
+    if ($("#n-del")) $("#n-del").onclick = function () {
+      var b = $("#n-del");
+      if (!b.getAttribute("data-armed")) { b.setAttribute("data-armed", "1"); b.textContent = "한 번 더 누르면 삭제"; return; }
+      S.deleteNotice(o.id).then(function () { nEdit = null; return loadAll(); }).then(render);
+    };
+    $("#n-save").onclick = function () {
+      var n = collect();
+      if (!n.title) return U.toast("제목을 써 주세요");
+      if (!n.public && !n.classIds.length) return U.toast("보이는 반을 고르거나 홈페이지 공개를 켜 주세요");
+      if (n.start && n.end && n.end < n.start) return U.toast("종료일이 시작일보다 앞이에요");
+      S.saveNotice(n).then(function () { U.toast("저장했어요"); nEdit = null; return loadAll(); }).then(render);
     };
   }
 

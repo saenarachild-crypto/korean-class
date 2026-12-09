@@ -84,6 +84,12 @@ service cloud.firestore {
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['studentReadAt', 'lastAt', 'lastFrom', 'name', 'open']));
     }
 
+    // 공지·홍보: 홈페이지 공개분은 누구나, 반 공지는 승인된 학생만
+    match /notices/{id} {
+      allow read: if resource.data.public == true || isTeacher() || isActive();
+      allow write: if isTeacher();
+    }
+
     // 선생님 상담 메모
     match /notes/{uid} { allow read, write: if isTeacher(); }
   }

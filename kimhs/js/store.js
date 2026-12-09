@@ -15,7 +15,7 @@
   }
 
   /* ---------------- 데모 모드 ---------------- */
-  var DEMO_KEY = "khs-demo-v5";
+  var DEMO_KEY = "khs-demo-v6";
   var mem = null;
   function seed() {
     var day = 24 * 3600 * 1000;
@@ -125,7 +125,16 @@
       { uid: "s1", name: "김하늘", lastAt: iso(0, 7), lastFrom: "student", teacherReadAt: "", studentReadAt: iso(0, 7), open: false }
     ];
     var notes = [{ uid: "s2", text: "독서 1지문 평균 9분. 문단 요약 없이 선지부터 보는 습관. 2주 동안 문단 옆 한 줄 요약 숙제.", at: iso(-1, 9) }];
-    return { classes: classes, users: users, assignments: assignments, submissions: submissions, lectures: lectures, materials: materials,
+    function ymd(off) { var d = new Date(base + off * day); return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2); }
+    var notices = [
+      { id: "n1", kind: "공지", week: "1월 1주차", title: "1월 1주차, 첫 강의가 열려요", body: "강의·자료 탭에서 개념 강의 1강부터 보세요\n주간과제 마감은 금요일 밤 11시\n모르는 건 강의 안에서 바로 질문하기", cta: { label: "강의 보러 가기", url: "app.html" },
+        theme: "dark", public: true, classIds: ALL, popup: true, start: ymd(-1), end: ymd(14), order: 1, at: iso(-1, 9) },
+      { id: "n2", kind: "홍보", week: "2027", title: "2027년 한 해, 무료로 함께합니다", body: "강의 · 과제 · 채점 · 첨삭 · 상담\n초대 코드를 받은 학생은 지금 가입하세요", cta: { label: "수강생 로그인", url: "app.html" },
+        theme: "chrome", public: true, classIds: ALL, popup: false, start: ymd(-3), end: ymd(60), order: 2, at: iso(-3, 9) },
+      { id: "n3", kind: "이벤트", week: "1월", title: "셀프해설지 4주 챌린지", body: "4주 연속 셀프해설지를 빠짐없이 내면\n선생님이 만든 시크릿북을 드려요", cta: null,
+        theme: "light", public: false, classIds: A, popup: false, start: ymd(-1), end: ymd(28), order: 3, at: iso(-1, 10) }
+    ];
+    return { notices: notices, classes: classes, users: users, assignments: assignments, submissions: submissions, lectures: lectures, materials: materials,
       views: views, questions: questions, faq: faq, messages: messages, threads: threads, notes: notes, session: null };
   }
   function load() { // 매번 저장소에서 다시 읽어 다른 탭의 변경을 덮어쓰지 않게 한다
@@ -142,6 +151,7 @@
   var demoListeners = [];
   var demo = {
     init: function () { load(); return Promise.resolve(); },
+    initPublic: function () { load(); return Promise.resolve(); },
     onAuth: function (cb) { demoListeners.push(cb); var d = load(); cb(d.session ? clone(find(d.users, "uid", d.session)) : null); },
     demoLogin: function (uid) { var d = load(); d.session = uid; persist(); var u = clone(find(d.users, "uid", uid)); demoListeners.forEach(function (f) { f(u); }); return Promise.resolve(u); },
     signIn: function () { return Promise.reject(new Error("데모 모드에서는 아래에서 학생을 골라 들어가세요.")); },
@@ -197,6 +207,11 @@
   demo.saveThread = function (t) { var d = load(); var cur = find(d.threads, "uid", t.uid) || {}; for (var k in t) cur[k] = t[k]; upsert(d.threads, "uid", clone(cur)); persist(); return Promise.resolve(cur); };
   demo.getNote = function (uid) { return dList("notes", byUid(uid)).then(function (a) { return a[0] || null; }); };
   demo.saveNote = dSave("notes", "uid", "n");
+  demo.listPublicNotices = function () { return dList("notices", function (n) { return n.public; }); };
+  demo.listNotices = function (ids) { return dList("notices", function (n) { return n.public || inClasses(ids)(n); }); };
+  demo.listAllNotices = function () { return dList("notices"); };
+  demo.saveNotice = dSave("notices", "id", "n");
+  demo.deleteNotice = dDel("notices");
 
   /* ---------------- Firebase 모드 ---------------- */
   var fire = (function () {
@@ -217,6 +232,12 @@
     function saveAuto(name, o) { var ref = o.id ? col(name).doc(o.id) : col(name).doc(); o.id = ref.id; return ref.set(o).then(function () { return o; }); }
     function docs(q) { return q.get().then(function (snap) { var out = []; snap.forEach(function (d) { var o = d.data(); o.id = o.id || d.id; out.push(o); }); return out; }); }
     return {
+      initPublic: function () { // 홈페이지: 로그인 없이 공개 공지만 읽는다
+        var base = "https://www.gstatic.com/firebasejs/" + V + "/";
+        return loadScript(base + "firebase-app-compat.js")
+          .then(function () { return loadScript(base + "firebase-firestore-compat.js"); })
+          .then(function () { app = firebase.apps.length ? firebase.app() : firebase.initializeApp(fb); db = firebase.firestore(); });
+      },
       init: function () {
         var base = "https://www.gstatic.com/firebasejs/" + V + "/";
         return loadScript(base + "firebase-app-compat.js")
@@ -289,7 +310,16 @@
       listThreads: function () { return docs(col("threads")); },
       saveThread: function (t) { return col("threads").doc(t.uid).set(t, { merge: true }).then(function () { return t; }); },
       getNote: function (uid) { return col("notes").doc(uid).get().then(function (d) { return d.exists ? d.data() : null; }); },
-      saveNote: function (n) { return col("notes").doc(n.uid).set(n).then(function () { return n; }); }
+      saveNote: function (n) { return col("notes").doc(n.uid).set(n).then(function () { return n; }); },
+      listPublicNotices: function () { return docs(col("notices").where("public", "==", true)); },
+      listNotices: function (ids) {
+        return Promise.all([docs(col("notices").where("public", "==", true)), byClasses("notices", ids)]).then(function (r) {
+          var seen = {}, out = []; r[0].concat(r[1]).forEach(function (n) { if (!seen[n.id]) { seen[n.id] = 1; out.push(n); } }); return out;
+        });
+      },
+      listAllNotices: function () { return docs(col("notices")); },
+      saveNotice: function (o) { return saveAuto("notices", o); },
+      deleteNotice: function (id) { return col("notices").doc(id).delete(); }
     };
   })();
 

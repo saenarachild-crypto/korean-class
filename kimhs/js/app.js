@@ -2,7 +2,7 @@
 (function () {
   var S = KHS.store, U = KHS.u, $ = U.$, esc = U.esc;
   var me = null, classes = [], assignments = [], subs = {}, tab = "todo";
-  var lectures = [], materials = [], views = {}, myQs = [], faq = [], msgs = [], thread = null;
+  var lectures = [], materials = [], views = {}, myQs = [], faq = [], msgs = [], thread = null, notices = [], nsAuto = false;
   var root = $("#root");
 
   function classNames(ids) {
@@ -87,7 +87,9 @@
   }
   function loadAll() {
     return Promise.all([S.listAssignments(me.classIds), S.listMySubmissions(me.uid), S.listLectures(me.classIds), S.listMaterials(me.classIds),
-      S.listMyViews(me.uid), S.listMyQuestions(me.uid), S.listFaq(me.classIds), S.listMessages(me.uid), S.getThread(me.uid)]).then(function (r) {
+      S.listMyViews(me.uid), S.listMyQuestions(me.uid), S.listFaq(me.classIds), S.listMessages(me.uid), S.getThread(me.uid),
+      S.listNotices(me.classIds).catch(function () { return []; })]).then(function (r) {
+      notices = KHS.notices.active(r[9]);
       assignments = r[0].sort(function (a, b) { return new Date(a.due) - new Date(b.due); });
       subs = {}; r[1].forEach(function (s) { subs[s.aid] = s; });
       lectures = r[2].sort(function (a, b) { return a.series === b.series ? (a.order || 0) - (b.order || 0) : (a.series < b.series ? -1 : 1); });
@@ -130,6 +132,7 @@
   }
   function renderMain() {
     stopPlayer();
+    if (KHS.notices && KHS.notices.isOpen()) KHS.notices.close();
     var now = new Date();
     var todo = assignments.filter(function (a) { return U.subState(a, subs[a.id]) !== "done" && new Date(a.due) >= now; });
     var late = assignments.filter(function (a) { return U.subState(a, subs[a.id]) !== "done" && new Date(a.due) < now; });
@@ -143,6 +146,7 @@
       if (cont) { var cv = views["lec_" + cont.id];
         body = '<button class="task cont" data-lid="' + cont.id + '"><span class="small muted">이어서 보기</span><h3>' + esc(cont.title) + '</h3>' +
           '<div class="meta"><span class="pbar"><i style="width:' + (cv.pct || 0) + '%"></i></span> ' + (cv.pct || 0) + '% · ' + KHS.player.fmtTime(cv.pos) + '부터</div></button>' + body; }
+      if (notices.length) body = '<div id="nsrings"></div>' + body;
       var fresh = lectures.filter(function (l) { return !views["lec_" + l.id] && (now - new Date(l.at)) < 7 * 86400000; });
       if (fresh.length) body += '<h2 class="sec-title">새로 올라온 강의</h2><div class="list">' + fresh.map(lecCard).join("") + '</div>';
     } else if (tab === "learn") {
@@ -164,9 +168,28 @@
     U.$$(".tabs button").forEach(function (b) { b.onclick = function () { tab = b.getAttribute("data-t"); renderMain(); window.scrollTo(0, 0); }; });
     U.$$(".task[data-aid]").forEach(function (b) { b.onclick = function () { openTask(b.getAttribute("data-aid")); }; });
     U.$$(".task[data-lid]").forEach(function (b) { b.onclick = function () { openLecture(b.getAttribute("data-lid")); }; });
+    if (tab === "todo") bindNotices();
     if (tab === "learn") bindLearn();
     if (tab === "qna") bindQna();
     if (tab === "talk") bindTalk();
+  }
+
+  /* ---------- 이번 주 소식 ---------- */
+  function nsSeen() { try { return JSON.parse(localStorage.getItem("khs-ns-" + me.uid) || "{}"); } catch (e) { return {}; } }
+  function nsMark(n) { var s = nsSeen(); s[n.id] = 1; try { localStorage.setItem("khs-ns-" + me.uid, JSON.stringify(s)); } catch (e) { /* 무시 */ } }
+  function bindNoticesDraw(el) { KHS.notices.rings(el, notices, nsSeen(), function (i) { KHS.notices.play(notices, i, { onSeen: nsMark, onClose: function () { bindNoticesDraw(el); } }); }); }
+  function bindNotices() {
+    var el = $("#nsrings"); if (!el) return;
+    var draw = function () { bindNoticesDraw(el); };
+    draw();
+    if (!nsAuto) {
+      nsAuto = true;
+      var seen = nsSeen(), pop = notices.filter(function (n) { return n.popup && !seen[n.id]; });
+      if (pop.length) setTimeout(function () {
+        if (tab !== "todo" || !$("#nsrings") || KHS.notices.isOpen()) { nsAuto = false; return; } // 다른 화면으로 갔으면 다음에
+        KHS.notices.play(pop, 0, { onSeen: nsMark, onClose: function () { var r = $("#nsrings"); if (r) bindNoticesDraw(r); } });
+      }, 700);
+    }
   }
 
   /* ---------- 강의·자료 ---------- */
