@@ -15,7 +15,7 @@
   }
 
   /* ---------------- 데모 모드 ---------------- */
-  var DEMO_KEY = "khs-demo-v6";
+  var DEMO_KEY = "khs-demo-v7";
   var mem = null;
   function seed() {
     var day = 24 * 3600 * 1000;
@@ -134,7 +134,17 @@
       { id: "n3", kind: "이벤트", week: "4주 챌린지", title: "셀프해설지 4주 챌린지", body: "4주 연속 셀프해설지를 빠짐없이 내면\n선생님이 만든 시크릿북을 드려요", cta: null,
         theme: "light", public: false, classIds: A, popup: false, start: ymd(-1), end: ymd(28), order: 3, at: iso(-1, 10) }
     ];
-    return { notices: notices, classes: classes, users: users, assignments: assignments, submissions: submissions, lectures: lectures, materials: materials,
+    // 오프라인 반·수업 일지 (선생님만 봄)
+    var offline = [
+      { id: "o1618", name: "1618 화·일반", place: "1618학원", days: [2, 0], time: "19:00-22:00", linked: "c1618", order: 1, memo: "약 30명 · 주 2회 모두 수강" },
+      { id: "onesK", name: "네스 수능 국어반", place: "네스 학원", days: [], time: "", linked: "cnesK", order: 2, memo: "1618 교재를 같이 쓰고 주요 지문만 수업" },
+      { id: "onesN", name: "네스 인문 논술반", place: "네스 학원", days: [], time: "", linked: "cnesN", order: 3, memo: "" }
+    ];
+    var lessons = [
+      { id: "ls1", oid: "o1618", date: iso(-2, 19).slice(0, 10), topic: "현대시 개념어 · 화자와 정서", homework: "1월 1주차 주간과제", aid: "a1", memo: "정예린 결석 · 다음 시간 보충", at: iso(-2, 22) },
+      { id: "ls2", oid: "o1618", date: iso(-6, 19).slice(0, 10), topic: "고전시가 시상 전개", homework: "마침내 미니모의고사 1회", aid: "a2", memo: "", at: iso(-6, 22) }
+    ];
+    return { offline: offline, lessons: lessons, notices: notices, classes: classes, users: users, assignments: assignments, submissions: submissions, lectures: lectures, materials: materials,
       views: views, questions: questions, faq: faq, messages: messages, threads: threads, notes: notes, session: null };
   }
   function load() { // 매번 저장소에서 다시 읽어 다른 탭의 변경을 덮어쓰지 않게 한다
@@ -194,6 +204,14 @@
   demo.saveLecture = dSave("lectures", "id", "l");
   demo.deleteLecture = dDel("lectures");
   demo.listMaterials = function (ids) { return dList("materials", inClasses(ids)); };
+  demo.listHistory = function () { return dList("history"); };
+  demo.saveHistory = function (list) { var d = load(); d.history = d.history || []; list.forEach(function (r) { upsert(d.history, "id", clone(r)); }); persist(); return Promise.resolve(); };
+  demo.listOffline = function () { return dList("offline"); };
+  demo.saveOffline = dSave("offline", "id", "o");
+  demo.deleteOffline = dDel("offline");
+  demo.listLessons = function () { return dList("lessons"); };
+  demo.saveLesson = dSave("lessons", "id", "ls");
+  demo.deleteLesson = dDel("lessons");
   demo.saveMaterial = dSave("materials", "id", "m");
   demo.deleteMaterial = dDel("materials");
   demo.saveView = function (v) { v.id = v.kind + "_" + v.ref + "_" + v.uid; return dSave("views", "id", "v")(v); };
@@ -301,6 +319,17 @@
       saveLecture: function (o) { return saveAuto("lectures", o); },
       deleteLecture: function (id) { return col("lectures").doc(id).delete(); },
       listMaterials: function (ids) { return byClasses("materials", ids); },
+      listHistory: function () { return docs(col("history")); },
+      saveHistory: function (list) { // 400건씩 나눠 한 번에 저장
+        var chunks = []; for (var i = 0; i < list.length; i += 400) chunks.push(list.slice(i, i + 400));
+        return chunks.reduce(function (p, ch) { return p.then(function () { var b = db.batch(); ch.forEach(function (r) { b.set(col("history").doc(r.id), r); }); return b.commit(); }); }, Promise.resolve());
+      },
+      listOffline: function () { return docs(col("offline")); },
+      saveOffline: function (o) { return saveAuto("offline", o); },
+      deleteOffline: function (id) { return col("offline").doc(id).delete(); },
+      listLessons: function () { return docs(col("lessons")); },
+      saveLesson: function (o) { return saveAuto("lessons", o); },
+      deleteLesson: function (id) { return col("lessons").doc(id).delete(); },
       saveMaterial: function (o) { return saveAuto("materials", o); },
       deleteMaterial: function (id) { return col("materials").doc(id).delete(); },
       saveView: function (v) { v.id = v.kind + "_" + v.ref + "_" + v.uid; return col("views").doc(v.id).set(v).then(function () { return v; }); },

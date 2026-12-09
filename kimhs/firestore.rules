@@ -108,5 +108,10 @@ service cloud.firestore {
 
     // 선생님 상담 메모
     match /notes/{uid} { allow read, write: if isTeacher(); }
+    // 오프라인 반·수업 일지: 선생님만
+    match /offline/{id} { allow read, write: if isTeacher(); }
+    match /lessons/{id} { allow read, write: if isTeacher(); }
+    // 2026 제출 기록(예전 과제 관리 페이지에서 옮김): 선생님만
+    match /history/{id} { allow read, write: if isTeacher(); }
   }
 }

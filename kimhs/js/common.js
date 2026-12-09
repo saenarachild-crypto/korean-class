@@ -32,6 +32,53 @@
     var batchim = last >= 0xac00 && last <= 0xd7a3 && (last - 0xac00) % 28 !== 0;
     return given + (batchim ? "아" : "야");
   };
+  // 학생 앱 주소 (과제·강의·자료로 바로 가는 링크)
+  U.appUrl = function (q) { return location.href.replace(/[^\/]*([?#].*)?$/, "") + "app.html" + (q ? "?" + q : ""); };
+  // 카톡 보내기: 휴대폰이면 공유 창(카카오톡 → 단톡방 선택), 컴퓨터면 문구를 복사해 붙여 넣기
+  U.share = function (text, url) {
+    var full = text + (url ? "\n" + url : "");
+    var mobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || "") || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.platform || ""));
+    if (mobile && navigator.share) {
+      return navigator.share({ text: full }).then(function () { return "shared"; }, function (e) { return e && e.name === "AbortError" ? "cancel" : U.copy(full).then(function (ok) { U.toast(ok ? "복사했어요. 카톡 단톡방에 붙여 넣으세요" : "복사하지 못했어요"); return "copied"; }); });
+    }
+    return U.copy(full).then(function (ok) { U.toast(ok ? "복사했어요. 카톡 단톡방에 붙여 넣으세요" : "복사하지 못했어요"); return "copied"; });
+  };
+
+  /* ---------- 온라인 자동 출결 ----------
+     한 주(월~일)마다: 그 주에 마감인 과제를 다 냈으면 출석(○),
+     일부만 냈거나 과제는 못 냈어도 강의·채점·질문 활동이 있으면 부분(△), 아무것도 없으면 결석(✕).
+     그 주에 낼 과제도 활동도 없으면 빈칸(–). 가입하기 전 주는 셈하지 않는다. */
+  function ymdL(d) { return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2); }
+  U.weekStart = function (d) { d = new Date(d); var w = (d.getDay() + 6) % 7; d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - w); return d; };
+  U.weeks = function (n) { var out = [], s = U.weekStart(new Date()); for (var i = n - 1; i >= 0; i--) { var a = new Date(s); a.setDate(a.getDate() - 7 * i); var e = new Date(a); e.setDate(e.getDate() + 7); out.push({ start: a, end: e, label: (a.getMonth() + 1) + "/" + a.getDate() }); } return out; };
+  // o: { student, assignments(그 학생 반 과제), sub(aid)→제출, views(그 학생 것), questions(그 학생 것), weeks }
+  U.attendance = function (o) {
+    var st = o.student, joined = st.joinedAt ? U.weekStart(st.joinedAt) : null;
+    return o.weeks.map(function (w) {
+      var r = { label: w.label, start: w.start, req: 0, done: 0, mins: 0, acts: 0, status: "none" };
+      if (joined && w.end <= joined) { r.status = "before"; return r; }
+      o.assignments.forEach(function (a) {
+        var d = new Date(a.due); if (d < w.start || d >= w.end) return;
+        if (st.joinedAt && d < new Date(st.joinedAt)) return;
+        r.req++; var s = o.sub(a.id); if (U.subState(a, s) === "done") r.done++;
+      });
+      var from = ymdL(w.start), to = ymdL(new Date(w.end - 1));
+      (o.views || []).forEach(function (v) {
+        var days = v.days || {};
+        Object.keys(days).forEach(function (k) { if (k >= from && k <= to) { r.acts++; if (v.kind === "lec") r.mins += days[k] > 5 ? days[k] / 60 : 0; } });
+      });
+      o.assignments.forEach(function (a) { var s = o.sub(a.id); ((s && s.attempts) || []).forEach(function (t) { var d = new Date(t.at); if (d >= w.start && d < w.end) r.acts++; }); });
+      (o.questions || []).forEach(function (q) { var d = new Date(q.at); if (d >= w.start && d < w.end) r.acts++; });
+      r.mins = Math.round(r.mins);
+      var future = w.start > new Date();
+      if (r.req && r.done === r.req) r.status = "o";
+      else if (r.done || r.acts) r.status = "t";
+      else if (r.req && !future && (w.end <= new Date() || r.req)) r.status = new Date() < w.end ? "wait" : "x";
+      return r;
+    });
+  };
+  U.attMark = { o: "○", t: "△", x: "✕", none: "–", before: "", wait: "·" };
+  U.attName = { o: "출석", t: "부분", x: "결석", none: "과제 없음", before: "가입 전", wait: "진행 중" };
   U.copy = function (text) {
     function fallback() {
       var ta = document.createElement("textarea"); ta.value = text; ta.setAttribute("readonly", "");

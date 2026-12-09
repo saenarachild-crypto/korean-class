@@ -318,3 +318,17 @@ td.num{font-family:var(--sans);font-variant-numeric:tabular-nums}
 .ns-ring .dot{display:flex;width:100%;height:100%;border-radius:50%;align-items:center;justify-content:center;background:#111;color:#fff;font-weight:900;font-size:20px;border:3px solid var(--bg)}
 .ns-ring .cap{font-size:12px;color:var(--ink-2);max-width:72px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ns-ring.new .cap{color:var(--ink);font-weight:700}
+
+/* 카톡 링크로 들어온 자료 표시 */
+.hl{outline:3px solid #111;outline-offset:2px}
+/* 출결 */
+table.att td.num{text-align:center;font-weight:700}
+.a-o{color:#111}.a-t{color:#a26a00}.a-x{color:#c2410c}.a-none,.a-wait{color:#aaa}
+table.att td.a-x{background:#fdf0ea}
+.attrow{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:6px}
+.attrow div{background:#fff;border-radius:12px;padding:8px 0;text-align:center}
+.attrow b{display:block;font-size:1.2rem}
+.attrow span{font-size:.75rem;color:#777}
+.bankrow{display:flex;gap:10px;align-items:center;cursor:pointer;padding:12px 16px}
+.bankg{margin-top:10px}
+.bankg>summary{cursor:pointer;padding:8px 0}

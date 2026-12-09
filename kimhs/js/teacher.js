@@ -22,9 +22,14 @@
   }
   function firstClassOf(a, s) { for (var i = 0; i < a.classIds.length; i++) if (s.classIds.indexOf(a.classIds[i]) >= 0) return a.classIds[i]; return ""; }
 
+  var preset = null, bank = null, bankView = null, bankSel = {};
+  function loadBank() { if (bank) return Promise.resolve(bank); return fetch("bank.json").then(function (r) { return r.json(); }).then(function (d) { bank = d; return d; }); }
+  var offline = [], lessons = [], lesSel = "", lesEdit = null, offEdit = null;
   function loadAll() {
     return Promise.all([S.listClasses(), S.listUsers(), S.listAssignments(null), S.listAllSubmissions(), S.listLectures(null), S.listMaterials(null),
-      S.listAllViews(), S.listAllQuestions(), S.listFaq(null), S.listAllMessages(), S.listThreads(), S.listAllNotices()]).then(function (r) {
+      S.listAllViews(), S.listAllQuestions(), S.listFaq(null), S.listAllMessages(), S.listThreads(), S.listAllNotices(),
+      S.listOffline().catch(function () { return []; }), S.listLessons().catch(function () { return []; })]).then(function (r) {
+      offline = r[12].sort(function (a, b) { return (a.order || 0) - (b.order || 0); }); lessons = r[13].sort(function (a, b) { return a.date < b.date ? 1 : -1; });
       notices = r[11].sort(function (a, b) { return (b.start || "") < (a.start || "") ? -1 : 1; });
       classes = r[0]; students = r[1].sort(function (a, b) { return a.name < b.name ? -1 : 1; });
       assignments = r[2].sort(function (a, b) { return new Date(b.due) - new Date(a.due); });
@@ -49,9 +54,9 @@
     root.innerHTML = '<header class="topbar"><div class="wrap"><a class="brand" href="index.html">' + U.mark() + '김현석 국어<small>선생님</small></a><span class="sp"></span>' +
       '<a class="btn small" href="' + (S.mode === "firebase" ? "app.html?preview=1" : "app.html") + '">학생 화면' + (S.mode === "firebase" ? " 미리보기" : "") + '</a><button class="btn small" id="out">로그아웃</button></div></header>' +
       '<main class="wrap"><div class="tabs" role="tablist">' + tb("status", "제출 현황") + tb("assign", "과제") + tb("learn", "강의·자료") + tb("news", "공지") + tb("qna", "질문" + (openQ() ? " " + openQ() : "")) +
-      tb("talk", "상담" + (unreadThreads().length ? " " + unreadThreads().length : "")) + tb("students", "학생" + (pend ? " · 승인 대기 " + pend : "")) + tb("report", "학부모 리포트") + tb("data", "데이터") + '</div>' + body + '</main>';
+      tb("talk", "상담" + (unreadThreads().length ? " " + unreadThreads().length : "")) + tb("students", "학생" + (pend ? " · 승인 대기 " + pend : "")) + tb("attend", "출결") + tb("lessons", "오프라인 수업") + tb("report", "학부모 리포트") + tb("data", "데이터") + '</div>' + body + '</main>';
     $("#out").onclick = function () { S.signOut(); };
-    U.$$(".tabs button").forEach(function (b) { b.onclick = function () { tab = b.getAttribute("data-t"); editId = null; learnEdit = null; nEdit = null; render(); }; });
+    U.$$(".tabs button").forEach(function (b) { b.onclick = function () { tab = b.getAttribute("data-t"); editId = null; learnEdit = null; nEdit = null; lesEdit = null; offEdit = null; bankView = null; render(); }; });
   }
   function openQ() { return questions.filter(function (q) { return q.status === "open"; }).length; }
   function unreadThreads() { return threads.filter(function (t) { return t.lastFrom === "student" && (!t.teacherReadAt || t.teacherReadAt < t.lastAt); }); }
@@ -89,7 +94,247 @@
     if (tab === "qna") return renderQna();
     if (tab === "talk") return renderTalk();
     if (tab === "data") return renderData();
+    if (tab === "attend") return renderAttend();
+    if (tab === "lessons") return renderLessons();
     return renderReport();
+  }
+
+
+
+  /* ---------- 보관함: 2026년에 만든 OMR·셀프해설지·암기 훈련·약술 논술 ---------- */
+  function bankGroups(list) { var g = {}, order = []; list.forEach(function (x) { if (!g[x.group]) { g[x.group] = []; order.push(x.group); } g[x.group].push(x); }); return order.map(function (k) { return { name: k, list: g[k] }; }); }
+  function usedSrc() { var u = {}; assignments.forEach(function (a) { if (a.src) u[a.src] = (u[a.src] || 0) + 1; }); materials.forEach(function (m) { u[m.url] = (u[m.url] || 0) + 1; }); return u; }
+  function renderBankOmr() {
+    frame('<p class="muted">보관함을 여는 중…</p>');
+    loadBank().then(function (b) {
+      var used = usedSrc();
+      var h = '<p style="margin-bottom:12px"><button class="btn" id="bback">← 과제 목록</button></p><h2 class="sec-title">지난 과제 보관함 · OMR ' + b.omr.length + '개</h2>' +
+        '<p class="small muted" style="margin-bottom:12px">2026년에 만든 OMR의 정답·문제지·해설지를 그대로 가져와요. \'이 과제 내기\'를 누르면 반과 마감만 정해서 바로 낼 수 있어요. 채점과 기록은 이 사이트에 쌓여요.</p>' +
+        '<div class="field" style="max-width:360px"><input type="search" id="bq" placeholder="찾기: 미니, 9월, 끝판…"></div>';
+      h += bankGroups(b.omr).map(function (g) {
+        return '<details class="bankg" open><summary><b>' + esc(g.name) + '</b> <span class="small muted">' + g.list.length + '개</span></summary><div class="tw"><table><tbody>' + g.list.map(function (o) {
+          var i = b.omr.indexOf(o);
+          return '<tr data-bt="' + esc((g.name + " " + o.title).toLowerCase()) + '"><td style="white-space:normal">' + esc(o.title) + (used[o.src] ? ' <span class="pill done">낸 적 있음</span>' : '') + '<div class="small muted">' + esc(o.note || "") + '</div></td><td class="num">' + o.items.length + '문항</td>' +
+            '<td style="white-space:nowrap"><a class="btn small" href="' + esc(o.src) + '" target="_blank" rel="noopener">원본</a> <button class="btn small primary" data-bo="' + i + '">이 과제 내기</button></td></tr>';
+        }).join("") + '</tbody></table></div></details>';
+      }).join("");
+      frame(h);
+      $("#bback").onclick = function () { bankView = null; render(); };
+      $("#bq").oninput = function () { var q = this.value.trim().toLowerCase(); U.$$("[data-bt]").forEach(function (r) { r.style.display = !q || r.getAttribute("data-bt").indexOf(q) >= 0 ? "" : "none"; }); };
+      U.$$("[data-bo]").forEach(function (bt) {
+        bt.onclick = function () {
+          var o = b.omr[+bt.getAttribute("data-bo")];
+          var d = new Date(); d.setDate(d.getDate() + ((5 - d.getDay() + 7) % 7 || 7)); d.setHours(23, 0, 0, 0); // 다음 금요일 밤 11시
+          preset = { title: o.title, type: "omr", classIds: [], week: "", due: d.toISOString(), items: JSON.parse(JSON.stringify(o.items)), maxAttempts: o.maxAttempts || 3, cooldownMin: 10,
+            selfRequired: false, files: JSON.parse(JSON.stringify(o.files || [])), videoUrl: "", note: o.note || "", minChars: 0, src: o.src };
+          bankView = null; editId = ""; render();
+          U.toast("정답·문제지를 채웠어요. 반과 마감을 정해 저장하세요");
+        };
+      });
+    }).catch(function (e) { frame('<div class="card">보관함을 열지 못했어요: ' + esc(e.message) + '</div>'); });
+  }
+  function renderBankLinks() {
+    frame('<p class="muted">보관함을 여는 중…</p>');
+    loadBank().then(function (b) {
+      var used = usedSrc();
+      var h = '<p style="margin-bottom:12px"><button class="btn" id="bback">← 강의·자료</button></p><h2 class="sec-title">지난 자료 보관함 · ' + b.links.length + '개</h2>' +
+        '<p class="small muted" style="margin-bottom:12px">셀프해설지·암기 훈련·약술 논술 문제지와 OMR이에요. 골라서 반에 올리면 학생의 \'강의·자료\'에 생기고, 누가 열어 봤는지 기록돼요.</p>' +
+        '<div class="field" style="max-width:360px"><input type="search" id="bq" placeholder="찾기: 시뮬 20, 진성현, 수원대…"></div>';
+      h += bankGroups(b.links).map(function (g, gi) {
+        return '<details class="bankg"><summary><b>' + esc(g.name) + '</b> <span class="small muted">' + g.list.length + '개</span> <button class="btn small" data-ball="' + gi + '">전부 고르기</button></summary><div class="list" style="margin-top:8px">' + g.list.map(function (o) {
+          var i = b.links.indexOf(o);
+          return '<label class="card bankrow" data-bt="' + esc((g.name + " " + o.title).toLowerCase()) + '"><input type="checkbox" data-bl="' + i + '" data-g="' + gi + '"' + (bankSel[i] ? " checked" : "") + '> <span style="flex:1">' + esc(o.title) + (used[o.url] ? ' <span class="pill done">올림</span>' : '') + '</span>' +
+            '<a class="small" href="' + esc(o.url) + '" target="_blank" rel="noopener">열기</a>' + (o.omr ? ' · <a class="small" href="' + esc(o.omr) + '" target="_blank" rel="noopener">OMR</a>' : '') + '</label>';
+        }).join("") + '</div></details>';
+      }).join("");
+      h += '<div class="stickybar card" style="margin-top:16px"><div class="field" style="margin:0"><label>올릴 반</label>' + classBoxes([]) + '</div><button class="btn primary" id="bsave" style="margin-top:10px">고른 자료 <span id="bcnt">0</span>개 올리기</button></div>';
+      frame(h);
+      function cnt() { var n = U.$$("[data-bl]").filter(function (c) { return c.checked; }).length; $("#bcnt").textContent = n; }
+      cnt();
+      $("#bback").onclick = function () { bankView = null; render(); };
+      $("#bq").oninput = function () { var q = this.value.trim().toLowerCase(); U.$$(".bankrow").forEach(function (r) { r.style.display = !q || r.getAttribute("data-bt").indexOf(q) >= 0 ? "" : "none"; }); if (q) U.$$(".bankg").forEach(function (d) { d.open = true; }); };
+      U.$$("[data-bl]").forEach(function (c) { c.onchange = function () { bankSel[c.getAttribute("data-bl")] = c.checked; cnt(); }; });
+      U.$$("[data-ball]").forEach(function (bt) { bt.onclick = function (e) { e.preventDefault(); var gi = bt.getAttribute("data-ball"); var boxes = U.$$('[data-g="' + gi + '"]'); var all = boxes.every(function (c) { return c.checked; }); boxes.forEach(function (c) { c.checked = !all; bankSel[c.getAttribute("data-bl")] = !all; }); bt.closest("details").open = true; cnt(); }; });
+      $("#bsave").onclick = function () {
+        var picks = U.$$("[data-bl]").filter(function (c) { return c.checked; }).map(function (c) { return b.links[+c.getAttribute("data-bl")]; });
+        var cids = U.$$(".l-cls").filter(function (c) { return c.checked; }).map(function (c) { return c.value; });
+        if (!picks.length) return U.toast("올릴 자료를 고르세요");
+        if (!cids.length) return U.toast("반을 하나 이상 고르세요");
+        var now = new Date().toISOString(), btn = this; btn.disabled = true;
+        Promise.all(picks.map(function (o, i) {
+          var m = { kind: o.group, order: o.order || i + 1, title: o.title, classIds: cids, url: o.url, note: "", at: now };
+          if (o.omr) m.extra = [{ name: "OMR", url: o.omr }];
+          return S.saveMaterial(m);
+        })).then(function () { U.toast(picks.length + "개 올렸어요"); bankSel = {}; bankView = null; return loadAll(); }).then(render, function (e) { btn.disabled = false; U.toast("올리지 못했어요: " + e.message); });
+      };
+    }).catch(function (e) { frame('<div class="card">보관함을 열지 못했어요: ' + esc(e.message) + '</div>'); });
+  }
+
+  /* ---------- 오프라인 수업 (선생님만 봄) ---------- */
+  var DAYN = ["일", "월", "화", "수", "목", "금", "토"];
+  function off(id) { for (var i = 0; i < offline.length; i++) if (offline[i].id === id) return offline[i]; return null; }
+  function sched(o) { return (o.days && o.days.length ? o.days.slice().sort(function (a, b) { return ((a + 6) % 7) - ((b + 6) % 7); }).map(function (d) { return DAYN[d]; }).join("·") : "요일 미정") + (o.time ? " " + o.time : ""); }
+  function upcoming(n) { // 앞으로 n일 수업
+    var out = [], d0 = new Date(); d0.setHours(0, 0, 0, 0);
+    for (var i = 0; i < n; i++) {
+      var d = new Date(d0); d.setDate(d.getDate() + i); var key = ymd(d);
+      offline.forEach(function (o) { if ((o.days || []).indexOf(d.getDay()) >= 0) out.push({ o: o, date: key, d: d, log: lessons.filter(function (l) { return l.oid === o.id && l.date === key; })[0] }); });
+    }
+    return out;
+  }
+  function recentMissing() { // 지난 14일 중 일지 안 쓴 수업
+    var out = [], d0 = new Date(); d0.setHours(0, 0, 0, 0);
+    for (var i = 1; i <= 14; i++) {
+      var d = new Date(d0); d.setDate(d.getDate() - i); var key = ymd(d);
+      offline.forEach(function (o) { if ((o.days || []).indexOf(d.getDay()) >= 0 && !lessons.some(function (l) { return l.oid === o.id && l.date === key; })) out.push({ o: o, date: key, d: d }); });
+    }
+    return out;
+  }
+  function renderLessons() {
+    if (offEdit) return renderOffForm();
+    if (lesEdit) return renderLesForm();
+    if (!offline.length) {
+      frame('<div class="card narrow" style="margin:0 auto"><h2 style="font-size:1.2rem">오프라인 반 만들기</h2><p style="margin-top:8px">학원 반을 등록하면 수업 일지를 쓰고, 연결한 온라인 반 학생의 과제·출결을 함께 볼 수 있어요. 이 탭은 선생님만 보여요.</p><ul>' +
+        '<li>1618 화·일반 · 화·일 19:00-22:00 → 수능 국어 A반</li><li>네스 수능 국어반 → 수능 국어 B반</li><li>네스 인문 논술반 → 인문 논술반</li></ul><button class="btn primary" id="mko">이대로 만들기</button> <button class="btn" id="mko2">직접 만들기</button></div>');
+      $("#mko").onclick = function () {
+        var cs = classes.map(function (c) { return c.id; });
+        var base = [{ name: "1618 화·일반", place: "1618학원", days: [2, 0], time: "19:00-22:00", linked: cs[0] || "", order: 1, memo: "" },
+          { name: "네스 수능 국어반", place: "네스 학원", days: [], time: "", linked: cs[1] || "", order: 2, memo: "" },
+          { name: "네스 인문 논술반", place: "네스 학원", days: [], time: "", linked: cs[2] || "", order: 3, memo: "" }];
+        Promise.all(base.map(function (o) { return S.saveOffline(o); })).then(loadAll).then(render);
+      };
+      $("#mko2").onclick = function () { offEdit = { id: "" }; render(); };
+      return;
+    }
+    var up = upcoming(8), miss = recentMissing();
+    var h = '<p class="small muted" style="margin-bottom:14px">학원 수업 기록이에요. 학생 화면과 홈페이지에는 보이지 않아요.</p>';
+    h += '<h2 class="sec-title">다가오는 수업</h2>' + (up.length ? '<div class="list">' + up.map(function (u) {
+      var today = u.date === ymd(new Date());
+      return '<div class="card" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap' + (today ? ';border:2px solid #111' : '') + '"><b style="min-width:7em">' + (today ? "오늘 " : "") + U.fmtDate(u.d.toISOString()) + '</b><span>' + esc(u.o.name) + '</span><span class="small muted">' + esc(u.o.time || "") + ' ' + esc(u.o.place || "") + '</span><span style="flex:1"></span>' +
+        (u.log ? '<span class="pill done">일지 씀</span> <button class="btn small" data-les="' + u.log.id + '">보기</button>' : '<button class="btn small' + (today ? " primary" : "") + '" data-newles="' + u.o.id + '|' + u.date + '">일지 쓰기</button>') + '</div>';
+    }).join("") + '</div>' : '<div class="empty">요일이 정해진 반이 없어요. 반 정보에서 요일을 넣어 주세요.</div>');
+    if (miss.length) h += '<div class="card" style="margin-top:12px"><b>일지를 안 쓴 지난 수업 ' + miss.length + '개</b><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">' +
+      miss.map(function (m) { return '<button class="btn small" data-newles="' + m.o.id + '|' + m.date + '">' + U.fmtDate(m.d.toISOString()) + ' ' + esc(m.o.name) + '</button>'; }).join("") + '</div></div>';
+    h += '<h2 class="sec-title">반</h2><div class="list">' + offline.map(function (o) {
+      var oc = o.linked ? cls(o.linked) : null, n = o.linked ? students.filter(function (s) { return s.status === "active" && s.classIds.indexOf(o.linked) >= 0; }).length : 0;
+      var cnt = lessons.filter(function (l) { return l.oid === o.id; }).length;
+      return '<div class="card"><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><b style="font-size:1.1rem">' + esc(o.name) + '</b><span class="small muted">' + esc(o.place || "") + ' · ' + esc(sched(o)) + '</span><span style="flex:1"></span>' +
+        '<button class="btn small" data-lsel="' + o.id + '">일지 ' + cnt + '개</button> <button class="btn small" data-newles="' + o.id + '|">일지 쓰기</button> <button class="btn small" data-oedit="' + o.id + '">수정</button></div>' +
+        '<p class="small" style="margin-top:6px">온라인 반: ' + (oc ? '<b>' + esc(oc.name) + '</b> · 수강생 ' + n + '명' : '<span class="muted">연결 안 함</span>') + (o.memo ? ' · <span class="muted">' + esc(o.memo) + '</span>' : '') + '</p>' +
+        (lesSel === o.id ? lessonTable(o) : '') + '</div>';
+    }).join("") + '</div><p style="margin-top:12px"><button class="btn" id="newo">오프라인 반 추가</button></p>';
+    frame(h);
+    U.$$("[data-newles]").forEach(function (b) { b.onclick = function () { var p = b.getAttribute("data-newles").split("|"); lesEdit = { id: "", oid: p[0], date: p[1] || ymd(new Date()) }; render(); }; });
+    U.$$("[data-les]").forEach(function (b) { b.onclick = function () { lesEdit = { id: b.getAttribute("data-les") }; render(); }; });
+    U.$$("[data-lsel]").forEach(function (b) { b.onclick = function () { var id = b.getAttribute("data-lsel"); lesSel = lesSel === id ? "" : id; renderLessons(); }; });
+    U.$$("[data-oedit]").forEach(function (b) { b.onclick = function () { offEdit = { id: b.getAttribute("data-oedit") }; render(); }; });
+    $("#newo").onclick = function () { offEdit = { id: "" }; render(); };
+  }
+  function lessonTable(o) {
+    var ls = lessons.filter(function (l) { return l.oid === o.id; });
+    if (!ls.length) return '<p class="small muted" style="margin-top:10px">아직 쓴 일지가 없어요.</p>';
+    return '<div class="tw" style="margin-top:10px"><table><thead><tr><th>날짜</th><th>진도</th><th>숙제</th><th>메모</th><th></th></tr></thead><tbody>' + ls.map(function (l) {
+      var a = l.aid ? asg(l.aid) : null;
+      return '<tr><td>' + U.fmtDate(l.date + "T12:00:00") + '</td><td style="white-space:normal">' + esc(l.topic || "") + '</td><td style="white-space:normal">' + esc(l.homework || "") + (a ? ' <span class="small muted">(' + targets(a).filter(function (st) { return U.subState(a, sub(a.id, st.uid)) === "done"; }).length + '/' + targets(a).length + ' 제출)</span>' : '') + '</td><td style="white-space:normal">' + esc(l.memo || "") + '</td><td><button class="btn small" data-les="' + l.id + '">수정</button></td></tr>';
+    }).join("") + '</tbody></table></div>';
+  }
+  function renderOffForm() {
+    var o = off(offEdit.id) || { name: "", place: "", days: [], time: "", linked: "", order: offline.length + 1, memo: "" };
+    var h = '<div class="card narrow" style="margin:0 auto"><h2 style="font-size:1.3rem">오프라인 반 ' + (o.id ? "수정" : "추가") + '</h2>' +
+      '<div class="field"><label for="o-name">반 이름 <span class="req">*</span></label><input type="text" id="o-name" value="' + esc(o.name) + '" placeholder="예: 1618 화·일반"></div>' +
+      '<div class="grid2"><div class="field"><label for="o-place">학원</label><input type="text" id="o-place" value="' + esc(o.place || "") + '"></div>' +
+      '<div class="field"><label for="o-time">시간</label><input type="text" id="o-time" value="' + esc(o.time || "") + '" placeholder="19:00-22:00"></div></div>' +
+      '<div class="field"><label>요일</label><div class="checks">' + [1, 2, 3, 4, 5, 6, 0].map(function (d) { return '<label><input type="checkbox" class="o-day" value="' + d + '"' + ((o.days || []).indexOf(d) >= 0 ? " checked" : "") + '> ' + DAYN[d] + '</label>'; }).join(" ") + '</div></div>' +
+      '<div class="field"><label for="o-link">연결할 온라인 반</label><span class="hint">이 반 학생들의 과제·출결을 일지와 함께 봐요.</span><select id="o-link"><option value="">연결 안 함</option>' +
+      classes.map(function (c) { return '<option value="' + c.id + '"' + (o.linked === c.id ? " selected" : "") + '>' + esc(c.name) + '</option>'; }).join("") + '</select></div>' +
+      '<div class="field"><label for="o-memo">메모</label><textarea id="o-memo">' + esc(o.memo || "") + '</textarea></div>' +
+      '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button class="btn primary" id="o-save">저장</button><button class="btn" id="o-cancel">취소</button>' + (o.id ? '<span style="flex:1"></span><button class="btn danger" id="o-del">삭제</button>' : '') + '</div></div>';
+    frame(h);
+    $("#o-cancel").onclick = function () { offEdit = null; render(); };
+    if ($("#o-del")) $("#o-del").onclick = function () { var b = this; if (!b.getAttribute("data-armed")) { b.setAttribute("data-armed", "1"); b.textContent = "한 번 더 누르면 삭제 (일지는 남아요)"; return; } S.deleteOffline(o.id).then(function () { offEdit = null; return loadAll(); }).then(render); };
+    $("#o-save").onclick = function () {
+      var n = { name: $("#o-name").value.trim(), place: $("#o-place").value.trim(), time: $("#o-time").value.trim(), linked: $("#o-link").value, memo: $("#o-memo").value.trim(), order: o.order || 0,
+        days: U.$$(".o-day").filter(function (c) { return c.checked; }).map(function (c) { return +c.value; }) };
+      if (o.id) n.id = o.id;
+      if (!n.name) return U.toast("반 이름을 써 주세요");
+      S.saveOffline(n).then(function () { U.toast("저장했어요"); offEdit = null; return loadAll(); }).then(render);
+    };
+  }
+  function renderLesForm() {
+    var l = null; lessons.forEach(function (x) { if (x.id === lesEdit.id) l = x; });
+    l = l || { oid: lesEdit.oid, date: lesEdit.date, topic: "", homework: "", aid: "", memo: "" };
+    var o = off(l.oid) || offline[0];
+    var lastL = lessons.filter(function (x) { return x.oid === o.id && x.id !== l.id; })[0];
+    var linkedA = assignments.filter(function (a) { return !o.linked || a.classIds.indexOf(o.linked) >= 0; });
+    var h = '<div class="card narrow" style="margin:0 auto"><h2 style="font-size:1.3rem">수업 일지</h2>' +
+      '<div class="grid2"><div class="field"><label for="ls-o">반</label><select id="ls-o">' + offline.map(function (x) { return '<option value="' + x.id + '"' + (x.id === o.id ? " selected" : "") + '>' + esc(x.name) + '</option>'; }).join("") + '</select></div>' +
+      '<div class="field"><label for="ls-date">날짜</label><input type="date" id="ls-date" value="' + esc(l.date) + '"></div></div>' +
+      (lastL ? '<p class="small muted">지난 수업(' + U.fmtDate(lastL.date + "T12:00:00") + '): ' + esc(lastL.topic || "") + (lastL.homework ? ' · 숙제 ' + esc(lastL.homework) : '') + '</p>' : '') +
+      '<div class="field"><label for="ls-topic">진도 · 수업 내용</label><textarea id="ls-topic" placeholder="예: 현대시 개념어 · 화자와 정서, 2026 수특 문학 12~15">' + esc(l.topic || "") + '</textarea></div>' +
+      '<div class="field"><label for="ls-aid">숙제로 낸 온라인 과제</label><span class="hint">고르면 일지에 제출 현황이 같이 보여요.</span><select id="ls-aid"><option value="">없음</option>' +
+      linkedA.map(function (a) { return '<option value="' + a.id + '"' + (l.aid === a.id ? " selected" : "") + '>' + esc(a.title) + ' · ' + U.fmtDate(a.due) + '</option>'; }).join("") + '</select></div>' +
+      '<div class="field"><label for="ls-hw">숙제 (직접 쓰기)</label><input type="text" id="ls-hw" value="' + esc(l.homework || "") + '"></div>' +
+      '<div class="field"><label for="ls-memo">메모</label><span class="hint">결석·지각, 상담할 학생, 다음 시간 준비물 등</span><textarea id="ls-memo">' + esc(l.memo || "") + '</textarea></div>' +
+      '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button class="btn primary" id="ls-save">저장</button><button class="btn" id="ls-cancel">취소</button>' + (l.id ? '<span style="flex:1"></span><button class="btn danger" id="ls-del">삭제</button>' : '') + '</div></div>';
+    frame(h);
+    $("#ls-aid").onchange = function () { var a = asg(this.value); if (a && !$("#ls-hw").value.trim()) $("#ls-hw").value = a.title; };
+    $("#ls-cancel").onclick = function () { lesEdit = null; render(); };
+    if ($("#ls-del")) $("#ls-del").onclick = function () { var b = this; if (!b.getAttribute("data-armed")) { b.setAttribute("data-armed", "1"); b.textContent = "한 번 더 누르면 삭제"; return; } S.deleteLesson(l.id).then(function () { lesEdit = null; return loadAll(); }).then(render); };
+    $("#ls-save").onclick = function () {
+      var n = { oid: $("#ls-o").value, date: $("#ls-date").value, topic: $("#ls-topic").value.trim(), aid: $("#ls-aid").value, homework: $("#ls-hw").value.trim(), memo: $("#ls-memo").value.trim(), at: l.at || new Date().toISOString() };
+      if (l.id) n.id = l.id;
+      if (!n.date) return U.toast("날짜를 골라 주세요");
+      S.saveLesson(n).then(function () { U.toast("저장했어요"); lesSel = n.oid; lesEdit = null; return loadAll(); }).then(render);
+    };
+  }
+
+  /* ---------- 출결 (온라인 자동) ---------- */
+  var attCls = "", attWeeks = 8;
+  function attOf(st, weeks) {
+    var mine = assignments.filter(function (a) { for (var i = 0; i < a.classIds.length; i++) if (st.classIds.indexOf(a.classIds[i]) >= 0) return true; return false; });
+    return U.attendance({ student: st, assignments: mine, weeks: weeks, sub: function (aid) { return sub(aid, st.uid); },
+      views: views.filter(function (v) { return v.uid === st.uid; }), questions: questions.filter(function (q) { return q.uid === st.uid; }) });
+  }
+  function attRate(list) { var now = Date.now(); var c = list.filter(function (r) { return (r.status === "o" || r.status === "t" || r.status === "x") && r.start.getTime() + 7 * 86400000 <= now; }); if (!c.length) return null; return Math.round(c.reduce(function (n, r) { return n + (r.status === "o" ? 1 : r.status === "t" ? 0.5 : 0); }, 0) / c.length * 100); }
+  function renderAttend() {
+    if (!attCls && classes.length) attCls = classes[0].id;
+    var weeks = U.weeks(attWeeks);
+    var list = students.filter(function (s) { return s.status === "active" && s.classIds.indexOf(attCls) >= 0; });
+    var rows = list.map(function (st) {
+      var att = attOf(st, weeks), rate = attRate(att);
+      return { st: st, att: att, rate: rate };
+    });
+    var h = '<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:end"><div class="field" style="margin:0"><label for="attc">반</label><select id="attc">' +
+      classes.map(function (c) { return '<option value="' + c.id + '"' + (c.id === attCls ? " selected" : "") + '>' + esc(c.name) + '</option>'; }).join("") + '</select></div>' +
+      '<div class="field" style="margin:0"><label for="attw">기간</label><select id="attw">' + [4, 8, 12, 20].map(function (n) { return '<option value="' + n + '"' + (n === attWeeks ? " selected" : "") + '>최근 ' + n + '주</option>'; }).join("") + '</select></div>' +
+      '<span style="flex:1"></span><button class="btn" id="attcsv">출결표 복사 (엑셀 붙여넣기)</button></div>' +
+      '<p class="small muted" style="margin:12px 0">한 주(월~일)에 마감인 과제를 다 냈으면 <b>○ 출석</b>, 일부만 냈거나 강의·채점·질문을 했으면 <b>△ 부분</b>, 아무것도 안 했으면 <b>✕ 결석</b>이에요. 칸에 마우스를 올리면 자세히 보여요. 가입 전 주는 비워 두고, 출석률은 끝난 주만 셈해요.</p>';
+    h += '<div class="tw"><table class="att"><thead><tr><th>학생</th>' + weeks.map(function (w) { return '<th class="num">' + w.label + '</th>'; }).join("") + '<th class="num">출석률</th></tr></thead><tbody>' +
+      (rows.map(function (r) {
+        return '<tr><td>' + esc(r.st.name) + '</td>' + r.att.map(function (c) {
+          var tip = U.attName[c.status] + (c.req ? " · 과제 " + c.done + "/" + c.req : "") + (c.mins ? " · 강의 " + c.mins + "분" : "") + (c.acts ? " · 활동 " + c.acts + "번" : "");
+          return '<td class="num a-' + c.status + '" title="' + esc(tip) + '">' + U.attMark[c.status] + '</td>';
+        }).join("") + '<td class="num"><b>' + (r.rate == null ? "–" : r.rate + "%") + '</b></td></tr>';
+      }).join("") || '<tr><td colspan="' + (attWeeks + 2) + '">이 반에 수강 중인 학생이 없어요</td></tr>') + '</tbody>';
+    if (rows.length) {
+      h += '<tfoot><tr><td>주별 출석</td>' + weeks.map(function (w, i) {
+        var c = rows.map(function (r) { return r.att[i]; }).filter(function (x) { return x.status === "o" || x.status === "t" || x.status === "x"; });
+        var o = c.filter(function (x) { return x.status === "o"; }).length;
+        return '<td class="num small">' + (c.length ? o + "/" + c.length : "") + '</td>';
+      }).join("") + '<td></td></tr></tfoot>';
+    }
+    h += '</table></div>';
+    var risk = rows.filter(function (r) { var last2 = r.att.slice(-3, -1); return last2.length && last2.every(function (c) { return c.status === "x"; }); });
+    if (risk.length) h += '<div class="card" style="margin-top:14px"><b>2주 연속 결석</b> · ' + risk.map(function (r) { return esc(r.st.name); }).join(", ") + '<p class="small muted" style="margin-top:4px">상담 탭에서 먼저 말을 걸어 보세요.</p></div>';
+    frame(h);
+    $("#attc").onchange = function () { attCls = this.value; renderAttend(); };
+    $("#attw").onchange = function () { attWeeks = +this.value; renderAttend(); };
+    $("#attcsv").onclick = function () {
+      var t = ["학생\t" + weeks.map(function (w) { return w.label; }).join("\t") + "\t출석률"].concat(rows.map(function (r) {
+        return r.st.name + "\t" + r.att.map(function (c) { return U.attName[c.status] === "가입 전" ? "" : U.attMark[c.status]; }).join("\t") + "\t" + (r.rate == null ? "" : r.rate + "%");
+      })).join("\n");
+      U.copy(t).then(function (ok) { U.toast(ok ? "복사했어요. 엑셀이나 구글 시트에 붙여 넣으세요" : "복사하지 못했어요"); });
+    };
   }
 
   /* ---------- 제출 현황 ---------- */
@@ -134,22 +379,59 @@
         }).join("") + '</tbody></table></div>';
     }
     var late = tg.filter(function (st) { return U.subState(a, sub(a.id, st.uid)) !== "done"; });
-    h += '<h2 class="sec-title">미제출 독촉 문구 (' + late.length + '명)</h2>' +
-      '<div class="field"><label for="tpl">문구 틀</label><span class="hint">(이름)은 성을 뺀 이름에 아/야를 붙여 넣고, (과제명)은 과제 제목으로 바꿔요.</span><input type="text" id="tpl" value="' + esc(remindTpl) + '"></div>' +
-      '<pre class="msg" id="remind"></pre><button class="btn primary" id="copyR"' + (late.length ? "" : " disabled") + '>독촉 문구 모두 복사</button>' +
-      '<p class="small muted" style="margin-top:6px">1단계에서는 복사해서 카톡으로 보내요. 알림 자동 발송은 다음 단계에서 붙여요.</p>';
+    var link = U.appUrl("a=" + a.id);
+    // 반 단톡방에 올릴 문구 (반마다 하나)
+    var groups = a.classIds.map(function (cid) {
+      var names = late.filter(function (st) { return firstClassOf(a, st) === cid; }).map(function (st) { return st.name; });
+      return { cid: cid, names: names, text: "[김현석 국어] " + a.title + "\n마감 " + U.fmtDate(a.due, true) + (new Date(a.due) < new Date() ? " (지남)" : " · " + U.dday(a.due).label) +
+        "\n아직 안 낸 학생: " + (names.join(", ") || "없음") + "\n지금 바로 내 주세요 👇" };
+    }).filter(function (g) { return g.names.length; });
+    h += '<h2 class="sec-title">카톡으로 독촉하기 · 미제출 ' + late.length + '명</h2>';
+    if (!late.length) h += '<div class="empty">모두 냈어요.</div>';
+    else {
+      h += '<div class="list">' + groups.map(function (g, i) {
+        return '<div class="card"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b>' + esc(cls(g.cid).name) + ' 단톡방</b><span class="small muted">' + g.names.length + '명</span><span style="flex:1"></span>' +
+          '<button class="btn small primary" data-gshare="' + i + '">카톡으로 보내기</button></div><pre class="msg" style="margin-top:8px">' + esc(g.text + "\n" + link) + '</pre></div>';
+      }).join("") + '</div>';
+      h += '<details style="margin-top:14px"><summary style="cursor:pointer"><b>한 명씩 보낼 문구</b> <span class="small muted">개인톡</span></summary>' +
+        '<div class="field" style="margin-top:10px"><label for="tpl">문구 틀</label><span class="hint">(이름)은 성을 뺀 이름에 아/야를 붙이고, (과제명)은 과제 제목으로 바꿔요.</span><input type="text" id="tpl" value="' + esc(remindTpl) + '"></div>' +
+        '<div class="list" id="remind"></div></details>';
+    }
+    h += '<h2 class="sec-title">이번 주 요약</h2><p class="small muted">최근 7일 안에 마감된 과제의 반별 미제출 명단이에요. 토요일 아침에 확인하기 좋아요.</p><pre class="msg" id="weekly"></pre>' +
+      '<button class="btn" id="copyW">요약 복사</button>';
     h += '<div id="gradebox"></div>';
     frame(h);
     $("#selA").onchange = function () { selAid = this.value; renderStatus(); };
+    U.$$("[data-gshare]").forEach(function (bt) { bt.onclick = function () { var g = groups[+bt.getAttribute("data-gshare")]; U.share(g.text, link); }; });
     function fillRemind() {
-      $("#remind").textContent = late.length ? late.map(function (st) {
-        return "[" + st.name + "] " + remindTpl.replace(/\(이름\)/g, U.callName(st.name)).replace(/\(과제명\)/g, a.title);
-      }).join("\n") : "미제출 학생이 없어요.";
+      if (!$("#remind")) return;
+      $("#remind").innerHTML = late.map(function (st, i) {
+        return '<div class="card" style="display:flex;gap:10px;align-items:center"><span style="flex:1"><b>' + esc(st.name) + '</b> <span class="small muted">' + esc(remindTpl.replace(/\(이름\)/g, U.callName(st.name)).replace(/\(과제명\)/g, a.title)) + '</span></span><button class="btn small" data-one="' + i + '">보내기</button></div>';
+      }).join("");
+      U.$$("[data-one]").forEach(function (bt) { bt.onclick = function () { var st = late[+bt.getAttribute("data-one")]; U.share(remindTpl.replace(/\(이름\)/g, U.callName(st.name)).replace(/\(과제명\)/g, a.title), link); }; });
     }
     fillRemind();
-    $("#tpl").oninput = function () { remindTpl = this.value; try { localStorage.setItem("khs-remind", remindTpl); } catch (e) { /* 무시 */ } fillRemind(); };
-    $("#copyR").onclick = function () { U.copy($("#remind").textContent).then(function (ok) { U.toast(ok ? "복사했어요" : "복사하지 못했어요. 직접 선택해 복사해 주세요."); }); };
+    if ($("#tpl")) $("#tpl").oninput = function () { remindTpl = this.value; try { localStorage.setItem("khs-remind", remindTpl); } catch (e) { /* 무시 */ } fillRemind(); };
+    $("#weekly").textContent = weeklySummary();
+    $("#copyW").onclick = function () { U.copy($("#weekly").textContent).then(function (ok) { U.toast(ok ? "복사했어요" : "복사하지 못했어요"); }); };
     U.$$("[data-grade]").forEach(function (b) { b.onclick = function () { openGrade(a, b.getAttribute("data-grade")); }; });
+  }
+  function weeklySummary() {
+    var now = new Date(), from = new Date(now - 7 * 86400000);
+    var recent = assignments.filter(function (x) { var d = new Date(x.due); return d <= now && d >= from; }).sort(function (x, y) { return new Date(x.due) - new Date(y.due); });
+    if (!recent.length) return "최근 7일 안에 마감된 과제가 없어요.";
+    var out = ["[김현석 국어] 이번 주 과제 제출 현황 (" + U.fmtDate(now.toISOString()) + ")"];
+    classes.forEach(function (c) {
+      var lines = [];
+      recent.forEach(function (x) {
+        if (x.classIds.indexOf(c.id) < 0) return;
+        var tg = targets(x).filter(function (st) { return firstClassOf(x, st) === c.id; });
+        var miss = tg.filter(function (st) { return U.subState(x, sub(x.id, st.uid)) !== "done"; }).map(function (st) { return st.name; });
+        lines.push("· " + x.title + " " + (tg.length - miss.length) + "/" + tg.length + (miss.length ? " — 미제출: " + miss.join(", ") : " — 모두 제출"));
+      });
+      if (lines.length) out.push("\n■ " + c.name + "\n" + lines.join("\n"));
+    });
+    return out.join("\n");
   }
   function openGrade(a, uid) {
     var s = sub(a.id, uid), st = null;
@@ -172,12 +454,19 @@
     var rows = assignments.map(function (a) {
       var tg = targets(a), done = tg.filter(function (st) { return U.subState(a, sub(a.id, st.uid)) === "done"; }).length;
       return '<tr><td><span class="tag">' + U.typeLabel[a.type] + '</span>' + esc(a.title) + '</td><td>' + esc(a.classIds.map(function (c) { return cls(c).name; }).join(", ")) + '</td><td>' + U.fmtDate(a.due, true) + '</td><td class="num">' + done + '/' + tg.length + '</td>' +
-        '<td><button class="btn small" data-edit="' + a.id + '">수정</button></td></tr>';
+        '<td style="white-space:nowrap"><button class="btn small" data-ashare="' + a.id + '">카톡</button> <button class="btn small" data-edit="' + a.id + '">수정</button></td></tr>';
     }).join("");
-    frame('<p style="margin-bottom:12px"><button class="btn primary" id="new">새 과제 만들기</button></p>' +
+    if (bankView === "omr") return renderBankOmr();
+    frame('<p style="margin-bottom:12px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary" id="new">새 과제 만들기</button><button class="btn" id="bankO">지난 과제 보관함에서 내기</button></p>' +
       '<div class="tw"><table><thead><tr><th>과제</th><th>반</th><th>마감</th><th>완료</th><th></th></tr></thead><tbody>' + (rows || '<tr><td colspan="5">과제가 없어요</td></tr>') + '</tbody></table></div>');
     $("#new").onclick = function () { editId = ""; render(); };
+    $("#bankO").onclick = function () { bankView = "omr"; render(); };
     U.$$("[data-edit]").forEach(function (b) { b.onclick = function () { editId = b.getAttribute("data-edit"); render(); }; });
+    U.$$("[data-ashare]").forEach(function (b) { b.onclick = function () { var a = asg(b.getAttribute("data-ashare")); U.share(shareText(a), U.appUrl("a=" + a.id)); }; });
+  }
+  function shareText(a) {
+    var note = (a.note || "").split("\n")[0];
+    return "[김현석 국어] " + (a.week ? a.week + " · " : "") + a.title + "\n마감 " + U.fmtDate(a.due, true) + (note ? "\n" + note : "") + "\n바로 풀기 👇";
   }
   function toLocalInput(iso) {
     var d = iso ? new Date(iso) : (function () { var x = new Date(); x.setDate(x.getDate() + (5 - x.getDay() + 7) % 7); x.setHours(23, 0, 0, 0); return x; })();
@@ -193,7 +482,8 @@
     return out.join(", ");
   }
   function renderForm() {
-    var a = editId ? asg(editId) : { title: "", type: "omr", classIds: [], week: "", due: null, items: [], maxAttempts: 3, cooldownMin: 10, selfRequired: false, files: [], videoUrl: "", note: "", minChars: 0 };
+    var a = editId ? asg(editId) : (preset || { title: "", type: "omr", classIds: [], week: "", due: null, items: [], maxAttempts: 3, cooldownMin: 10, selfRequired: false, files: [], videoUrl: "", note: "", minChars: 0 });
+    preset = null;
     var h = '<div class="card narrow" style="margin:0 auto"><h2 style="font-size:1.3rem">' + (editId ? "과제 수정" : "새 과제") + '</h2>' +
       '<div class="field"><label for="f-title">제목 <span class="req">*</span></label><input type="text" id="f-title" value="' + esc(a.title) + '" placeholder="예: 1월 2주차 주간과제"></div>' +
       '<div class="grid2"><div class="field"><label for="f-type">종류</label><select id="f-type">' +
@@ -248,7 +538,12 @@
           var m = seg.match(/^\s*([^:]+):\s*(\d+)\s*-\s*(\d+)\s*$/);
           if (m) for (var n = +m[2]; n <= +m[3]; n++) areaMap[n] = m[1].trim();
         });
-        for (var i = 0; i < key.length; i++) na.items.push({ n: i + 1, answer: +key.charAt(i), area: areaMap[i + 1] || "" });
+        for (var i = 0; i < key.length; i++) {
+          var it0 = { n: i + 1, answer: +key.charAt(i), area: areaMap[i + 1] || "" };
+          if (a.items && a.items.length === key.length && a.items[i].ln) it0.ln = a.items[i].ln; // 독서 1~·문학 1~처럼 번호가 다시 시작하는 과제
+          na.items.push(it0);
+        }
+        if (a.src) na.src = a.src;
         na.maxAttempts = +$("#f-max").value || 3; na.cooldownMin = +$("#f-cool").value || 0; na.selfRequired = $("#f-self").checked;
         var solLid = $("#f-sol").value, times = {}, solBad = "";
         $("#f-soltimes").value.split("\n").forEach(function (line) {
@@ -291,24 +586,34 @@
   }
   function renderLearn() {
     if (learnEdit) return renderLearnForm();
-    var h = '<p style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px"><button class="btn primary" id="nl">강의 올리기</button><button class="btn" id="nm">자료 올리기</button></p>' +
+    if (bankView === "links") return renderBankLinks();
+    var h = '<p style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px"><button class="btn primary" id="nl">강의 올리기</button><button class="btn" id="nm">자료 올리기</button><button class="btn" id="bankL">지난 자료 보관함에서 올리기</button></p>' +
       '<p class="small muted" style="margin-bottom:16px">영상은 유튜브에 \'일부 공개\'로, 교재·PDF는 구글 드라이브에 올린 뒤 링크를 붙여 넣어요. 링크를 아는 학생만 볼 수 있고, 저장 공간 비용이 들지 않아요.</p>';
     h += '<h2 class="sec-title">강의 ' + lectures.length + '개</h2><div class="tw"><table><thead><tr><th>시리즈</th><th>강의</th><th>반</th><th>다 본 학생</th><th></th></tr></thead><tbody>' +
       (lectures.map(function (l) {
         return '<tr><td>' + esc(l.series) + '</td><td style="white-space:normal">' + esc(l.title) + (l.videoUrl ? "" : ' <span class="pill none">영상 없음</span>') + '</td><td>' + esc(l.classIds.map(function (c) { return cls(c).name; }).join(", ")) + '</td>' +
-          '<td class="num">' + viewStat("lec", l) + '</td><td style="white-space:nowrap"><button class="btn small" data-ld="' + l.id + '">학생별</button> <button class="btn small" data-le="lec|' + l.id + '">수정</button></td></tr>' +
+          '<td class="num">' + viewStat("lec", l) + '</td><td style="white-space:nowrap"><button class="btn small" data-ld="' + l.id + '">학생별</button> <button class="btn small" data-lshare="l|' + l.id + '">카톡</button> <button class="btn small" data-le="lec|' + l.id + '">수정</button></td></tr>' +
           (openLec === l.id ? lecDetail(l) : "");
       }).join("") || '<tr><td colspan="5">강의가 없어요</td></tr>') + '</tbody></table></div>';
     h += '<h2 class="sec-title">자료 ' + materials.length + '개</h2><div class="tw"><table><thead><tr><th>분류</th><th>자료</th><th>반</th><th>연 학생</th><th></th></tr></thead><tbody>' +
       (materials.map(function (m) {
         return '<tr><td>' + esc(m.kind) + '</td><td style="white-space:normal">' + esc(m.title) + '</td><td>' + esc(m.classIds.map(function (c) { return cls(c).name; }).join(", ")) + '</td>' +
-          '<td class="num">' + viewStat("mat", m) + '</td><td><button class="btn small" data-le="mat|' + m.id + '">수정</button></td></tr>';
+          '<td class="num">' + viewStat("mat", m) + '</td><td style="white-space:nowrap"><button class="btn small" data-lshare="m|' + m.id + '">카톡</button> <button class="btn small" data-le="mat|' + m.id + '">수정</button></td></tr>';
       }).join("") || '<tr><td colspan="5">자료가 없어요</td></tr>') + '</tbody></table></div>';
     frame(h);
     $("#nl").onclick = function () { learnEdit = { kind: "lec", id: "" }; render(); };
     $("#nm").onclick = function () { learnEdit = { kind: "mat", id: "" }; render(); };
+    $("#bankL").onclick = function () { bankView = "links"; render(); };
     U.$$("[data-le]").forEach(function (b) { b.onclick = function () { var p = b.getAttribute("data-le").split("|"); learnEdit = { kind: p[0], id: p[1] }; render(); }; });
     U.$$("[data-ld]").forEach(function (b) { b.onclick = function () { var id = b.getAttribute("data-ld"); openLec = openLec === id ? null : id; renderLearn(); }; });
+    U.$$("[data-lshare]").forEach(function (b) {
+      b.onclick = function () {
+        var p = b.getAttribute("data-lshare").split("|"), o = null;
+        (p[0] === "l" ? lectures : materials).forEach(function (x) { if (x.id === p[1]) o = x; });
+        if (!o) return;
+        U.share("[김현석 국어] " + (p[0] === "l" ? "새 강의 · " + (o.series ? o.series + " " : "") : (o.kind || "자료") + " · ") + o.title + (o.minutes ? " (" + o.minutes + "분)" : "") + (o.note ? "\n" + o.note.split("\n")[0] : "") + "\n👇", U.appUrl(p[0] + "=" + o.id));
+      };
+    });
   }
   function renderLearnForm() {
     var isL = learnEdit.kind === "lec", o = null;
@@ -377,13 +682,19 @@
       (notices.map(function (n) {
         return '<tr><td>' + nStatus(n) + '</td><td>' + esc(n.week || "") + '</td><td>' + esc(n.kind || "") + '</td><td style="white-space:normal">' + esc(n.title) + (n.popup ? ' <span class="pill progress">바로 띄우기</span>' : '') + '</td>' +
           '<td>' + (n.public ? "홈페이지 + " : "") + esc((n.classIds || []).map(function (c) { return cls(c).name; }).join(", ") || "-") + '</td>' +
-          '<td style="white-space:nowrap"><button class="btn small" data-np="' + n.id + '">재생</button> <button class="btn small" data-ne="' + n.id + '">수정</button></td></tr>';
+          '<td style="white-space:nowrap"><button class="btn small" data-np="' + n.id + '">재생</button> <button class="btn small" data-nshare="' + n.id + '">카톡</button> <button class="btn small" data-ne="' + n.id + '">수정</button></td></tr>';
       }).join("") || '<tr><td colspan="6">아직 쓴 공지가 없어요</td></tr>') + '</tbody></table></div>';
     frame(h);
     $("#nnew").onclick = function () { nEdit = { id: "" }; render(); };
     if ($("#nplay")) $("#nplay").onclick = function () { KHS.notices.play(KHS.notices.active(notices), 0); };
     U.$$("[data-np]").forEach(function (b) { b.onclick = function () { var id = b.getAttribute("data-np"); KHS.notices.play(notices.filter(function (n) { return n.id === id; }), 0); }; });
     U.$$("[data-ne]").forEach(function (b) { b.onclick = function () { nEdit = { id: b.getAttribute("data-ne") }; render(); }; });
+    U.$$("[data-nshare]").forEach(function (b) {
+      b.onclick = function () {
+        var n = null; notices.forEach(function (x) { if (x.id === b.getAttribute("data-nshare")) n = x; });
+        if (n) U.share("[김현석 국어] " + (n.kind ? n.kind + " · " : "") + n.title + (n.body ? "\n\n" + n.body : ""), U.appUrl("n=" + n.id));
+      };
+    });
   }
   function renderNewsForm() {
     var o = null; notices.forEach(function (n) { if (n.id === nEdit.id) o = n; });
@@ -567,8 +878,54 @@
     if (tk.length) h += '<h2 class="sec-title">많이 묻는 유형</h2><div class="tw"><table><tbody>' + tk.map(function (k) { return '<tr><td>' + esc(k) + '</td><td class="num">' + tags[k] + '개</td></tr>'; }).join("") + '</tbody></table></div>';
     h += '<h2 class="sec-title">내려받기</h2><p class="small muted" style="margin-bottom:10px">엑셀이나 구글 시트에서 열 수 있는 CSV 파일이에요. 한 달에 한 번 받아 두면 백업도 돼요.</p>' +
       '<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" data-csv="sub">채점 기록 (회차별)</button><button class="btn" data-csv="view">시청·열람 기록</button><button class="btn" data-csv="q">질문·답변</button><button class="btn" data-csv="msg">상담 메시지</button></div>';
+    h += histSection();
     frame(h);
+    bindHist();
     U.$$("[data-csv]").forEach(function (b) { b.onclick = function () { downloadCsv(b.getAttribute("data-csv")); }; });
+  }
+
+  /* ---------- 2026 기록 (지난 과제 관리 페이지·구글 시트에서 가져온 것) ---------- */
+  var hist = null, histQ = "";
+  function histKey(r) { return (r.className + "|" + r.name + "|" + r.type + "|" + r.detail).replace(/[\/.#$\[\]]/g, "_").slice(0, 300); }
+  function parseHist(txt) {
+    txt = txt.trim(); if (!txt) return [];
+    if (txt.charAt(0) === "{" || txt.charAt(0) === "[") {
+      var d = JSON.parse(txt), list = d.recs || d;
+      return list.map(function (r) { return { className: r.className || "", name: r.name || "", type: r.type || "", detail: r.detail || "", submittedAt: r.submittedAt || "", summary: r.summary || "", source: r.source || "과제 관리" }; })
+        .filter(function (r) { return r.name && r.type; });
+    }
+    // 구글 시트에서 복사한 줄: 제출시각 반 이름 과제종류 회차 상태 요약
+    return txt.split(/\r?\n/).map(function (line) { return line.split("\t"); }).filter(function (c) { return c.length >= 5 && c[2] && c[0] !== "제출시각"; })
+      .map(function (c) { return { submittedAt: c[0].replace(" ", "T").slice(0, 16), className: c[1], name: c[2], type: c[3], detail: c[4], summary: c[6] || c[5] || "", source: "구글 시트" }; });
+  }
+  function histSection() {
+    var h = '<h2 class="sec-title">2026 기록</h2><p class="small muted">작년까지 카톡으로 받아 과제 관리 페이지와 구글 시트에 정리한 제출 기록이에요. 선생님만 봐요.</p>';
+    if (hist === null) return h + '<div id="histbox"><p class="muted">불러오는 중…</p></div>';
+    h += '<div id="histbox">';
+    if (hist.length) {
+      var q = histQ.toLowerCase(), shown = hist.filter(function (r) { return !q || (r.name + " " + r.className + " " + r.type + " " + r.detail).toLowerCase().indexOf(q) >= 0; });
+      var byStu = {}; hist.forEach(function (r) { byStu[r.name] = (byStu[r.name] || 0) + 1; });
+      h += '<div class="stats"><div class="stat"><b>' + hist.length + '</b><span>기록</span></div><div class="stat"><b>' + Object.keys(byStu).length + '</b><span>학생</span></div></div>' +
+        '<div class="field" style="max-width:360px;margin-top:12px"><input type="search" id="hq" value="' + esc(histQ) + '" placeholder="이름·반·과제로 찾기"></div>' +
+        '<div class="tw"><table><thead><tr><th>제출</th><th>반</th><th>이름</th><th>과제</th><th>결과</th></tr></thead><tbody>' +
+        shown.slice(0, 300).map(function (r) { return '<tr><td>' + esc((r.submittedAt || "").slice(5, 16).replace("T", " ")) + '</td><td>' + esc(r.className) + '</td><td>' + esc(r.name) + '</td><td>' + esc(r.type + " " + r.detail) + '</td><td style="white-space:normal">' + esc(r.summary) + '</td></tr>'; }).join("") +
+        '</tbody></table></div>' + (shown.length > 300 ? '<p class="small muted">앞의 300건만 보여요. 이름으로 찾아 보세요.</p>' : '');
+    }
+    h += '<details style="margin-top:14px"' + (hist.length ? '' : ' open') + '><summary style="cursor:pointer"><b>기록 가져오기</b></summary>' +
+      '<ol class="small" style="margin:8px 0 8px 18px"><li>예전 <b>김현석 국어 과제 관리</b> 페이지를 열고 오른쪽 아래 <b>새 사이트로 옮길 기록 전체 복사</b>를 누르세요.</li><li>아래 칸에 붙여 넣고 <b>가져오기</b>를 누르세요. 구글 시트 \'제출기록\' 칸을 복사해 붙여도 돼요.</li><li>같은 기록은 한 번만 들어가요. 여러 번 해도 괜찮아요.</li></ol>' +
+      '<textarea id="hpaste" style="min-height:120px" placeholder="여기에 붙여 넣기"></textarea><button class="btn primary" id="himp" style="margin-top:8px">가져오기</button></details></div>';
+    return h;
+  }
+  function bindHist() {
+    if (hist === null) { S.listHistory().then(function (l) { hist = l.sort(function (a, b) { return (b.submittedAt || "") < (a.submittedAt || "") ? -1 : 1; }); }, function () { hist = []; }).then(function () { if (tab === "data") renderData(); }); return; }
+    if ($("#hq")) $("#hq").oninput = function () { histQ = this.value; var v = this.value, pos = this.selectionStart; renderData(); var e = $("#hq"); e.focus(); e.setSelectionRange(pos, pos); };
+    $("#himp").onclick = function () {
+      var list; try { list = parseHist($("#hpaste").value); } catch (e) { return U.toast("붙여 넣은 내용을 읽지 못했어요"); }
+      if (!list.length) return U.toast("가져올 기록이 없어요");
+      var btn = this; btn.disabled = true; btn.textContent = list.length + "건 저장 중…";
+      list.forEach(function (r) { r.id = histKey(r); });
+      S.saveHistory(list).then(function () { U.toast(list.length + "건을 가져왔어요"); hist = null; renderData(); }, function (e) { btn.disabled = false; btn.textContent = "가져오기"; U.toast("저장하지 못했어요: " + e.message); });
+    };
   }
   function csvCell(v) { v = v == null ? "" : String(v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
   function downloadCsv(kind) {
