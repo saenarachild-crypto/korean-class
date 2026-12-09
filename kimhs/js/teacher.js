@@ -23,7 +23,7 @@
   function firstClassOf(a, s) { for (var i = 0; i < a.classIds.length; i++) if (s.classIds.indexOf(a.classIds[i]) >= 0) return a.classIds[i]; return ""; }
 
   var preset = null, bank = null, bankView = null, bankSel = {};
-  function loadBank() { if (bank) return Promise.resolve(bank); return fetch("bank.json").then(function (r) { return r.json(); }).then(function (d) { bank = d; return d; }); }
+  function loadBank() { if (bank) return Promise.resolve(bank); return fetch("bank.json?v=" + Date.now()).then(function (r) { return r.json(); }).then(function (d) { bank = d; return d; }); }
   var offline = [], lessons = [], lesSel = "", lesEdit = null, offEdit = null;
   function loadAll() {
     return Promise.all([S.listClasses(), S.listUsers(), S.listAssignments(null), S.listAllSubmissions(), S.listLectures(null), S.listMaterials(null),
