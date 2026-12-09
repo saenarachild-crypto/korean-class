@@ -219,3 +219,33 @@ h1,h2,h3,.brand{letter-spacing:-.035em}
 .code{font-family:var(--display);font-weight:400;font-style:italic;font-size:22px;letter-spacing:.12em}
 td.num{font-family:var(--sans);font-variant-numeric:tabular-nums}
 .omr button{font-family:var(--sans)}
+
+/* 강의 플레이어 */
+.video{position:relative}
+.vctl{margin-top:12px;display:grid;gap:10px}
+.vstat{font-size:14px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.pbar{display:inline-block;width:120px;height:6px;border-radius:99px;background:var(--line);overflow:hidden;vertical-align:middle}
+.pbar i{display:block;height:100%;background:var(--ink);border-radius:99px}
+.vrow{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.vrow>.small{min-width:56px}
+.chip{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:6px 10px;font-size:13px;font-weight:600;color:var(--ink);font-family:var(--sans)}
+.chip[aria-pressed="true"]{background:var(--ink);color:#fff;border-color:var(--ink)}
+.chip:disabled{opacity:.4}
+.resume{background:var(--ink);color:#fff;border-radius:12px;padding:10px 14px;font-size:14px;display:flex;align-items:center;gap:10px;justify-content:space-between}
+.resume .chip{background:transparent;color:#fff;border-color:rgba(255,255,255,.4)}
+.chapters{display:grid;gap:2px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:6px}
+.chapters button{display:flex;gap:12px;align-items:baseline;text-align:left;border:0;background:none;border-radius:8px;padding:9px 10px;font-size:14px;color:var(--ink)}
+.chapters button .t{font-family:var(--display);font-style:italic;font-size:17px;color:var(--ink-3);min-width:52px}
+.chapters button[aria-current="true"]{background:var(--surface-low);font-weight:700}
+.chapters button:disabled{cursor:default}
+.next-ov{position:absolute;inset:0;background:rgba(0,0,0,.82);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:20px;gap:4px;border-radius:inherit}
+.next-ov .btn{color:var(--ink)}
+.next-ov .btn.primary{color:#fff;background:#111;border-color:#fff}
+.notes{margin-top:10px;display:grid;gap:6px}
+.nrow{display:flex;gap:10px;align-items:center;font-size:14px}
+.nrow span{flex:1;white-space:pre-wrap}
+.nrow .x{border:0;background:none;color:var(--ink-3);font-size:18px;line-height:1;padding:2px 6px}
+.card.sol{margin:14px 0;border-left:3px solid var(--ink)}
+.task.cont{display:block;width:100%;margin:0 0 16px;background:var(--ink);color:#fff;border-color:var(--ink)}
+.task.cont .muted,.task.cont .meta{color:rgba(255,255,255,.7)}
+.task.cont .pbar{background:rgba(255,255,255,.25)}.task.cont .pbar i{background:#fff}

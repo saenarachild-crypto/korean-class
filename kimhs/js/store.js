@@ -15,7 +15,7 @@
   }
 
   /* ---------------- 데모 모드 ---------------- */
-  var DEMO_KEY = "khs-demo-v4";
+  var DEMO_KEY = "khs-demo-v5";
   var mem = null;
   function seed() {
     var day = 24 * 3600 * 1000;
@@ -64,7 +64,7 @@
         note: "제시문 (가)의 핵심 주장을 400자 안팎으로 요약하세요.", minChars: 300 },
       { id: "a0", title: "12월 4주차 주간과제", type: "omr", classIds: ["c1618"], week: "12월 4주차",
         due: iso(-4, 23), items: items(key10, 5), maxAttempts: 3, cooldownMin: 0, selfRequired: false,
-        files: [], videoUrl: "", note: "" }
+        files: [], videoUrl: "", note: "", sol: { lid: "l4", times: { 1: 90, 2: 150, 3: 210, 4: 270, 5: 330, 6: 580, 7: 640, 8: 700, 9: 760, 10: 820 } } }
     ];
     function att(answers, key) {
       var wrong = [];
@@ -85,10 +85,12 @@
     ];
     var A = ["c1618", "cnesK"], N = ["cnesN"], ALL = ["c1618", "cnesK", "cnesN"];
     var lectures = [
-      { id: "l1", series: "개념 강의", order: 1, title: "1강 · 현대시 개념어 (화자·정서·태도)", classIds: A, videoUrl: "", minutes: 38, files: [{ name: "필기본 PDF", url: "#" }], note: "강의를 보며 필기본 빈칸을 채우세요.", at: iso(-6, 10) },
+      { id: "l1", series: "개념 강의", order: 1, title: "1강 · 현대시 개념어 (화자·정서·태도)", classIds: A, videoUrl: "", minutes: 38, files: [{ name: "필기본 PDF", url: "#" }], note: "강의를 보며 필기본 빈칸을 채우세요.", at: iso(-6, 10),
+        chapters: "00:00 도입 · 이번 강의 목표\n03:20 화자: 드러난 화자와 숨은 화자\n12:45 정서와 태도 구별\n24:10 관조·달관·체념\n31:30 기출 선지 적용" },
       { id: "l2", series: "개념 강의", order: 2, title: "2강 · 고전시가 개념어 (시상 전개)", classIds: A, videoUrl: "", minutes: 41, files: [{ name: "필기본 PDF", url: "#" }], note: "", at: iso(-3, 10) },
       { id: "l3", series: "개념 강의", order: 3, title: "3강 · 독서 지문 구조 읽기", classIds: A, videoUrl: "", minutes: 45, files: [], note: "", at: iso(-1, 10) },
-      { id: "l4", series: "주간과제 해설", order: 1, title: "1월 1주차 주간과제 해설", classIds: A, videoUrl: "", minutes: 25, files: [], note: "채점을 끝낸 뒤에 보세요.", at: iso(-1, 12) },
+      { id: "l4", series: "주간과제 해설", order: 1, title: "1월 1주차 주간과제 해설", classIds: A, videoUrl: "", minutes: 25, files: [], note: "채점을 끝낸 뒤에 보세요.", at: iso(-1, 12),
+        chapters: "00:00 총평\n01:30 독서 1~5번\n09:40 문학 6~10번" },
       { id: "l5", series: "논술 기본 원리", order: 1, title: "1강 · 요약은 '주장+근거'만 남기기", classIds: N, videoUrl: "", minutes: 33, files: [{ name: "제시문 PDF", url: "#" }], note: "", at: iso(-4, 10) }
     ];
     var materials = [
@@ -99,8 +101,9 @@
       { id: "m5", kind: "참고 자료", order: 1, title: "2028 수능 국어 출제 범위 정리", classIds: ALL, url: "#", note: "", at: iso(-2, 10) }
     ];
     var views = [
-      { id: "lec_l1_s1", kind: "lec", ref: "l1", uid: "s1", count: 2, first: iso(-5, 20), last: iso(-4, 21), done: true, doneAt: iso(-4, 21) },
-      { id: "lec_l2_s1", kind: "lec", ref: "l2", uid: "s1", count: 1, first: iso(-2, 20), last: iso(-2, 20), done: false },
+      { id: "lec_l1_s1", kind: "lec", ref: "l1", uid: "s1", count: 2, first: iso(-5, 20), last: iso(-4, 21), done: true, doneAt: iso(-4, 21), pct: 96, secs: 2210, pos: 2250, dur: 2280, days: (function () { var o = {}; o[iso(-4, 21).slice(0, 10)] = 1400; o[iso(-5, 20).slice(0, 10)] = 810; return o; })(),
+        notes: [{ t: 780, text: "정서 = 감정, 태도 = 대상을 대하는 자세. 선지에서 섞어 냄", at: iso(-4, 21) }] },
+      { id: "lec_l2_s1", kind: "lec", ref: "l2", uid: "s1", count: 1, first: iso(-2, 20), last: iso(-2, 20), done: false, pct: 41, secs: 1010, pos: 1012, dur: 2460, days: (function () { var o = {}; o[iso(-2, 20).slice(0, 10)] = 1010; return o; })() },
       { id: "lec_l1_s3", kind: "lec", ref: "l1", uid: "s3", count: 1, first: iso(-5, 22), last: iso(-5, 22), done: true, doneAt: iso(-5, 22) },
       { id: "mat_m1_s1", kind: "mat", ref: "m1", uid: "s1", count: 3, first: iso(-6, 19), last: iso(-1, 19) }
     ];

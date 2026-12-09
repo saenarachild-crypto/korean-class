@@ -4,7 +4,7 @@
   var me = null, classes = [], students = [], assignments = [], allSubs = [];
   var tab = "status", selAid = null, editId = null, repClass = null, repWeek = null;
   var lectures = [], materials = [], views = [], questions = [], faq = [], messages = [], threads = [];
-  var learnEdit = null, qFilter = "open", talkUid = null;
+  var learnEdit = null, qFilter = "open", talkUid = null, openLec = null;
   var REMIND_DEFAULT = "(이름), (과제명) 미제출이다. 얼른 해서 내라. 밀리면 끝이 없다.";
   var remindTpl = REMIND_DEFAULT;
   try { remindTpl = localStorage.getItem("khs-remind") || REMIND_DEFAULT; } catch (e) { /* 무시 */ }
@@ -199,7 +199,11 @@
       '<div class="field"><label for="f-area">영역 구분</label><span class="hint">예: 독서:1-17, 문학:18-34 (비우면 구분 없음)</span><input type="text" id="f-area" value="' + esc(a.items.length ? areasText(a.items) : "") + '"></div>' +
       '<div class="grid2"><div class="field"><label for="f-max">최대 채점 횟수</label><input type="number" id="f-max" min="1" max="10" value="' + (a.maxAttempts || 3) + '"></div>' +
       '<div class="field"><label for="f-cool">채점 사이 대기(분)</label><input type="number" id="f-cool" min="0" max="120" value="' + (a.cooldownMin == null ? 10 : a.cooldownMin) + '"></div></div>' +
-      '<div class="checks"><label><input type="checkbox" id="f-self"' + (a.selfRequired ? " checked" : "") + '> 셀프해설지를 써야 제출 완료</label></div></div>' +
+      '<div class="checks"><label><input type="checkbox" id="f-self"' + (a.selfRequired ? " checked" : "") + '> 셀프해설지를 써야 제출 완료</label></div>' +
+      '<div class="field"><label for="f-sol">해설 강의</label><span class="hint">채점이 끝나면 틀렸던 문항 옆에 해설 장면 바로가기가 생겨요</span><select id="f-sol"><option value="">없음</option>' +
+      lectures.map(function (l) { return '<option value="' + l.id + '"' + (a.sol && a.sol.lid === l.id ? " selected" : "") + '>' + esc(l.series + " · " + l.title) + '</option>'; }).join("") + '</select></div>' +
+      '<div class="field"><label for="f-soltimes">문항별 해설 시각</label><span class="hint">한 줄에 하나: 문항번호 시각 (예: 14 23:10)</span><textarea id="f-soltimes" placeholder="1 02:15&#10;14 23:10">' +
+      esc(a.sol && a.sol.times ? Object.keys(a.sol.times).sort(function (x, y) { return x - y; }).map(function (n) { return n + " " + KHS.player.fmtTime(a.sol.times[n]); }).join("\n") : "") + '</textarea></div></div>' +
       '<div id="essay-fields"><div class="field"><label for="f-min">최소 글자 수</label><input type="number" id="f-min" min="0" value="' + (a.minChars || 0) + '"></div></div>' +
       '<div class="field"><label for="f-video">영상 링크 (유튜브)</label><span class="hint">유튜브에 \'일부 공개\'로 올린 영상 주소를 붙여 넣으세요.</span><input type="url" id="f-video" value="' + esc(a.videoUrl || "") + '"></div>' +
       '<div class="field"><label for="f-files">자료 링크</label><span class="hint">한 줄에 하나: 이름 | 주소. 채점이 끝난 뒤에만 보여 줄 자료(해설지)는 끝에 | 완료후</span>' +
@@ -237,6 +241,16 @@
         });
         for (var i = 0; i < key.length; i++) na.items.push({ n: i + 1, answer: +key.charAt(i), area: areaMap[i + 1] || "" });
         na.maxAttempts = +$("#f-max").value || 3; na.cooldownMin = +$("#f-cool").value || 0; na.selfRequired = $("#f-self").checked;
+        var solLid = $("#f-sol").value, times = {}, solBad = "";
+        $("#f-soltimes").value.split("\n").forEach(function (line) {
+          line = line.trim(); if (!line) return;
+          var m = line.match(/^(\d+)\s*(?:번)?\s*[:|=]?\s*((?:\d{1,2}:)?\d{1,2}:\d{2}|\d+)$/);
+          if (!m) { solBad = solBad || line; return; }
+          times[m[1]] = KHS.player.parseTime(m[2]);
+        });
+        if (solBad) return U.toast("해설 시각 줄을 확인해 주세요: " + solBad);
+        if (Object.keys(times).length && !solLid) return U.toast("해설 강의를 골라 주세요");
+        na.sol = solLid ? { lid: solLid, times: times } : null;
       }
       if (t === "essay") na.minChars = +$("#f-min").value || 0;
       if (!na.id) delete na.id;
@@ -249,11 +263,22 @@
   function classBoxes(sel) {
     return '<div class="checks">' + classes.map(function (c) { return '<label><input type="checkbox" class="l-cls" value="' + c.id + '"' + ((sel || []).indexOf(c.id) >= 0 ? " checked" : "") + '> ' + esc(c.name) + '</label>'; }).join("") + '</div>';
   }
+  function lecTargets(item) { return students.filter(function (s) { if (s.status !== "active") return false; for (var i = 0; i < item.classIds.length; i++) if (s.classIds.indexOf(item.classIds[i]) >= 0) return true; return false; }); }
   function viewStat(kind, item) {
-    var tg = students.filter(function (s) { if (s.status !== "active") return false; for (var i = 0; i < item.classIds.length; i++) if (s.classIds.indexOf(item.classIds[i]) >= 0) return true; return false; });
+    var tg = lecTargets(item);
     var vs = views.filter(function (v) { return v.kind === kind && v.ref === item.id; });
     var n = kind === "lec" ? vs.filter(function (v) { return v.done; }).length : vs.length;
-    return n + "/" + tg.length;
+    if (kind !== "lec") return n + "/" + tg.length;
+    var sum = 0; tg.forEach(function (st) { vs.forEach(function (v) { if (v.uid === st.uid) sum += v.pct || (v.done ? 100 : 0); }); });
+    return n + "/" + tg.length + (tg.length ? ' <span class="small muted">평균 ' + Math.round(sum / tg.length) + '%</span>' : "");
+  }
+  function lecDetail(l) {
+    var vs = views.filter(function (v) { return v.kind === "lec" && v.ref === l.id; });
+    return '<tr class="detail-row"><td colspan="5"><div class="vrow">' + lecTargets(l).map(function (st) {
+      var v = null; vs.forEach(function (x) { if (x.uid === st.uid) v = x; });
+      var p = v ? (v.pct != null ? v.pct : v.done ? 100 : 0) : 0;
+      return '<span class="chip' + (p >= 90 ? '" aria-pressed="true' : '') + '">' + esc(st.name) + ' ' + p + '%' + (v && v.notes && v.notes.length ? ' · 메모 ' + v.notes.length : '') + '</span>';
+    }).join("") + '</div><p class="small muted" style="margin-top:6px">시청률은 영상에서 실제로 재생된 구간 기준이에요. 90%를 넘으면 자동으로 \'다 봄\'이 돼요.</p></td></tr>';
   }
   function renderLearn() {
     if (learnEdit) return renderLearnForm();
@@ -262,7 +287,8 @@
     h += '<h2 class="sec-title">강의 ' + lectures.length + '개</h2><div class="tw"><table><thead><tr><th>시리즈</th><th>강의</th><th>반</th><th>다 본 학생</th><th></th></tr></thead><tbody>' +
       (lectures.map(function (l) {
         return '<tr><td>' + esc(l.series) + '</td><td style="white-space:normal">' + esc(l.title) + (l.videoUrl ? "" : ' <span class="pill none">영상 없음</span>') + '</td><td>' + esc(l.classIds.map(function (c) { return cls(c).name; }).join(", ")) + '</td>' +
-          '<td class="num">' + viewStat("lec", l) + '</td><td><button class="btn small" data-le="lec|' + l.id + '">수정</button></td></tr>';
+          '<td class="num">' + viewStat("lec", l) + '</td><td style="white-space:nowrap"><button class="btn small" data-ld="' + l.id + '">학생별</button> <button class="btn small" data-le="lec|' + l.id + '">수정</button></td></tr>' +
+          (openLec === l.id ? lecDetail(l) : "");
       }).join("") || '<tr><td colspan="5">강의가 없어요</td></tr>') + '</tbody></table></div>';
     h += '<h2 class="sec-title">자료 ' + materials.length + '개</h2><div class="tw"><table><thead><tr><th>분류</th><th>자료</th><th>반</th><th>연 학생</th><th></th></tr></thead><tbody>' +
       (materials.map(function (m) {
@@ -273,6 +299,7 @@
     $("#nl").onclick = function () { learnEdit = { kind: "lec", id: "" }; render(); };
     $("#nm").onclick = function () { learnEdit = { kind: "mat", id: "" }; render(); };
     U.$$("[data-le]").forEach(function (b) { b.onclick = function () { var p = b.getAttribute("data-le").split("|"); learnEdit = { kind: p[0], id: p[1] }; render(); }; });
+    U.$$("[data-ld]").forEach(function (b) { b.onclick = function () { var id = b.getAttribute("data-ld"); openLec = openLec === id ? null : id; renderLearn(); }; });
   }
   function renderLearnForm() {
     var isL = learnEdit.kind === "lec", o = null;
@@ -289,6 +316,7 @@
       '<div class="field"><label>반 <span class="req">*</span></label>' + classBoxes(o.classIds) + '</div>';
     if (isL) h += '<div class="field"><label for="l-url">유튜브 링크</label><span class="hint">유튜브 스튜디오에서 \'일부 공개\'로 올린 영상 주소</span><input type="url" id="l-url" value="' + esc(o.videoUrl) + '"></div>' +
       '<div class="field"><label for="l-min">길이(분)</label><input type="number" id="l-min" value="' + esc(o.minutes) + '"></div>' +
+      '<div class="field"><label for="l-ch">목차</label><span class="hint">한 줄에 하나: 05:30 화자와 정서 — 학생이 눌러서 그 장면으로 이동해요</span><textarea id="l-ch" placeholder="00:00 도입&#10;05:30 화자와 정서&#10;18:20 기출 적용">' + esc(o.chapters || "") + '</textarea></div>' +
       '<div class="field"><label for="l-files">함께 볼 자료</label><span class="hint">한 줄에 하나: 이름 | 주소</span><textarea id="l-files">' + esc((o.files || []).map(function (f) { return f.name + " | " + f.url; }).join("\n")) + '</textarea></div>';
     else h += '<div class="field"><label for="l-url">파일 링크 <span class="req">*</span></label><span class="hint">구글 드라이브 파일 → 공유 → \'링크가 있는 모든 사용자\' 보기 권한 → 링크 복사</span><input type="url" id="l-url" value="' + esc(o.url) + '"></div>';
     h += '<div class="field"><label for="l-note">학생에게 보일 안내</label><textarea id="l-note">' + esc(o.note || "") + '</textarea></div>' +
@@ -310,6 +338,9 @@
       if (!n.classIds.length) return U.toast("반을 하나 이상 고르세요");
       if (isL) {
         n.videoUrl = $("#l-url").value.trim(); n.minutes = +$("#l-min").value || 0; n.files = [];
+        n.chapters = $("#l-ch").value.trim();
+        var badCh = n.chapters.split("\n").filter(function (x) { return x.trim() && !/^((\d{1,2}:)?\d{1,2}:\d{2})\s*\S/.test(x.trim()); });
+        if (badCh.length) return U.toast("목차 줄을 확인해 주세요: " + badCh[0].slice(0, 20));
         if (n.videoUrl && !U.youtubeEmbed(n.videoUrl)) return U.toast("유튜브 주소를 확인해 주세요");
         $("#l-files").value.split("\n").forEach(function (line) { var p = line.split("|").map(function (x) { return x.trim(); }); if (p[0] && p[1]) n.files.push({ name: p[0], url: p[1] }); });
       } else {
@@ -327,7 +358,10 @@
       return '<button data-qf="' + x[0] + '" aria-pressed="' + (qFilter === x[0]) + '">' + x[1] + '</button>'; }).join("") + '</div>';
     h += list.length ? '<div class="list">' + list.map(function (q) {
       var st = stu(q.uid);
-      var head = '<div class="small muted"><b style="color:var(--ink)">' + esc(st.name || q.name) + '</b> · ' + esc(cls(q.classId).name) + ' · ' + esc(q.refTitle || "자유 질문") + (q.qnum ? " · " + esc(q.qnum) + "번" : "") + ' · ' + U.fmtDate(q.at, true) + '</div>';
+      var lecUrl = ""; lectures.forEach(function (l) { if (l.id === q.refId) lecUrl = l.videoUrl; });
+      var vidId = KHS.player.videoId(lecUrl);
+      var head = '<div class="small muted"><b style="color:var(--ink)">' + esc(st.name || q.name) + '</b> · ' + esc(cls(q.classId).name) + ' · ' + esc(q.refTitle || "자유 질문") + (q.qnum ? " · " + esc(q.qnum) + "번" : "") +
+        (q.time != null ? ' · ' + (vidId ? '<a href="https://youtu.be/' + vidId + '?t=' + q.time + '" target="_blank" rel="noopener">▶ ' + KHS.player.fmtTime(q.time) + ' 장면</a>' : KHS.player.fmtTime(q.time) + ' 장면') : "") + ' · ' + U.fmtDate(q.at, true) + '</div>';
       var body = '<p class="q">' + esc(q.text) + '</p>' + (q.link ? '<p><a class="small" href="' + esc(q.link) + '" target="_blank" rel="noopener">첨부 사진 보기</a></p>' : "");
       if (q.status === "answered") {
         return '<div class="card qa">' + head + body + '<div class="a"><b>답변</b> <span class="tag">' + esc(q.answer.tag || "") + '</span><p>' + esc(q.answer.text) + '</p></div>' +
@@ -416,7 +450,7 @@
       '<div class="stats"><div class="stat"><b>' + act.length + '</b><span>수강 학생</span></div><div class="stat"><b>' + (need ? Math.round(got / need * 100) : 0) + '%</b><span>마감 과제 제출률</span></div>' +
       '<div class="stat"><b>' + questions.length + '</b><span>질문 (기다림 ' + openQ() + ')</span></div><div class="stat"><b>' + messages.filter(function (m) { return m.kind === "request"; }).length + '</b><span>상담 신청</span></div></div>';
     // 학생별
-    h += '<h2 class="sec-title">학생별 기록</h2><div class="tw"><table><thead><tr><th>학생</th><th>반</th><th>제출률</th><th>첫 채점 평균</th><th>셀프해설</th><th>다 본 강의</th><th>자료 열람</th><th>질문</th><th>마지막 활동</th></tr></thead><tbody>' +
+    h += '<h2 class="sec-title">학생별 기록</h2><div class="tw"><table><thead><tr><th>학생</th><th>반</th><th>제출률</th><th>첫 채점 평균</th><th>셀프해설</th><th>다 본 강의</th><th>강의 시청</th><th>자료 열람</th><th>질문</th><th>마지막 활동</th></tr></thead><tbody>' +
       act.map(function (st) {
         var mine = dueA.filter(function (a) { return targets(a).indexOf(st) >= 0; });
         var d = mine.filter(function (a) { return U.subState(a, sub(a.id, st.uid)) === "done"; }).length;
@@ -430,6 +464,7 @@
         return '<tr><td>' + esc(st.name) + '</td><td>' + esc(st.classIds.map(function (c) { return cls(c).name; }).join(", ")) + '</td>' +
           '<td class="num' + (rate != null && rate < 70 ? ' late' : '') + '">' + (rate == null ? "–" : rate + "%") + '</td><td class="num">' + (fs.length ? Math.round(fs.reduce(function (x, y) { return x + y; }, 0) / fs.length) : "–") + '</td>' +
           '<td class="num">' + (selfNeed ? selfN + "/" + selfNeed : "–") + '</td><td class="num">' + vs.filter(function (v) { return v.kind === "lec" && v.done; }).length + '</td>' +
+          '<td class="num">' + Math.round(vs.reduce(function (x, v) { return x + (v.secs || 0); }, 0) / 60) + '분</td>' +
           '<td class="num">' + vs.filter(function (v) { return v.kind === "mat"; }).length + '</td><td class="num">' + qn.length + '</td><td>' + (last ? U.fmtDate(last, true) : "–") + '</td></tr>';
       }).join("") + '</tbody></table></div><p class="small muted" style="margin-top:6px">제출률 70% 아래는 빨간색이에요.</p>';
     // 영역별 오답률
@@ -463,10 +498,10 @@
         else rows.push([st.name, cn(st), a.title, U.typeLabel[a.type] || a.type, a.week, "", s.doneAt || "", "", "", s.done ? "Y" : "", "", s.feedback ? s.feedback.score : ""]);
       });
     } else if (kind === "view") {
-      name = "시청열람기록"; rows.push(["학생", "반", "종류", "제목", "연 횟수", "처음", "마지막", "다 봄"]);
+      name = "시청열람기록"; rows.push(["학생", "반", "종류", "제목", "연 횟수", "처음", "마지막", "다 봄", "시청률(%)", "시청 시간(분)", "메모 수"]);
       views.forEach(function (v) {
         var st = stu(v.uid), t = ""; (v.kind === "lec" ? lectures : materials).forEach(function (x) { if (x.id === v.ref) t = x.title; });
-        rows.push([st.name, cn(st), v.kind === "lec" ? "강의" : "자료", t || v.ref, v.count, v.first, v.last, v.done ? "Y" : ""]);
+        rows.push([st.name, cn(st), v.kind === "lec" ? "강의" : "자료", t || v.ref, v.count, v.first, v.last, v.done ? "Y" : "", v.pct != null ? v.pct : "", v.secs ? Math.round(v.secs / 60) : "", v.notes ? v.notes.length : ""]);
       });
     } else if (kind === "q") {
       name = "질문"; rows.push(["학생", "반", "대상", "문항", "질문", "시각", "유형", "답변", "답변 시각", "공개"]);
