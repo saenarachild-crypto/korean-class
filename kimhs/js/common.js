@@ -49,6 +49,46 @@
      일부만 냈거나 과제는 못 냈어도 강의·채점·질문 활동이 있으면 부분(△), 아무것도 없으면 결석(✕).
      그 주에 낼 과제도 활동도 없으면 빈칸(–). 가입하기 전 주는 셈하지 않는다. */
   function ymdL(d) { return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2); }
+  /* 제작기가 만든 OMR·셀프해설지 html에서 과제 정보를 꺼낸다 (window.__BAKED_ASGN__) */
+  U.siteBase = "https://saenarachild-crypto.github.io/korean-class/";
+  function bakedJson(html) {
+    var i = html.indexOf("window.__BAKED_ASGN__"); if (i < 0) return null;
+    var j = html.indexOf("{", i), depth = 0, str = null, esc0 = false;
+    for (var k = j; k < html.length; k++) {
+      var c = html.charAt(k);
+      if (str) { if (esc0) esc0 = false; else if (c === "\\") esc0 = true; else if (c === str) str = null; continue; }
+      if (c === '"' || c === "'") str = c; else if (c === "{") depth++; else if (c === "}") { depth--; if (!depth) return JSON.parse(html.slice(j, k + 1)); }
+    }
+    return null;
+  }
+  function areaOf(label) { return /독서/.test(label) && !/문학/.test(label) ? "독서" : /문학/.test(label) && !/독서/.test(label) ? "문학" : "공통"; }
+  U.parseOmrHtml = function (html, url) {
+    var d = bakedJson(html); if (!d) throw new Error("이 파일에서 정답 정보를 찾지 못했어요");
+    var stem = (url.split("/").pop() || "").replace(/\.html?(\?.*)?$/, ""), items = [], o = { id: stem, src: url, files: [], readings: [], opt: null, timeLimit: 0, maxAttempts: 3, cooldownMin: 10, selfRequired: false, note: "" };
+    if (d.sectionA) { // 주간과제·미니모의고사 OMR
+      var A = d.sectionA, B = d.sectionB && d.sectionB.answers && d.sectionB.answers.length ? d.sectionB : null;
+      [A].concat(B ? [B] : []).forEach(function (sec) {
+        var ar = areaOf(sec.label || ""); if (sec === A && B && ar === "공통") ar = "독서"; if (sec === B && ar === "공통") ar = "문학";
+        sec.answers.forEach(function (ans, i) { var it = { n: items.length + 1, answer: ans, area: ar }; if ((sec.startNum || 1) + i !== it.n) it.ln = (sec.startNum || 1) + i; items.push(it); });
+      });
+      if (d.sectionB && d.sectionB.variants) { o.opt = { start: d.sectionB.startNum || 35, sets: {} }; for (var vk in d.sectionB.variants) { var v = d.sectionB.variants[vk]; if (v.answers) o.opt.sets[v.name || vk] = v.answers; } }
+      o.title = d.title; o.note = (d.subTitle || "").replace(/\s*·?\s*제출 기한[^·]*$/, "");
+      o.maxAttempts = d.maxAttempts || 3; o.cooldownMin = d.cooldownMin == null ? 10 : d.cooldownMin;
+      (d.requiredReadings || []).forEach(function (r) { o.readings.push({ qRange: r.qRange || "", title: r.title || "" }); });
+      var tm = /(\d+)분/.exec(d.subTitle || ""); if (tm && items.length <= 20) o.timeLimit = +tm[1];
+      if (d.problemLink) o.files.push({ name: d.problemLinkLabel || "문제지 PDF", url: d.problemLink });
+      if (d.solutionLink) o.files.push({ name: "해설지 PDF", url: d.solutionLink, afterDone: true });
+    } else if (d.questions) { // 마침내 시뮬 셀프해설지
+      var lit = /소설|시가|현대시|고전 ?시|수필|극|갈래|문학/;
+      var areaByQ = {}; (d.passages || []).forEach(function (p) { (p.qs || []).forEach(function (n) { areaByQ[p.sec + n] = p.sec === "c" ? (lit.test(p.field || "") ? "문학" : "독서") : ""; }); if (p.sec === "c") o.readings.push({ qRange: (p.label || "").replace(/[\[\]]/g, ""), title: (p.field ? p.field + " · " : "") + (p.title || "") }); });
+      (d.questions.c || []).forEach(function (q) { items.push({ n: items.length + 1, answer: q.a, area: areaByQ["c" + q.n] || "공통" }); });
+      var h = d.questions.h || [], e = d.questions.e || [];
+      if (h.length && e.length) o.opt = { start: (h[0].n || 35), sets: { "화법과 작문": h.map(function (q) { return q.a; }), "언어와 매체": e.map(function (q) { return q.a; }) } };
+      o.title = d.title; o.selfRequired = true; o.cooldownMin = 0; o.maxAttempts = 3;
+      o.files.push({ name: "셀프해설지 (원래 양식)", url: url, afterDone: true });
+    } else throw new Error("알 수 없는 OMR 형식이에요");
+    o.items = items; return o;
+  };
   U.confMark = { o: "○", t: "△", x: "✕" }; U.confName = { o: "확실", t: "애매", x: "모름" };
   U.weekStart = function (d) { d = new Date(d); var w = (d.getDay() + 6) % 7; d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - w); return d; };
   U.weeks = function (n) { var out = [], s = U.weekStart(new Date()); for (var i = n - 1; i >= 0; i--) { var a = new Date(s); a.setDate(a.getDate() - 7 * i); var e = new Date(a); e.setDate(e.getDate() + 7); out.push({ start: a, end: e, label: (a.getMonth() + 1) + "/" + a.getDate() }); } return out; };

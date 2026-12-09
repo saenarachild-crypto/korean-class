@@ -89,6 +89,7 @@
   function openDeep() {
     var d = deep; deep = {};
     if (d.a && assignments.some(function (x) { return x.id === d.a; })) return openTask(d.a);
+    if (d.a) U.toast("아직 열리지 않은 과제예요. 선생님이 과제를 내면 이 QR로 바로 열려요");
     if (d.l && lectures.some(function (x) { return x.id === d.l; })) return openLecture(d.l);
     if (d.m) { tab = "learn"; renderMain(); var el = document.querySelector('[data-mid="' + d.m + '"]'); if (el) { el.scrollIntoView(); el.classList.add("hl"); } return; }
     if (d.n) { var i = -1; notices.forEach(function (x, j) { if (x.id === d.n) i = j; }); if (i >= 0) KHS.notices.play(notices, i, { onSeen: nsMark }); }

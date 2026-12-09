@@ -104,6 +104,16 @@
   /* ---------- 보관함: 2026년에 만든 OMR·셀프해설지·암기 훈련·약술 논술 ---------- */
   function bankGroups(list) { var g = {}, order = []; list.forEach(function (x) { if (!g[x.group]) { g[x.group] = []; order.push(x.group); } g[x.group].push(x); }); return order.map(function (k) { return { name: k, list: g[k] }; }); }
   function usedSrc() { var u = {}; assignments.forEach(function (a) { if (a.src) u[a.src] = (u[a.src] || 0) + 1; }); materials.forEach(function (m) { u[m.url] = (u[m.url] || 0) + 1; }); return u; }
+  function nextFri() { var d = new Date(); d.setDate(d.getDate() + ((5 - d.getDay() + 7) % 7 || 7)); d.setHours(23, 0, 0, 0); return d.toISOString(); }
+  // 파일 이름이 곧 과제 번호(QR 주소의 a=). 이미 있으면 그 과제를 열어 반만 더한다
+  function offerPreset(o) {
+    var ex = asg(o.id);
+    if (ex) { editId = ex.id; bankView = null; render(); U.toast("이미 낸 과제예요. 반을 더하거나 마감을 바꿔 저장하세요"); return; }
+    preset = { fixedId: o.id, title: o.title, type: "omr", classIds: [], week: "", due: nextFri(), items: JSON.parse(JSON.stringify(o.items)), maxAttempts: o.maxAttempts || 3, cooldownMin: o.cooldownMin == null ? 10 : o.cooldownMin,
+      selfRequired: !!o.selfRequired, files: JSON.parse(JSON.stringify(o.files || [])), videoUrl: "", note: o.note || "", minChars: 0, src: o.src, readings: o.readings || [], opt: o.opt || null, timeLimit: o.timeLimit || 0 };
+    bankView = null; editId = ""; render();
+    U.toast("정답·문제지를 채웠어요. 반과 마감을 정해 저장하세요");
+  }
   function renderBankOmr() {
     frame('<p class="muted">보관함을 여는 중…</p>');
     loadBank().then(function (b) {
@@ -122,15 +132,7 @@
       $("#bback").onclick = function () { bankView = null; render(); };
       $("#bq").oninput = function () { var q = this.value.trim().toLowerCase(); U.$$("[data-bt]").forEach(function (r) { r.style.display = !q || r.getAttribute("data-bt").indexOf(q) >= 0 ? "" : "none"; }); };
       U.$$("[data-bo]").forEach(function (bt) {
-        bt.onclick = function () {
-          var o = b.omr[+bt.getAttribute("data-bo")];
-          var d = new Date(); d.setDate(d.getDate() + ((5 - d.getDay() + 7) % 7 || 7)); d.setHours(23, 0, 0, 0); // 다음 금요일 밤 11시
-          preset = { title: o.title, type: "omr", classIds: [], week: "", due: d.toISOString(), items: JSON.parse(JSON.stringify(o.items)), maxAttempts: o.maxAttempts || 3, cooldownMin: 10,
-            selfRequired: false, files: JSON.parse(JSON.stringify(o.files || [])), videoUrl: "", note: o.note || "", minChars: 0, src: o.src,
-            readings: o.readings || [], opt: o.opt || null, timeLimit: o.timeLimit || 0 };
-          bankView = null; editId = ""; render();
-          U.toast("정답·문제지를 채웠어요. 반과 마감을 정해 저장하세요");
-        };
+        bt.onclick = function () { var o = b.omr[+bt.getAttribute("data-bo")]; offerPreset(o); };
       });
     }).catch(function (e) { frame('<div class="card">보관함을 열지 못했어요: ' + esc(e.message) + '</div>'); });
   }
@@ -462,9 +464,21 @@
     }).join("");
     if (bankView === "omr") return renderBankOmr();
     frame('<p style="margin-bottom:12px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary" id="new">새 과제 만들기</button><button class="btn" id="bankO">지난 과제 보관함에서 내기</button></p>' +
+      '<div class="card" style="margin-bottom:16px"><b>OMR 파일로 과제 내기</b> <span class="small muted">제작기가 만든 OMR·셀프해설지 파일을 GitHub에 올린 뒤, 파일 이름을 넣으세요. 문제지 QR이 바로 이 과제로 연결돼요.</span>' +
+      '<div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap"><input type="text" id="omrfile" placeholder="예: omr-2027-01-05-mini1.html 또는 self-simul24.html" style="flex:1;min-width:220px"><button class="btn primary" id="omrload">불러오기</button></div></div>' +
       '<div class="tw"><table><thead><tr><th>과제</th><th>반</th><th>마감</th><th>완료</th><th></th></tr></thead><tbody>' + (rows || '<tr><td colspan="5">과제가 없어요</td></tr>') + '</tbody></table></div>');
     $("#new").onclick = function () { editId = ""; render(); };
     $("#bankO").onclick = function () { bankView = "omr"; render(); };
+    $("#omrload").onclick = function () {
+      var v = $("#omrfile").value.trim(); if (!v) return U.toast("파일 이름을 넣어 주세요");
+      if (!/\.html?$/.test(v.split("?")[0])) v += ".html";
+      var url = /^https?:/.test(v) ? v : U.siteBase + v.replace(/^\/+/, "");
+      var rel = url.indexOf(U.siteBase) === 0 ? "../" + url.slice(U.siteBase.length) : url; // 같은 사이트라 바로 읽힌다
+      var btn = this; btn.disabled = true; btn.textContent = "읽는 중…";
+      fetch(rel + (rel.indexOf("?") < 0 ? "?v=" : "&v=") + Date.now()).then(function (r) { if (!r.ok) throw new Error("파일을 찾지 못했어요 (" + r.status + "). GitHub에 올라갔는지 확인해 주세요"); return r.text(); })
+        .then(function (html) { offerPreset(U.parseOmrHtml(html, url)); })
+        .catch(function (e) { btn.disabled = false; btn.textContent = "불러오기"; U.toast(e.message); });
+    };
     U.$$("[data-edit]").forEach(function (b) { b.onclick = function () { editId = b.getAttribute("data-edit"); render(); }; });
     U.$$("[data-ashare]").forEach(function (b) { b.onclick = function () { var a = asg(b.getAttribute("data-ashare")); U.share(shareText(a), U.appUrl("a=" + a.id)); }; });
     U.$$("[data-qr]").forEach(function (b) { b.onclick = function () { showQr(asg(b.getAttribute("data-qr"))); }; });
@@ -472,7 +486,7 @@
   /* 문제지 표지에 넣을 OMR QR: 찍으면 로그인 후 바로 이 과제 답안 입력 화면 */
   function loadQrLib() {
     if (window.qrcode) return Promise.resolve();
-    return new Promise(function (ok, no) { var sc = document.createElement("script"); sc.src = "js/qrcode.js?v=20261209d"; sc.onload = ok; sc.onerror = function () { no(new Error("QR 도구를 불러오지 못했어요")); }; document.head.appendChild(sc); });
+    return new Promise(function (ok, no) { var sc = document.createElement("script"); sc.src = "js/qrcode.js?v=20261209e"; sc.onload = ok; sc.onerror = function () { no(new Error("QR 도구를 불러오지 못했어요")); }; document.head.appendChild(sc); });
   }
   function showQr(a) {
     var url = U.appUrl("a=" + a.id);
@@ -599,6 +613,7 @@
         na.sol = solLid ? { lid: solLid, times: times } : null;
       }
       if (t === "essay") na.minChars = +$("#f-min").value || 0;
+      if (!na.id && a.fixedId) na.id = a.fixedId;
       if (!na.id) delete na.id;
       S.saveAssignment(na).then(function (saved) { U.toast("저장했어요" + (t === "omr" ? " · " + na.items.length + "문항" : "")); editId = null; selAid = saved.id; return loadAll(); }).then(render);
     };
