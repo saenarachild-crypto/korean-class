@@ -685,19 +685,57 @@
     h += '</div>';
     if (fin && a.selfRequired && !s.done) h += selfHtml(a, s);
     if (!fin && !s.done) h += '<div class="stickybar"><button class="btn primary" id="grade"' + (cool > 0 ? " disabled" : "") + '>' + (cool > 0 ? "대기 중 · " + mmss(cool) : "채점하기 (" + (tries + 1) + "/" + max + ")") + '</button></div>';
-    if (s.done && s.self) h += '<div class="card"><h3 style="font-size:1.05rem">내 셀프해설지</h3><p class="small" style="margin-top:6px">' + esc(s.self.summary) + '</p></div>';
+    if (s.done && s.self) h += '<details class="card"><summary><b>내 셀프해설지</b> <span class="small muted">' + esc(s.self.summary || "") + '</span></summary><pre class="msg" style="margin-top:8px">' + esc(s.self.pa ? U.selfReport(a, s, me.name) : s.self.summary) + '</pre></details>';
+    if (s.feedback && s.feedback.comment) h += '<div class="card"><b>선생님 코멘트</b><p style="white-space:pre-wrap;margin-top:6px">' + esc(s.feedback.comment) + '</p></div>';
     if (s.done) h += '<div class="card" style="margin-top:12px"><b>제출 완료</b> <span class="muted small">' + U.fmtDate(s.doneAt, true) + '</span></div>';
     return h;
   }
+  /* 셀프해설지 (예전 마침내 시뮬 셀프해설지와 같은 항목) */
+  var selfS = null;
+  function selfKey(a) { return "khs-self-" + a.id + "-" + me.uid; }
+  function selfLoad(a, s) {
+    var d = null; try { d = JSON.parse(localStorage.getItem(selfKey(a)) || "null"); } catch (e) { d = null; }
+    selfS = d || JSON.parse(JSON.stringify(s.self && s.self.pa ? s.self : {})); ["pa", "ptime", "ty", "why", "trap", "plan", "g"].forEach(function (k) { selfS[k] = selfS[k] || {}; });
+  }
+  function selfStore(a) { try { localStorage.setItem(selfKey(a), JSON.stringify(selfS)); } catch (e) { /* 무시 */ } }
   function selfHtml(a, s) {
-    var firstWrong = s.attempts[0].wrong;
-    var h = '<div class="card" id="self" style="margin-top:14px"><h3 style="font-size:1.1rem">셀프해설지 <span class="small muted">— 빈칸이 있으면 제출되지 않아요</span></h3>' +
-      '<div class="field"><label>총평 <span class="req">*</span></label><span class="hint">시간 배분, 어디서 오래 걸렸는지, 전체 느낌</span><textarea data-k="summary"></textarea></div>';
-    firstWrong.forEach(function (n) {
-      h += '<div class="field"><label>' + n + '번 · 왜 이게 답인지, 출제자의 트릭은? <span class="req">*</span></label><textarea data-k="q' + n + '"></textarea></div>';
+    var K = KHS.selfKit, plan = U.selfPlanOf(a); selfLoad(a, s);
+    var CIR = ["", "①", "②", "③", "④", "⑤"];
+    function ta(attr, key, val, req) { return '<textarea ' + attr + '="' + esc(key) + '"' + (req ? ' data-req="1"' : '') + '>' + esc(val || "") + '</textarea>'; }
+    var h = '<div class="card selfsheet" id="self"><h3 style="font-size:1.15rem">셀프해설지</h3><p class="small muted" style="margin:4px 0 0">채점이 끝났어요. <b>지문 → 문항 → 총평</b> 순서로 쓰세요. 쓰는 대로 이 휴대폰에 저장돼요. <b class="late">*</b> 칸은 꼭 써야 제출돼요.</p>';
+    // 1. 지문별
+    var ps = plan.passages.filter(function (p) { return !(p.sec === "h" && s.opt !== "화법과 작문") && !(p.sec === "e" && s.opt !== "언어와 매체"); });
+    if (ps.length) {
+      h += '<h4 class="sh">① 지문별 분석</h4>';
+      ps.forEach(function (p) {
+        h += '<details class="pcard"><summary><b>' + esc(p.label) + '</b> ' + esc(p.title) + (p.field ? ' <span class="small muted">' + esc(p.field) + '</span>' : '') + '</summary>' +
+          '<div class="ptime"><label>이 지문에 쓴 시간</label><input type="text" inputmode="numeric" data-pt="' + esc(p.id) + '" value="' + esc(selfS.ptime[p.id] || "") + '" placeholder="0"> 분 <span class="small muted">읽기 + 풀이</span></div>';
+        (p.works || [{ name: "", fs: p.kind }]).forEach(function (w, k) {
+          if (w.name) h += '<div class="workname">' + esc(w.name) + '</div>';
+          var fs = K.fieldsets[w.fs] || K.fieldsets.read, gd = K.fguides[w.fs] || [];
+          fs.forEach(function (f, fi) { var key = p.id + "_" + k + "_" + fi; h += '<label class="f">' + esc(f) + (gd[fi] ? '<span class="q">' + esc(gd[fi]) + '</span>' : '') + '</label>' + ta("data-pa", key, selfS.pa[key]); });
+        });
+        h += '</details>';
+      });
+    }
+    // 2. 문항
+    var qs = U.selfQs(a, s);
+    h += '<h4 class="sh">② 문항 분석 <span class="small muted">틀린 문항과 △·✕ 문항 ' + qs.length + '개</span></h4>';
+    if (!qs.length) h += '<p class="small muted">다시 볼 문항이 없어요. 총평으로 넘어가세요.</p>';
+    qs.forEach(function (q) {
+      var id = String(q.it.n), info = U.qInfo(a, q.it.n);
+      h += '<div class="qcard' + (q.wrong ? " bad" : "") + '"><div class="qhead"><b>' + (q.it.ln || q.it.n) + '번</b> ' + (q.wrong ? '<span class="pill none">오답' + (q.mine ? ' · 내 답 ' + CIR[q.mine] : '') + '</span>' : '<span class="pill done">맞음</span>') +
+        (q.mark ? ' <span class="pill progress">내 표시 ' + U.confMark[q.mark] + '</span>' : '') + (q.mark === "o" && q.firstWrong ? ' <span class="pill none">확실했는데 틀림</span>' : '') + '</div>' +
+        (info ? '<p class="small muted" style="margin:4px 0">출제 유형(참고): ' + esc(info.t) + ' — ' + esc(info.d) + '</p>' : '') +
+        '<select data-ty="' + id + '"><option value="">유형 고르기</option>' + K.types.map(function (t) { return '<option' + ((selfS.ty[id] || "") === t ? " selected" : "") + '>' + esc(t) + '</option>'; }).join("") + '</select>' +
+        '<label class="f">왜 이게 답인가 — 내 논리' + (q.wrong ? ' <b class="late">*</b>' : '') + '<span class="q">' + esc(K.qguides.why) + '</span></label>' + ta("data-why", id, selfS.why[id], q.wrong) +
+        '<label class="f">출제자의 함정' + (q.wrong ? ' <b class="late">*</b>' : '') + '<span class="q">' + esc(K.qguides.trap) + '</span></label>' + ta("data-trap", id, selfS.trap[id], q.wrong) +
+        '<label class="f">다음엔 이렇게<span class="q">' + esc(K.qguides.plan) + '</span></label>' + ta("data-qplan", id, selfS.plan[id]) + '</div>';
     });
-    h += '<div class="field"><label>앞으로 할 일 <span class="req">*</span></label><textarea data-k="plan"></textarea></div>' +
-      '<button class="btn primary" id="selfsend" style="width:100%">셀프해설지 제출</button></div>';
+    // 3. 총평 · 할 일
+    h += '<h4 class="sh">③ 총평</h4>' + K.general.map(function (g) { return '<label class="f">' + esc(g[1]) + (g[3] ? ' <b class="late">*</b>' : '') + (g[2] ? '<span class="q">' + esc(g[2]) + '</span>' : '') + '</label>' + ta("data-g", g[0], selfS.g[g[0]], g[3]); }).join("");
+    h += '<h4 class="sh">④ 앞으로 할 일</h4>' + K.todo.map(function (g) { return '<label class="f">' + esc(g[1]) + (g[3] ? ' <b class="late">*</b>' : '') + (g[2] ? '<span class="q">' + esc(g[2]) + '</span>' : '') + '</label>' + ta("data-g", g[0], selfS.g[g[0]], g[3]); }).join("");
+    h += '<button class="btn primary" id="selfsend" style="width:100%;margin-top:14px">셀프해설지 제출</button></div>';
     return h;
   }
   function bindOmr(a, s) {
@@ -768,18 +806,31 @@
       S.saveSubmission(s).then(function () { renderTask(); var r = $(".result") || $("#self") || $("#omr"); if (r) { r.scrollIntoView(); window.scrollBy(0, -80); } }, function (e) { g.disabled = false; U.toast("저장 실패: " + e.message); });
     };
     var send = $("#selfsend");
-    if (send) send.onclick = function () {
-      var vals = {}, empty = false;
-      U.$$("#self textarea").forEach(function (t) {
-        var v = t.value.trim(); vals[t.getAttribute("data-k")] = v;
-        if (v.length < 5) { empty = true; t.style.borderColor = "var(--pen)"; } else t.style.borderColor = "";
+    if (send) {
+      var root0 = $("#self");
+      root0.addEventListener("input", function (e) {
+        var t = e.target, m;
+        if (t.getAttribute("data-pa")) selfS.pa[t.getAttribute("data-pa")] = t.value;
+        else if (t.getAttribute("data-pt")) { t.value = t.value.replace(/[^0-9]/g, "").slice(0, 3); selfS.ptime[t.getAttribute("data-pt")] = t.value; }
+        else if (t.getAttribute("data-why")) selfS.why[t.getAttribute("data-why")] = t.value;
+        else if (t.getAttribute("data-trap")) selfS.trap[t.getAttribute("data-trap")] = t.value;
+        else if (t.getAttribute("data-qplan")) selfS.plan[t.getAttribute("data-qplan")] = t.value;
+        else if (t.getAttribute("data-g")) selfS.g[t.getAttribute("data-g")] = t.value;
+        if (t.value && t.value.trim().length >= 5) t.style.borderColor = "";
+        selfStore(a);
       });
-      if (empty) { U.toast("빨간 칸을 채워 주세요 (5자 이상)"); return; }
-      var items = {}; for (var k in vals) if (k.charAt(0) === "q") items[k.slice(1)] = vals[k];
-      s.self = { summary: vals.summary, plan: vals.plan, items: items };
-      s.done = true; s.doneAt = new Date().toISOString();
-      S.saveSubmission(s).then(function () { U.toast("제출했어요"); renderTask(); });
-    };
+      root0.addEventListener("change", function (e) { var t = e.target; if (t.getAttribute("data-ty") != null) { selfS.ty[t.getAttribute("data-ty")] = t.value; selfStore(a); } });
+      send.onclick = function () {
+        var empty = 0, firstEl = null;
+        U.$$("#self textarea[data-req]").forEach(function (t) { if (t.value.trim().length < 5) { empty++; t.style.borderColor = "var(--pen)"; if (!firstEl) firstEl = t; } else t.style.borderColor = ""; });
+        if (empty) { U.toast("빨간 칸 " + empty + "개를 채워 주세요 (5자 이상)"); firstEl.scrollIntoView({ block: "center" }); return; }
+        var items = {}; for (var k in selfS.why) if (selfS.why[k]) items[k] = selfS.why[k];
+        s.self = JSON.parse(JSON.stringify(selfS)); s.self.summary = selfS.g["g-one"] || ""; s.self.items = items;
+        s.done = true; s.doneAt = new Date().toISOString();
+        send.disabled = true;
+        S.saveSubmission(s).then(function () { try { localStorage.removeItem(selfKey(a)); } catch (e) { /* 무시 */ } U.toast("제출했어요"); renderTask(); }, function (e) { send.disabled = false; U.toast("저장 실패: " + e.message); });
+      };
+    }
   }
 
   /* ---------- 약술형 (예전 약술 논술 OMR과 같은 채점) ---------- */

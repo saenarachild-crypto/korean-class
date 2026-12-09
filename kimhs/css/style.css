@@ -362,3 +362,16 @@ table.att td.a-x{background:#fdf0ea}
 .ylab{font-weight:700;line-height:1.1}
 .ylab small{display:block;font-weight:500;font-size:.7rem;color:#888}
 .yrow input{width:100%}
+/* 셀프해설지 */
+.selfsheet .sh{margin:22px 0 8px;font-size:1.05rem;font-weight:800}
+.selfsheet label.f{display:block;font-weight:700;margin:12px 0 4px}
+.selfsheet label.f .q{display:block;font-weight:400;font-size:.82rem;color:#777;margin-top:2px}
+.selfsheet textarea{width:100%;min-height:70px}
+.selfsheet .pcard{border:1px solid var(--line);border-radius:14px;padding:10px 14px;margin:8px 0;background:#fafafa}
+.selfsheet .pcard summary{cursor:pointer}
+.selfsheet .ptime{display:flex;gap:8px;align-items:center;margin-top:10px}
+.selfsheet .ptime input{width:4em}
+.selfsheet .workname{margin-top:12px;font-weight:800}
+.selfsheet .qcard{border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:10px 0}
+.selfsheet .qcard.bad{border-color:#e9b9a6;background:#fffaf7}
+.selfsheet select{margin-top:6px}

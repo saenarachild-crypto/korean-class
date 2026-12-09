@@ -91,6 +91,8 @@
       var h = d.questions.h || [], e = d.questions.e || [];
       if (h.length && e.length) o.opt = { start: (h[0].n || 35), sets: { "화법과 작문": h.map(function (q) { return q.a; }), "언어와 매체": e.map(function (q) { return q.a; }) } };
       o.title = d.title; o.selfRequired = true; o.cooldownMin = 0; o.maxAttempts = 3;
+      o.selfPlan = { passages: (d.passages || []).map(function (p) { return { id: p.id, label: p.label, sec: p.sec, kind: p.kind, field: p.field, title: p.title, qs: p.qs, note: p.note || "", ebs: p.ebs || "", works: p.works }; }),
+        qinfo: { c: (d.questions.c || []).map(function (q) { return { n: q.n, t: q.t, d: q.d, p: q.p }; }), h: (d.questions.h || []).map(function (q) { return { n: q.n, t: q.t, d: q.d, p: q.p }; }), e: (d.questions.e || []).map(function (q) { return { n: q.n, t: q.t, d: q.d, p: q.p }; }) } };
       o.files.push({ name: "셀프해설지 (원래 양식)", url: url, afterDone: true });
     } else throw new Error("알 수 없는 OMR 형식이에요");
     o.items = items; return o;
@@ -140,6 +142,60 @@
       pts += itemPts; byItem.push(itemPts); base += n;
     });
     return { correct: correct, graded: graded, wrongs: wrongs, partials: partials, pts: Math.round(pts * 10) / 10, byItem: byItem };
+  };
+  /* 셀프해설지: 지문별 분석 · 문항 분석(근거·함정·대응) · 총평 · 할 일 */
+  U.selfPlanOf = function (a) {
+    if (a.selfPlan) return a.selfPlan;
+    var ps = (a.readings || []).map(function (r, i) {
+      var m = /(\d+)\s*[~\-]\s*(\d+)/.exec(r.qRange || ""), qs = [];
+      if (m) for (var n = +m[1]; n <= +m[2]; n++) qs.push(n);
+      var t = r.title || "", fs = /현대시|고전 ?시가|시조|가사|향가|시\b/.test(t) ? "poem" : /수필/.test(t) ? "essay" : /소설|희곡|시나리오|판소리|전\b|문학/.test(t) ? "novel" : /화법|작문/.test(t) ? "speech" : /문법|언어/.test(t) ? "grammar" : /매체/.test(t) ? "media" : "read";
+      return { id: "r" + i, label: r.qRange || "", sec: "c", field: "", title: t, qs: qs, works: [{ name: "", fs: fs }] };
+    });
+    return { passages: ps, qinfo: null };
+  };
+  U.qInfo = function (a, n) { var p = a.selfPlan && a.selfPlan.qinfo; if (!p) return null; var all = (p.c || []).concat(p.h || [], p.e || []); for (var i = 0; i < all.length; i++) if (all[i].n === n) return all[i]; return null; };
+  // 다시 볼 문항: 틀렸거나(마지막 채점) △·✕로 표시한 문항
+  U.selfQs = function (a, s) {
+    var items = U.itemsOf(a, s.opt), last = s.attempts[s.attempts.length - 1], first = s.attempts[0], out = [];
+    items.forEach(function (it, i) {
+      var wrong = last.wrong.indexOf(it.n) >= 0, mk = (first.conf || [])[i] || (last.conf || [])[i] || "";
+      if (wrong || mk === "t" || mk === "x") out.push({ it: it, i: i, wrong: wrong, firstWrong: first.wrong.indexOf(it.n) >= 0, mark: mk, mine: last.answers[i] });
+    });
+    return out;
+  };
+  U.selfReport = function (a, s, name) {
+    var K = window.KHS.selfKit, plan = U.selfPlanOf(a), sf = s.self || {}, L = [], CIR = ["", "①", "②", "③", "④", "⑤"];
+    function blk(v) { return String(v || "").replace(/\s+$/g, "").replace(/\n/g, "\n     "); }
+    var last = s.attempts[s.attempts.length - 1], first = s.attempts[0];
+    L.push("[" + a.title + " · 셀프해설지]"); L.push("이름 : " + (name || "")); if (s.opt) L.push("선택 : " + s.opt);
+    L.push(""); L.push("■ 채점"); L.push("첫 채점 " + first.score + "점 → 최종 " + last.score + "점 (채점 " + s.attempts.length + "번)");
+    var items = U.itemsOf(a, s.opt);
+    L.push("오답(첫 채점) : " + (first.wrong.map(function (n) { var it = items[n - 1] || {}; return it.ln || n; }).join(", ") || "없음"));
+    if (first.conf) { var dg = []; items.forEach(function (it, i) { if (first.conf[i] === "o" && first.wrong.indexOf(it.n) >= 0) dg.push(it.ln || it.n); }); L.push("※ ○인데 틀림 : " + (dg.length ? dg.join(", ") + "번 ← 최우선 복습" : "없음")); }
+    L.push(""); L.push("■ 지문별 분석"); var wrote = 0, tsum = 0;
+    plan.passages.forEach(function (p) {
+      if (p.sec === "h" && s.opt !== "화법과 작문") return; if (p.sec === "e" && s.opt !== "언어와 매체") return;
+      var lines = [], tv = +((sf.ptime || {})[p.id] || 0); if (tv) tsum += tv;
+      (p.works || [{ fs: p.kind }]).forEach(function (w, k) {
+        var fs = K.fieldsets[w.fs] || K.fieldsets.read, sub = [];
+        fs.forEach(function (f, fi) { var v = (sf.pa || {})[p.id + "_" + k + "_" + fi]; if (v && v.trim()) sub.push("  · " + f.replace(/\s*\([^)]*\)\s*$/, "") + " : " + blk(v)); });
+        if (sub.length) { if (w.name) lines.push(" [" + w.name + "]"); lines.push(sub.join("\n")); }
+      });
+      if (lines.length || tv) { wrote++; L.push("▷ " + p.label + " " + p.title + (tv ? " — " + tv + "분" : "")); if (lines.length) L.push(lines.join("\n")); }
+    });
+    if (!wrote) L.push("(작성 없음)"); else if (tsum) L.push("  지문 시간 합계 " + tsum + "분");
+    L.push(""); L.push("■ 문항 분석"); var wrote2 = 0;
+    U.selfQs(a, s).forEach(function (q) {
+      var id = String(q.it.n), why = (sf.why || {})[id], trap = (sf.trap || {})[id], pl = (sf.plan || {})[id];
+      if (!why && !trap && !pl) return; wrote2++;
+      L.push("▷ " + (q.it.ln || q.it.n) + "번 [" + (q.wrong ? "오답" + (q.mine ? " · 내 답 " + CIR[q.mine] : "") : "맞음") + (q.mark ? " / 내 표시 " + U.confMark[q.mark] : "") + "] " + ((sf.ty || {})[id] || ""));
+      if (why) L.push("  · 근거 : " + blk(why)); if (trap) L.push("  · 함정 : " + blk(trap)); if (pl) L.push("  · 대응 : " + blk(pl));
+    });
+    if (!wrote2) L.push("(작성 없음)");
+    L.push(""); L.push("■ 총평"); K.general.forEach(function (g) { var v = (sf.g || {})[g[0]]; if (v && v.trim()) L.push("[" + g[1] + "] " + blk(v)); });
+    L.push(""); L.push("■ 앞으로 할 일"); K.todo.forEach(function (g) { var v = (sf.g || {})[g[0]]; if (v && v.trim()) L.push(g[1] + " : " + blk(v)); });
+    return L.join("\n");
   };
   U.confMark = { o: "○", t: "△", x: "✕" }; U.confName = { o: "확실", t: "애매", x: "모름" };
   U.weekStart = function (d) { d = new Date(d); var w = (d.getDay() + 6) % 7; d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - w); return d; };

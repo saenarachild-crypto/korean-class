@@ -122,7 +122,7 @@
     var ex = asg(o.id);
     if (ex) { editId = ex.id; bankView = null; render(); U.toast("이미 낸 과제예요. 반을 더하거나 마감을 바꿔 저장하세요"); return; }
     preset = { fixedId: o.id, title: o.title, type: o.type || "omr", yitems: o.yitems, ymax: o.ymax, essayPts: o.essayPts, essayDesc: o.essayDesc, classIds: [], week: "", due: nextFri(), items: o.items ? JSON.parse(JSON.stringify(o.items)) : [], maxAttempts: o.maxAttempts || 3, cooldownMin: o.cooldownMin == null ? 10 : o.cooldownMin,
-      selfRequired: !!o.selfRequired, files: JSON.parse(JSON.stringify(o.files || [])), videoUrl: "", note: o.note || "", minChars: 0, src: o.src, readings: o.readings || [], opt: o.opt || null, timeLimit: o.timeLimit || 0 };
+      selfPlan: o.selfPlan || null, selfRequired: !!o.selfRequired, files: JSON.parse(JSON.stringify(o.files || [])), videoUrl: "", note: o.note || "", minChars: 0, src: o.src, readings: o.readings || [], opt: o.opt || null, timeLimit: o.timeLimit || 0 };
     bankView = null; editId = ""; render();
     U.toast("정답·문제지를 채웠어요. 반과 마감을 정해 저장하세요");
   }
@@ -136,7 +136,7 @@
       h += bankGroups(b.omr).map(function (g) {
         return '<details class="bankg" open><summary><b>' + esc(g.name) + '</b> <span class="small muted">' + g.list.length + '개</span></summary><div class="tw"><table><tbody>' + g.list.map(function (o) {
           var i = b.omr.indexOf(o);
-          return '<tr data-bt="' + esc((g.name + " " + o.title).toLowerCase()) + '"><td style="white-space:normal">' + esc(o.title) + (used[o.src] ? ' <span class="pill done">낸 적 있음</span>' : '') + '<div class="small muted">' + esc(o.note || "") + '</div></td><td class="num">' + (o.lazy ? "약술형" : o.items.length + '문항') + '</td>' +
+          return '<tr data-bt="' + esc((g.name + " " + o.title).toLowerCase()) + '"><td style="white-space:normal">' + esc(o.title) + (used[o.src] ? ' <span class="pill done">낸 적 있음</span>' : '') + '<div class="small muted">' + esc(o.note || "") + '</div></td><td class="num">' + (o.lazy ? (o.type === "yaksul" ? "약술형" : "셀프해설") : o.items.length + '문항') + '</td>' +
             '<td style="white-space:nowrap"><a class="btn small" href="' + esc(o.src) + '" target="_blank" rel="noopener">원본</a> <button class="btn small primary" data-bo="' + i + '">이 과제 내기</button></td></tr>';
         }).join("") + '</tbody></table></div></details>';
       }).join("");
@@ -374,7 +374,7 @@
         if (t0 && t0.conf) { var it0 = U.itemsOf(a, s.opt), rb = 0; it0.forEach(function (it, i) { if (t0.conf[i] === "o" && t0.wrong.indexOf(it.n) >= 0) rb++; }); risk = rb ? '<b class="late">' + rb + '</b>' : "0"; }
         extra = '<td class="num">' + (U.firstScore(s) != null ? U.firstScore(s) : "–") + '</td><td class="num">' + (U.lastScore(s) != null ? U.lastScore(s) : "–") + '</td><td class="num">' + (s && s.attempts ? s.attempts.length : 0) + '</td>' +
           '<td class="num" title="확실(○)이라고 했는데 틀린 문항 수">' + risk + '</td>' + (a.timeLimit ? '<td class="num">' + (s && s.secs ? Math.round(s.secs / 60) + "분" : "–") + '</td>' : '') + (a.opt ? '<td>' + esc(s && s.opt ? s.opt.replace("화법과 작문", "화작").replace("언어와 매체", "언매") : "–") + '</td>' : '') +
-          (a.selfRequired ? '<td>' + (s && s.self ? "작성" : "–") + '</td>' : "");
+          (a.selfRequired ? '<td>' + (s && s.self ? '<button class="btn small" data-grade="' + st.uid + '">' + (s.feedback && s.feedback.comment ? "첨삭함" : "보기·첨삭") + '</button>' : "–") + '</td>' : "");
       } else if (a.type === "yaksul") {
         var tl = s && s.attempts && s.attempts.length ? s.attempts[s.attempts.length - 1] : null, t1 = s && s.attempts && s.attempts[0];
         extra = '<td class="num">' + (t1 ? t1.pts : "–") + '</td><td class="num">' + (tl ? tl.pts : "–") + '</td><td class="num">' + (s && s.attempts ? s.attempts.length : 0) + '</td>' +
@@ -482,6 +482,14 @@
     students.forEach(function (x) { if (x.uid === uid) st = x; });
     var box = $("#gradebox");
     if (a.type === "yaksul") return openYGrade(a, s, st, box);
+    if (a.type === "omr") { // 셀프해설지 읽고 코멘트
+      box.innerHTML = '<div class="card" style="margin-top:16px"><h3 style="font-size:1.1rem">' + esc(st.name) + ' · 셀프해설지</h3><pre class="msg" style="margin-top:8px;max-height:60vh;overflow:auto">' + esc(s.self && s.self.pa ? U.selfReport(a, s, st.name) : (s.self ? s.self.summary : "")) + '</pre>' +
+        '<div class="field"><label for="gc">코멘트 (학생 화면에 보여요)</label><textarea id="gc">' + esc(s.feedback ? s.feedback.comment : "") + '</textarea></div><button class="btn primary" id="gsave">저장</button> <button class="btn" id="gcopy">복사</button></div>';
+      box.scrollIntoView({ behavior: "smooth" });
+      $("#gcopy").onclick = function () { U.copy(box.querySelector("pre").textContent).then(function (ok) { U.toast(ok ? "복사했어요" : "복사하지 못했어요"); }); };
+      $("#gsave").onclick = function () { s.feedback = { score: s.feedback ? s.feedback.score : "", comment: $("#gc").value, at: new Date().toISOString() }; S.saveSubmission(s).then(function () { U.toast("저장했어요"); return loadAll(); }).then(renderStatus); };
+      return;
+    }
     box.innerHTML = '<div class="card" style="margin-top:16px"><h3 style="font-size:1.1rem">' + esc(st.name) + ' · ' + esc(a.title) + '</h3>' +
       '<p style="white-space:pre-wrap;margin-top:8px">' + esc(s.essay.text) + '</p>' +
       '<div class="grid2"><div class="field"><label for="gs">점수 (100점)</label><input type="number" id="gs" min="0" max="100"></div></div>' +
@@ -525,7 +533,7 @@
   /* 문제지 표지에 넣을 OMR QR: 찍으면 로그인 후 바로 이 과제 답안 입력 화면 */
   function loadQrLib() {
     if (window.qrcode) return Promise.resolve();
-    return new Promise(function (ok, no) { var sc = document.createElement("script"); sc.src = "js/qrcode.js?v=20261209f"; sc.onload = ok; sc.onerror = function () { no(new Error("QR 도구를 불러오지 못했어요")); }; document.head.appendChild(sc); });
+    return new Promise(function (ok, no) { var sc = document.createElement("script"); sc.src = "js/qrcode.js?v=20261209g"; sc.onload = ok; sc.onerror = function () { no(new Error("QR 도구를 불러오지 못했어요")); }; document.head.appendChild(sc); });
   }
   function showQr(a) {
     var url = U.appUrl("a=" + a.id);
@@ -635,6 +643,7 @@
           na.items.push(it0);
         }
         if (a.src) na.src = a.src;
+        if (a.selfPlan) na.selfPlan = a.selfPlan;
         na.maxAttempts = +$("#f-max").value || 3; na.cooldownMin = +$("#f-cool").value || 0; na.selfRequired = $("#f-self").checked;
         na.timeLimit = +$("#f-time").value || 0;
         na.readings = $("#f-read").value.split("\n").map(function (line) { var p = line.split("|"); return p.length > 1 ? { qRange: p[0].trim(), title: p.slice(1).join("|").trim() } : (line.trim() ? { qRange: "", title: line.trim() } : null); }).filter(Boolean);

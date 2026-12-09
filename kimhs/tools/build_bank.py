@@ -61,6 +61,8 @@ def add(group, t, url, url2=None, order=0):
 for p in sorted(glob.glob(os.path.join(ROOT, "self-*.html"))):
     b = os.path.basename(p); m = re.search(r"(\d+)", b)
     add("마침내 시뮬 셀프해설지", title(p), BASE + b, order=int(m.group(1)) if m else 0)
+    if '"questions"' in read(p):  # 사이트에서 채점 + 셀프해설지 과제로 낼 수 있게(내용은 낼 때 파일에서 읽음)
+        omr.append({"id": b[:-5], "group": "마침내 시뮬 셀프해설지", "title": title(p).replace(" 셀프해설지", ""), "date": "", "lazy": True, "src": BASE + b, "order": int(m.group(1)) if m else 0})
 for p in sorted(glob.glob(os.path.join(ROOT, "*셀프해설지*.html"))):
     add("마침내 시뮬 셀프해설지", title(p), BASE + os.path.basename(p), order=12)
 for p in sorted(glob.glob(os.path.join(ROOT, "memory-drill-*.html")) + glob.glob(os.path.join(ROOT, "suteukwan-drill-*.html"))):
@@ -93,7 +95,7 @@ for stem, fs in stems.items():
         omr.append(e)
 
 links.sort(key=lambda x: (x["group"], x["order"], x["title"]))
-GO = ["주간과제", "미니모의고사", "마침내 시뮬", "마침내 모의고사 끝판", "기타 OMR"]
+GO = ["주간과제", "미니모의고사", "마침내 시뮬", "마침내 시뮬 셀프해설지", "마침내 모의고사 끝판", "기타 OMR"]
 omr.sort(key=lambda x: (GO.index(x["group"]) if x["group"] in GO else 50, x["group"], x.get("order", 0), x["date"], x["title"]))
 LO = ["마침내 시뮬 셀프해설지", "수특완 단기 암기 훈련", "고전 어휘", "약술 논술 · 공통 회차", "약술 논술 · 문법", "약술 논술 · 대학별 특강"]
 links.sort(key=lambda x: (LO.index(x["group"]) if x["group"] in LO else 99, x["group"], x["order"], x["title"]))
