@@ -37,6 +37,19 @@ body{background:#EDEDED;padding-bottom:110px;font-size:16px}
 .omrboard b{font-family:'Instrument Serif',serif;font-style:italic;font-weight:400;font-size:17px;color:#777;text-align:right}
 .orb{aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 34% 28%,#fff 0,#e4e4e4 12%,#9b9b9b 36%,#2a2a2a 68%,#050505 100%);box-shadow:inset 0 -6px 10px rgba(0,0,0,.65),0 0 0 3px #161616,0 0 0 4px #3c3c3c,0 10px 22px rgba(0,0,0,.9)}
 .orb.off{background:radial-gradient(circle at 36% 30%,#3d3d3d 0,#1b1b1b 55%,#0a0a0a 100%);box-shadow:inset 0 2px 3px rgba(255,255,255,.08),0 0 0 3px #121212,0 0 0 4px #2a2a2a}
+.omrboard .r{position:relative}
+.omrboard .orb{border:0;padding:0;cursor:pointer;display:block;width:100%;transition:transform .18s ease,filter .18s ease}
+.omrboard .orb.off:hover{background:radial-gradient(circle at 36% 30%,#5a5a5a 0,#262626 55%,#0c0c0c 100%)}
+.omrboard .r:hover .orb,.omrboard .r:focus-within .orb{transform:scale(1.04)}
+.omrboard .orb:focus-visible{outline:2px solid #fff;outline-offset:4px}
+.omrboard .orb.pop{animation:pop .45s ease}
+@keyframes pop{0%{transform:scale(.7);filter:brightness(2)}60%{transform:scale(1.12)}100%{transform:scale(1)}}
+.omrboard .lbl{position:absolute;left:calc(100% + 18px);top:50%;transform:translate(-6px,-50%);white-space:nowrap;font-size:15px;font-weight:700;letter-spacing:-.02em;color:#fff;opacity:0;transition:opacity .2s,transform .2s;pointer-events:none}
+.omrboard .r:hover .lbl,.omrboard .r:focus-within .lbl,.omrboard .r.on .lbl{opacity:1;transform:translate(0,-50%)}
+.omrboard b{cursor:default}
+@media (hover:none),(max-width:640px){.omrboard .lbl{opacity:.6;transform:translate(0,-50%);font-size:12px;left:calc(100% + 10px)}}
+@media (max-width:640px){.omrboard{margin-right:64px}.omrboard .r{grid-template-columns:2.4ch repeat(5,clamp(34px,10vw,52px));gap:clamp(8px,2.4vw,14px)}}
+@media (prefers-reduced-motion:reduce){.omrboard .orb,.omrboard .lbl{transition:none}.omrboard .orb.pop{animation:none}}
 .ghost{position:absolute;font-family:'Pretendard Variable',Pretendard,-apple-system,'Apple SD Gothic Neo',sans-serif;font-size:11px;line-height:1.5;color:rgba(255,255,255,.35);letter-spacing:.04em;text-transform:uppercase}
 .ghost.l{left:7%;top:18%;max-width:220px;border-bottom:1px solid rgba(255,255,255,.25);padding-bottom:6px}
 .ghost.r{right:6%;bottom:16%;text-align:right}
@@ -95,15 +108,15 @@ footer{max-width:1200px;margin:0 auto;padding:60px 24px 20px;font-size:13px;colo
 </section>
 <section class="stage" aria-label="크롬 구슬로 칠한 OMR 답안지">
   <p class="ghost l">2028학년도 수능 국어 · 공통 45문항 · 80분 · 틀린 개수만 알려 주는 채점</p>
-  <div class="omrboard" aria-hidden="true">
-<div class="r"><b>01</b><span class="orb off"></span><span class="orb off"></span><span class="orb"></span><span class="orb off"></span><span class="orb off"></span></div>
-<div class="r"><b>02</b><span class="orb"></span><span class="orb off"></span><span class="orb off"></span><span class="orb off"></span><span class="orb off"></span></div>
-<div class="r"><b>03</b><span class="orb off"></span><span class="orb off"></span><span class="orb off"></span><span class="orb"></span><span class="orb off"></span></div>
-<div class="r"><b>04</b><span class="orb off"></span><span class="orb"></span><span class="orb off"></span><span class="orb off"></span><span class="orb off"></span></div>
-<div class="r"><b>05</b><span class="orb off"></span><span class="orb off"></span><span class="orb off"></span><span class="orb off"></span><span class="orb"></span></div>
-<div class="r"><b>06</b><span class="orb off"></span><span class="orb"></span><span class="orb off"></span><span class="orb off"></span><span class="orb off"></span></div>
-<div class="r"><b>07</b><span class="orb off"></span><span class="orb off"></span><span class="orb"></span><span class="orb off"></span><span class="orb off"></span></div>
-  </div>
+  <nav class="omrboard" aria-label="OMR 바로가기 — 구슬을 칠하면 그곳으로 이동합니다">
+<div class="r" data-go="#classes"><b>01</b><button type="button" class="orb off" aria-label="01 강좌로 이동"></button><button type="button" class="orb off" aria-label="01 강좌로 이동"></button><button type="button" class="orb" aria-label="01 강좌로 이동"></button><button type="button" class="orb off" aria-label="01 강좌로 이동"></button><button type="button" class="orb off" aria-label="01 강좌로 이동"></button><span class="lbl">강좌</span></div>
+<div class="r" data-go="#principles"><b>02</b><button type="button" class="orb" aria-label="02 수업 원칙로 이동"></button><button type="button" class="orb off" aria-label="02 수업 원칙로 이동"></button><button type="button" class="orb off" aria-label="02 수업 원칙로 이동"></button><button type="button" class="orb off" aria-label="02 수업 원칙로 이동"></button><button type="button" class="orb off" aria-label="02 수업 원칙로 이동"></button><span class="lbl">수업 원칙</span></div>
+<div class="r" data-go="#week"><b>03</b><button type="button" class="orb off" aria-label="03 학습 루틴로 이동"></button><button type="button" class="orb off" aria-label="03 학습 루틴로 이동"></button><button type="button" class="orb off" aria-label="03 학습 루틴로 이동"></button><button type="button" class="orb" aria-label="03 학습 루틴로 이동"></button><button type="button" class="orb off" aria-label="03 학습 루틴로 이동"></button><span class="lbl">학습 루틴</span></div>
+<div class="r" data-go="#app"><b>04</b><button type="button" class="orb off" aria-label="04 학습 기능로 이동"></button><button type="button" class="orb" aria-label="04 학습 기능로 이동"></button><button type="button" class="orb off" aria-label="04 학습 기능로 이동"></button><button type="button" class="orb off" aria-label="04 학습 기능로 이동"></button><button type="button" class="orb off" aria-label="04 학습 기능로 이동"></button><span class="lbl">학습 기능</span></div>
+<div class="r" data-go="#curriculum"><b>05</b><button type="button" class="orb off" aria-label="05 커리큘럼로 이동"></button><button type="button" class="orb off" aria-label="05 커리큘럼로 이동"></button><button type="button" class="orb off" aria-label="05 커리큘럼로 이동"></button><button type="button" class="orb off" aria-label="05 커리큘럼로 이동"></button><button type="button" class="orb" aria-label="05 커리큘럼로 이동"></button><span class="lbl">커리큘럼</span></div>
+<div class="r" data-go="#teacher"><b>06</b><button type="button" class="orb off" aria-label="06 약력로 이동"></button><button type="button" class="orb" aria-label="06 약력로 이동"></button><button type="button" class="orb off" aria-label="06 약력로 이동"></button><button type="button" class="orb off" aria-label="06 약력로 이동"></button><button type="button" class="orb off" aria-label="06 약력로 이동"></button><span class="lbl">약력</span></div>
+<div class="r" data-go="app.html"><b>07</b><button type="button" class="orb off" aria-label="07 수강생 로그인로 이동"></button><button type="button" class="orb off" aria-label="07 수강생 로그인로 이동"></button><button type="button" class="orb" aria-label="07 수강생 로그인로 이동"></button><button type="button" class="orb off" aria-label="07 수강생 로그인로 이동"></button><button type="button" class="orb off" aria-label="07 수강생 로그인로 이동"></button><span class="lbl">수강생 로그인</span></div>
+  </nav>
   <p class="ghost r">꾸준함이 특별함이다<strong>100점까지</strong></p>
 </section>
 
@@ -183,5 +196,27 @@ footer{max-width:1200px;margin:0 auto;padding:60px 24px 20px;font-size:13px;colo
   <a class="d" href="#classes">강좌</a><a class="d x" href="#principles">원칙</a><a class="d" href="#app">학습 기능</a><a class="d x" href="#curriculum">커리큘럼</a>
   <a class="cta" href="app.html">수강생 로그인</a>
 </nav>
+<script>
+/* OMR 바로가기: 구슬을 칠하면(누르면) 그 줄의 곳으로 이동 */
+(function () {
+  var rows = document.querySelectorAll(".omrboard .r");
+  for (var i = 0; i < rows.length; i++) (function (row) {
+    var orbs = row.querySelectorAll(".orb");
+    for (var j = 0; j < orbs.length; j++) orbs[j].onclick = function () {
+      var me = this;
+      for (var k = 0; k < orbs.length; k++) if (orbs[k] !== me) orbs[k].className = "orb off";
+      me.className = "orb pop"; row.className = "r on";
+      var go = row.getAttribute("data-go");
+      setTimeout(function () {
+        row.className = "r";
+        if (go.charAt(0) === "#") {
+          var t = document.querySelector(go);
+          if (t) { if (t.scrollIntoView) t.scrollIntoView({ behavior: "smooth", block: "start" }); if (history.replaceState) history.replaceState(null, "", go); }
+        } else location.href = go;
+      }, 380);
+    };
+  })(rows[i]);
+})();
+</script>
 </body>
 </html>
