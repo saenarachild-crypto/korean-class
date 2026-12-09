@@ -129,9 +129,9 @@
     var notices = [
       { id: "n1", kind: "공지", week: "1월 1주차", title: "1월 1주차, 첫 강의가 열려요", body: "강의·자료 탭에서 개념 강의 1강부터 보세요\n주간과제 마감은 금요일 밤 11시\n모르는 건 강의 안에서 바로 질문하기", cta: { label: "강의 보러 가기", url: "app.html" },
         theme: "dark", public: true, classIds: ALL, popup: true, start: ymd(-1), end: ymd(14), order: 1, at: iso(-1, 9) },
-      { id: "n2", kind: "홍보", week: "2027", title: "2027년 한 해, 무료로 함께합니다", body: "강의 · 과제 · 채점 · 첨삭 · 상담\n초대 코드를 받은 학생은 지금 가입하세요", cta: { label: "수강생 로그인", url: "app.html" },
+      { id: "n2", kind: "홍보", week: "겨울방학", title: "겨울방학 틀잡이, 지금 시작해요", body: "문학 개념어 · 독서 지문 읽기 · 문법 기초\n초대 코드를 받은 학생은 지금 가입하세요", cta: { label: "수강생 로그인", url: "app.html" },
         theme: "chrome", public: true, classIds: ALL, popup: false, start: ymd(-3), end: ymd(60), order: 2, at: iso(-3, 9) },
-      { id: "n3", kind: "이벤트", week: "1월", title: "셀프해설지 4주 챌린지", body: "4주 연속 셀프해설지를 빠짐없이 내면\n선생님이 만든 시크릿북을 드려요", cta: null,
+      { id: "n3", kind: "이벤트", week: "4주 챌린지", title: "셀프해설지 4주 챌린지", body: "4주 연속 셀프해설지를 빠짐없이 내면\n선생님이 만든 시크릿북을 드려요", cta: null,
         theme: "light", public: false, classIds: A, popup: false, start: ymd(-1), end: ymd(28), order: 3, at: iso(-1, 10) }
     ];
     return { notices: notices, classes: classes, users: users, assignments: assignments, submissions: submissions, lectures: lectures, materials: materials,
@@ -176,7 +176,13 @@
     listAllSubmissions: function () { return Promise.resolve(clone(load().submissions)); },
     listMySubmissions: function (uid) { return Promise.resolve(clone(load().submissions.filter(function (s) { return s.uid === uid; }))); },
     saveSubmission: function (s) { s.id = s.aid + "_" + s.uid; s.updatedAt = nowIso(); upsert(load().submissions, "id", clone(s)); persist(); return Promise.resolve(s); },
-    updateMe: function (uid, fields) { var u = find(load().users, "uid", uid); for (var k in fields) u[k] = fields[k]; persist(); return Promise.resolve(); }
+    updateMe: function (uid, fields) { var u = find(load().users, "uid", uid); for (var k in fields) u[k] = fields[k]; persist(); return Promise.resolve(); },
+    // 초대 코드 → 반 (데모는 반 정보에서 바로 찾는다)
+    getJoin: function (code) { var c = null; load().classes.forEach(function (x) { if ((x.code || "").toUpperCase() === code) c = x; }); return Promise.resolve(c ? { classId: c.id, name: c.name } : null); },
+    saveJoin: function () { return Promise.resolve(); },
+    deleteJoin: function () { return Promise.resolve(); },
+    // 데모: 막 가입한 새 학생으로 들어가 보기
+    demoNewStudent: function () { var d = load(), uid = "new" + Date.now(); d.users.push({ uid: uid, name: "", email: "new@demo", role: "student", status: "pending", classIds: [], parentPhone: "" }); persist(); return demo.demoLogin(uid); }
   };
   // 강의·자료·질문·상담: 같은 모양의 함수들
   function dList(name, pred) { return Promise.resolve(clone((load()[name] || []).filter(pred || function () { return true; }))); }
@@ -288,6 +294,9 @@
       listMySubmissions: function (uid) { return docs(col("submissions").where("uid", "==", uid)); },
       saveSubmission: function (s) { s.id = s.aid + "_" + s.uid; s.updatedAt = nowIso(); return col("submissions").doc(s.id).set(s).then(function () { return s; }); },
       updateMe: function (uid, fields) { return col("users").doc(uid).set(fields, { merge: true }); },
+      getJoin: function (code) { return col("joins").doc(code).get().then(function (d) { return d.exists ? d.data() : null; }, function () { return null; }); },
+      saveJoin: function (code, o) { return col("joins").doc(code).set(o); },
+      deleteJoin: function (code) { return col("joins").doc(code).delete(); },
       listLectures: function (ids) { return byClasses("lectures", ids); },
       saveLecture: function (o) { return saveAuto("lectures", o); },
       deleteLecture: function (id) { return col("lectures").doc(id).delete(); },

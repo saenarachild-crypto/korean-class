@@ -34,6 +34,7 @@
       views = r[6]; questions = r[7].sort(function (a, b) { return a.at < b.at ? 1 : -1; }); faq = r[8];
       messages = r[9].sort(function (a, b) { return a.at < b.at ? -1 : 1; }); threads = r[10];
       if (!selAid || !asg(selAid)) selAid = pickDefault();
+      syncJoins();
     });
   }
   function pickDefault() { // 가장 최근에 마감됐거나 곧 마감인 과제
@@ -56,6 +57,12 @@
   function unreadThreads() { return threads.filter(function (t) { return t.lastFrom === "student" && (!t.teacherReadAt || t.teacherReadAt < t.lastAt); }); }
   function stu(uid) { for (var i = 0; i < students.length; i++) if (students[i].uid === uid) return students[i]; return { uid: uid, name: "(알 수 없음)", classIds: [] }; }
   function tb(t, l) { return '<button role="tab" data-t="' + t + '" aria-selected="' + (tab === t) + '">' + l + '</button>'; }
+  // 초대 코드 → 반 연결표(joins). 학생은 코드를 알아야만 반을 찾을 수 있다
+  var joinsDone = false;
+  function syncJoins() {
+    if (joinsDone) return; joinsDone = true;
+    classes.forEach(function (c) { if (c.code) S.saveJoin(c.code.toUpperCase(), { classId: c.id, name: c.name }).catch(function () { /* 다음에 다시 */ }); });
+  }
   function newCode() { // 헷갈리는 글자(0·O·1·I) 뺀 4자리
     var A = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789", c = "";
     for (var i = 0; i < 4; i++) c += A.charAt(Math.floor(Math.random() * A.length));
@@ -606,7 +613,7 @@
       return classes.map(function (c) { return '<label class="small"><input type="checkbox" data-cls="' + c.id + '"' + (sel.indexOf(c.id) >= 0 ? " checked" : "") + '> ' + esc(c.name) + '</label>'; }).join(" ");
     }
     var base = location.href.replace(/[^\/]*([?#].*)?$/, "");
-    var inv = '<h2 class="sec-title">초대하기</h2><p class="small muted">반마다 초대 코드가 있어요. 문구를 복사해 카톡으로 보내면, 학생이 로그인 후 코드를 넣고 승인 대기에 반이 골라진 채로 올라와요.</p><div class="list">' +
+    var inv = '<h2 class="sec-title">초대하기</h2><p class="small muted">반마다 초대 코드가 있어요. 문구를 복사해 카톡으로 보내면, 학생이 링크를 열어 로그인하는 순간 코드가 채워져 있고 바로 그 반에서 시작해요. 승인할 필요가 없어요. 코드가 밖으로 퍼졌으면 「코드 새로 만들기」를 누르세요.</p><div class="list">' +
       classes.map(function (c) {
         return '<div class="card" data-inv="' + c.id + '"><div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center"><b>' + esc(c.name) + '</b><span class="code">' + esc(c.code || "없음") + '</span><span style="flex:1"></span>' +
           '<button class="btn small" data-newcode>코드 새로 만들기</button><button class="btn small primary" data-inv-copy>초대 문구 복사</button></div><details style="margin-top:8px"><summary class="small muted" style="cursor:pointer">문구 미리 보기</summary><pre class="msg" data-inv-msg></pre></details></div>';
@@ -632,7 +639,7 @@
           '<td><select data-status><option value="active"' + (s.status === "active" ? " selected" : "") + '>수강 중</option><option value="left"' + (s.status === "left" ? " selected" : "") + '>퇴원</option></select></td>' +
           '<td><button class="btn small" data-save>저장</button></td></tr>';
       }).join("") + '</tbody></table></div>';
-    if (S.mode === "firebase") h += '<p class="small muted" style="margin-top:10px">학생이 앱에서 구글 계정으로 처음 로그인하면 여기 승인 대기에 나타나요.</p>';
+    if (S.mode === "firebase") h += '<p class="small muted" style="margin-top:10px">초대 코드를 넣은 학생은 바로 위 목록에 들어와요. 코드 없이 로그인만 한 학생은 승인 대기에 나타나요.</p>';
     frame(h);
     function collect(el, s) {
       s.name = el.querySelector("[data-name]").value.trim() || s.name;
@@ -643,7 +650,7 @@
     }
     function byUid(uid) { for (var i = 0; i < students.length; i++) if (students[i].uid === uid) return students[i]; return null; }
     function inviteText(c) {
-      return "[김현석 국어] " + c.name + " 초대\n2027년 한 해 무료로 쓰는 온라인 학습방이에요.\n\n1) " + base + "app.html 을 사파리나 크롬에서 열고 구글 계정으로 로그인 (카톡 안에서는 로그인이 안 돼요)\n2) 개인정보 동의 + 실명 확인\n3) 초대 코드 " + (c.code || "") + " 입력\n\n선생님이 확인하면 바로 과제와 강의가 열려요.\n처음 쓰는 법: " + base + "help.html";
+      return "[김현석 국어] " + c.name + " 초대\n\n아래 링크를 사파리나 크롬에서 열고 구글 계정으로 로그인하세요.\n" + base + "app.html?code=" + (c.code || "") + "\n\n초대 코드: " + (c.code || "") + " (자동으로 채워져요)\n이름 쓰고 동의하면 바로 과제와 강의가 열려요.\n\n카톡에서 열면 로그인이 안 돼요. ⋯ 메뉴 → 다른 브라우저로 열기\n처음 쓰는 법: " + base + "help.html";
     }
     U.$$("[data-inv]").forEach(function (el) {
       var c = cls(el.getAttribute("data-inv"));
@@ -652,7 +659,9 @@
       el.querySelector("[data-newcode]").onclick = function () {
         var b = this;
         if (!b.getAttribute("data-armed")) { b.setAttribute("data-armed", "1"); b.textContent = "한 번 더 누르면 바뀜 (이전 코드는 못 씀)"; return; }
-        c.code = newCode(); S.saveClass(c).then(function () { U.toast("새 코드: " + c.code); return loadAll(); }).then(render);
+        var old = c.code; c.code = newCode();
+        S.saveClass(c).then(function () { return Promise.all([old ? S.deleteJoin(old.toUpperCase()).catch(function () { }) : null, S.saveJoin(c.code, { classId: c.id, name: c.name })]); })
+          .then(function () { U.toast("새 코드: " + c.code + " (이전 코드는 이제 안 돼요)"); return loadAll(); }).then(render);
       };
     });
     if ($("#approveAll")) $("#approveAll").onclick = function () {

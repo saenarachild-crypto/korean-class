@@ -24,13 +24,29 @@ service cloud.firestore {
         || (request.resource.data.role == 'teacher' && teacherEmail()));
       // 학생 본인은 동의 시각·학부모 연락처·실명·초대 코드로 고른 반(요청)만 고칠 수 있다 (반 배정·승인은 선생님만)
       allow update: if isTeacher() || (signedIn() && request.auth.uid == uid
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['consentAt', 'parentPhone', 'name', 'requestClass']));
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['consentAt', 'parentPhone', 'name', 'requestClass']))
+        // 초대 코드로 스스로 가입: 대기 중인 학생이 맞는 코드를 넣으면 그 반 하나로 바로 수강 시작
+        || (signedIn() && request.auth.uid == uid && resource.data.status == 'pending'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['consentAt', 'parentPhone', 'name', 'requestClass', 'status', 'classIds', 'joinCode', 'joinedAt'])
+          && request.resource.data.role == 'student'
+          && request.resource.data.status == 'active'
+          && request.resource.data.classIds.size() == 1
+          && request.resource.data.consentAt is string
+          && request.resource.data.joinCode is string
+          && exists(/databases/$(db)/documents/joins/$(request.resource.data.joinCode))
+          && get(/databases/$(db)/documents/joins/$(request.resource.data.joinCode)).data.classId == request.resource.data.classIds[0]);
       allow delete: if isTeacher();
     }
 
+    // 반 정보(초대 코드 포함)는 수강 중인 학생과 선생님만 본다
     match /classes/{id} {
-      allow read: if signedIn();
+      allow read: if isTeacher() || isActive();
       allow write: if isTeacher();
+    }
+    // 초대 코드 → 반. 코드를 아는 사람만 한 건씩 열어 볼 수 있고 목록은 못 본다
+    match /joins/{code} {
+      allow get: if signedIn();
+      allow list, write: if isTeacher();
     }
 
     match /assignments/{id} {
