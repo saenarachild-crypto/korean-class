@@ -390,7 +390,9 @@ function ensureLv(w,d){
   const base=D.levelStart||{math:2,eng:2}; const p=prevStudyDay(w,d);
   const pm=p&&p.ds.lv?p.ds.lv.math:base.math, pe=p&&p.ds.lv?p.ds.lv.eng:base.eng;
   const tm=(p&&p.ds.tm)||{}; const am=p?accOf(p.ds,['math','mathB']):null, ae=p?accOf(p.ds,['gram','sent','read','write']):null;
-  const M=lvDecide(pm,am,tm.math||0,TGT.math,p&&p.ds.lv?p.ds.lv.runM||0:0), E=lvDecide(pe,ae,tm.eng||0,TGT.eng,p&&p.ds.lv?p.ds.lv.runE||0:0);
+  const ptAll=p?['math','mathB'].flatMap(k=>(p.ds[k]&&p.ds[k].g&&p.ds[k].g.pt)||[]):[]; const ptAvg=ptAll.length?ptAll.reduce((a,b)=>a+b,0)/ptAll.length:null;
+  let M=lvDecide(pm,am,tm.math||0,TGT.math,p&&p.ds.lv?p.ds.lv.runM||0:0); if(ptAvg!=null&&ptAvg<20&&M.lv>pm){ M={lv:pm,code:'rush',run:0}; }
+  const E=lvDecide(pe,ae,tm.eng||0,TGT.eng,p&&p.ds.lv?p.ds.lv.runE||0:0);
   const L={math:M.lv,eng:E.lv,pm,pe,cm:M.code,ce:E.code,runM:M.run,runE:E.run,
     basis:p?{date:ymd(dateOf(p.w,p.d)),tm:Math.round((tm.math||0)/60),te:Math.round((tm.eng||0)/60),am:am==null?null:Math.round(am),ae:ae==null?null:Math.round(ae)}:null};
   const now=new Date(); if(dateOf(w,d)<=now){ const ds=DS(w,d); ds.lv=L; try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){} }
@@ -634,15 +636,16 @@ function gradeBlock(n, force){
   save(); render(); toast(force?'시간 종료 — 자동 채점':(g.leaves>=LEAVE_MAX?'화면 이탈이 많아 무효 처리됐어요':'채점 완료'));
 }
 function validRes(r){ return !!(r && (!r.g || r.g.leaves<LEAVE_MAX)); }
-let RUN={subj:null}; let lastInput=Date.now(); const IDLE=15*60*1000;
+let RUN={subj:null}; let lastInput=Date.now(); const IDLE=20*60*1000, AWAY_MAX=20*60*1000; let hiddenAt=0;
 function todayDS(){ if(dateOf(T.w,T.d)<LAUNCH) return null; return DS(T.w,T.d); }
-function startSubj(sub){ const ds=todayDS(); if(!ds) return; RUN.subj=sub; ds.tm=ds.tm||{eng:0,math:0}; if(!ds.tm.first) ds.tm.first=Date.now(); lastInput=Date.now(); save(); }
-function stopSubj(){ RUN.subj=null; save(); }
+function startSubj(sub){ const ds=todayDS(); if(!ds) return; const ch=RUN.subj!==sub; RUN.subj=sub; ds.tm=ds.tm||{eng:0,math:0}; ds.tm.cur=sub; if(!ds.tm.first) ds.tm.first=Date.now(); lastInput=Date.now(); save(); }
+function stopSubj(){ RUN.subj=null; const ds=todayDS(); if(ds&&ds.tm) ds.tm.cur=null; save(); }
+function restoreSubj(){ const ds=todayDS(); if(ds&&ds.tm&&ds.tm.cur&&ds.tm.last&&Date.now()-ds.tm.last<AWAY_MAX) RUN.subj=ds.tm.cur; }
 function timeBox(){
   const ds=todayDS()||{}; const tm=ds.tm||{eng:0,math:0}; const isToday=cur.w===T.w&&cur.d===T.d;
   if(!isToday){ const v=DS().tm||{eng:0,math:0}; return `<div class="card"><h3>⏱ 공부 시간 (자동 기록)</h3><div class="small">영어 ${hm(v.eng)} · 수학 ${hm(v.math)}</div></div>`; }
   return `<div class="card"><h3>⏱ 공부 시간 (자동 기록)</h3>
-  <div class="small">시험을 시작하면 그 과목 시간이 자동으로 흘러요. 책·노트로 공부할 때는 아래 버튼을 눌러 두세요. 화면을 닫거나 다른 창으로 가면 멈추고, 15분 동안 아무 입력이 없으면 자동 일시정지.</div>
+  <div class="small">영어·수학 칸을 누르거나 시험을 시작하면 그 과목 시간이 자동으로 흘러요. 책·노트·MP3로 공부할 때도 앱을 켜 두면 계속 기록돼요(다른 창에 다녀온 20분까지 포함). 20분 동안 아무 입력이 없으면 잠시 멈췄다가, 다시 누르면 이어서 기록돼요.</div>
   <div class="row" style="margin-top:8px"><button class="btn sm math ${RUN.subj==='math'?'':'ghost'}" data-act="subj-math">📐 수학 ${RUN.subj==='math'?'공부 중':'시작'}</button><button class="btn sm eng ${RUN.subj==='eng'?'':'ghost'}" data-act="subj-eng">🇬🇧 영어 ${RUN.subj==='eng'?'공부 중':'시작'}</button><button class="btn sm ghost" data-act="subj-stop">⏸ 쉬는 시간</button></div>
   <div class="row" style="margin-top:8px;gap:16px"><span>수학 <b class="timer" data-tm="math">${hm(tm.math)}</b></span><span>영어 <b class="timer" data-tm="eng">${hm(tm.eng)}</b></span></div></div>`;
 }
@@ -705,10 +708,10 @@ function reportText(w,d){
   else { L.push(`남은 오답: 단어 ${weekWrongWords(w).length}개 · 수학 ${weekWrongMath(w).length}문제`); }
   const tm=ds.tm||{eng:0,math:0}; const ft=t=>{ const x=new Date(t); return String(x.getHours()).padStart(2,'0')+':'+String(x.getMinutes()).padStart(2,'0'); };
   const tot=(tm.eng||0)+(tm.math||0);
-  L.push(`⏱ 공부시간(자동): 수학 ${hm(tm.math)}${(tm.math||0)<5400&&d<=5?' ⚠️':''} · 영어 ${hm(tm.eng)}${(tm.eng||0)<5400&&d<=5?' ⚠️':''} · 합계 ${hm(tot)}${tm.first?` · ${ft(tm.first)}~${ft(tm.last||tm.first)}`:''}`);
+  L.push(`⏱ 공부시간(자동): 수학 ${hm(tm.math)}${(tm.math||0)<5400&&d<=5?' ⚠️':''} · 영어 ${hm(tm.eng)}${(tm.eng||0)<5400&&d<=5?' ⚠️':''} · 합계 ${hm(tot)}${tm.first?` · ${ft(tm.first)}~${ft(tm.last||tm.first)}`:''}${tm.away?` (다른 창 ${hm(tm.away)} 포함)`:''}`);
   const md=(lab,r)=>{ if(!r||!r.g||!r.g.pt) return; const pt=r.g.pt, avg=pt.reduce((x,y)=>x+y,0)/pt.length; const slow=pt.map((t,i)=>[t,i]).filter(([t])=>t>=Math.max(avg*1.8,240)).map(([t,i])=>`${i+1}번 ${mmss(t)}`);
     const wr=r.ok.map((o,i)=>o?null:`${i+1}번(${(r.why||{})[i]!==undefined?WHY[r.why[i]]:'이유 미입력'})`).filter(Boolean);
-    L.push(`${lab} 문제당 평균 ${mmss(avg)}${slow.length?' · 오래 걸림 '+slow.join(', '):''}${wr.length?' · 오답 '+wr.join(', '):''}`); };
+    L.push(`${lab} 문제당 평균 ${mmss(avg)}${avg<20?' ⚠️ 너무 빠름(문제를 보며 풀지 않고 답만 입력한 것 같아요)':''}${slow.length?' · 오래 걸림 '+slow.join(', '):''}${wr.length?' · 오답 '+wr.join(', '):''}`); };
   md('📐 수학A',ds.math); md('📐 수학B',ds.mathB); md('📐 수학15',ds.wmath);
   const phs=Object.keys(ds.photo||{}); if(d<=6) L.push(phs.length?`📷 풀이 사진: ${phs.map(x=>({math:'A',mathB:'B',wmath:'주간'})[x]||x).join('·')} 앱에 첨부됨 (엄마 확인 카드에서 보기)`:'📷 풀이 사진 없음');
   L.push(d===7&&w>=1&&weekAllDone(w)?'🎉 이번 주 임무 완수 → 일요일 휴식':`체크: ${done}/${st.length}${done===st.length?' 완료':''}`);
@@ -1077,13 +1080,19 @@ setInterval(()=>{
   if(document.visibilityState!=='visible') return;
   tickN++; let dirty=false;
   const td=todayDS();
-  if(td&&RUN.subj){ if(Date.now()-lastInput>IDLE){ RUN.subj=null; toast('15분 동안 입력이 없어 공부 시간을 멈췄어요'); render(); }
+  if(td&&RUN.subj){ if(Date.now()-lastInput>IDLE){ /* 20분 무입력: 시간만 잠시 멈춤, 입력하면 자동 재개 */ }
     else { td.tm=td.tm||{eng:0,math:0}; td.tm[RUN.subj]+=1; td.tm.last=Date.now(); dirty=true; const el=document.querySelector(`[data-tm="${RUN.subj}"]`); if(el) el.textContent=hm(td.tm[RUN.subj]); } }
   const ds2=S.days[dk(cur.w,cur.d)];
   if(ds2&&ds2.open&&tab==='today'){ for(const n in ds2.open){ const o=ds2.open[n]; if(o.pt&&o.cur!==undefined){ o.pt[o.cur]=(o.pt[o.cur]||0)+1; dirty=true; const el=document.querySelector(`[data-pt="${n}"]`); if(el) el.textContent=mmss(o.pt[o.cur]); } } }
   if(dirty&&tickN%15===0) save();
 },1000);
-document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='hidden') save(); });
+document.addEventListener('visibilitychange',()=>{
+  if(document.visibilityState==='hidden'){ hiddenAt=Date.now(); save(); return; }
+  const td=todayDS(); if(td&&RUN.subj&&hiddenAt){ const gap=Date.now()-hiddenAt; const open=S.days[dk(T.w,T.d)]&&S.days[dk(T.w,T.d)].open&&Object.keys(S.days[dk(T.w,T.d)].open).length;
+    if(!open&&gap<=AWAY_MAX){ const s2=Math.round(gap/1000); td.tm[RUN.subj]+=s2; td.tm.away=(td.tm.away||0)+s2; td.tm.last=Date.now(); lastInput=Date.now(); save(); } }
+  hiddenAt=0; });
+// 영어·수학 영역을 누르면 그 과목 시간이 자동으로 흐름
+document.addEventListener('pointerdown',e=>{ const sec=e.target.closest&&e.target.closest('.sec.eng,.sec.math'); if(!sec) return; if(!(cur.w===T.w&&cur.d===T.d)) return; const sub=sec.classList.contains('math')?'math':'eng'; if(RUN.subj!==sub) startSubj(sub); },{passive:true,capture:true});
 setInterval(()=>{
   const ds=S.days[dk(cur.w,cur.d)];
   document.body.classList.toggle('quizzing',!!QZ); document.body.classList.toggle('testing',!!(ds&&ds.open&&Object.keys(ds.open).length));
@@ -1094,6 +1103,7 @@ setInterval(()=>{
     if(r<=0) answerQ(false,null,'시간 초과'); }
 },250);
 (function(){ const k=ymd(new Date()); if(T.d===7&&T.w>=1) DS(T.w,7); if(!S.visits[k]){ S.visits[k]=Date.now(); } save(); })();
+restoreSubj();
 render();
 </script>
 </body>
