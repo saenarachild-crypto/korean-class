@@ -571,6 +571,7 @@
     var last = s.attempts && s.attempts.length ? s.attempts[s.attempts.length - 1] : null;
     if (last) answers = last.answers.slice();
     confs = last && last.conf ? last.conf.slice() : []; optPick = s.opt || "";
+    if (cur.type === "yaksul") { var dr = yDraft(cur); if (dr && (!last || dr.at > last.at)) { answers = dr.answers; confs = dr.conf || confs; } }
     renderTask();
     window.scrollTo(0, 0);
   }
@@ -597,6 +598,7 @@
         '<div class="ph">강의 영상이 아직 등록되지 않았어요.<br>(선생님이 유튜브 링크를 넣으면 여기에서 재생돼요)</div>') + '</div>';
     }
     if (a.type === "omr") h += omrHtml(a, s);
+    if (a.type === "yaksul") h += yHtml(a, s);
     if (a.type === "video") h += s.watched ? '<div class="result"><b>다 봤어요</b> · ' + U.fmtDate(s.doneAt, true) + '</div>' :
       '<div class="stickybar"><button class="btn primary" id="watched">다 봤어요</button></div>';
     if (a.type === "essay") h += essayHtml(a, s);
@@ -605,6 +607,7 @@
     bindTop();
     $("#back").onclick = function () { loadAll().then(function () { markSeen(); renderMain(); }); };
     if (a.type === "omr") bindOmr(a, s);
+    if (a.type === "yaksul") bindY(a, s);
     if (a.type === "video" && !s.watched) $("#watched").onclick = function () {
       s.watched = true; s.done = true; s.doneAt = new Date().toISOString();
       S.saveSubmission(s).then(function () { U.toast("기록했어요"); renderTask(); });
@@ -776,6 +779,87 @@
       s.self = { summary: vals.summary, plan: vals.plan, items: items };
       s.done = true; s.doneAt = new Date().toISOString();
       S.saveSubmission(s).then(function () { U.toast("제출했어요"); renderTask(); });
+    };
+  }
+
+  /* ---------- 약술형 (예전 약술 논술 OMR과 같은 채점) ---------- */
+  function yKey(a) { return "khs-y-" + a.id + "-" + me.uid; }
+  function yDraft(a) { try { return JSON.parse(localStorage.getItem(yKey(a)) || "null"); } catch (e) { return null; } }
+  function ySave(a) { try { localStorage.setItem(yKey(a), JSON.stringify({ at: new Date().toISOString(), answers: answers, conf: confs })); } catch (e) { /* 무시 */ } }
+  function yHtml(a, s) {
+    var tries = s.attempts ? s.attempts.length : 0, max = a.maxAttempts || 3, fin = finished(a, s), cool = coolLeft(a, s), locked = fin || s.done || cool > 0;
+    var auto = U.yAutoMax(a), h = "";
+    if (tries) {
+      var last = s.attempts[tries - 1];
+      h += '<div class="result' + (last.pts >= auto ? "" : " bad") + '"><div class="big">' + last.pts + ' <small style="font-size:.5em">/ ' + auto + '점</small></div>' +
+        '<p>자동 채점 ' + last.correct + '/' + last.graded + '칸' + (last.wrongs.length ? ' · <b class="late">틀린 칸 ' + last.wrongs.join(", ") + '</b>' : ' · 자동 채점 만점') + '</p>' +
+        (last.partials.length ? '<p class="small">🔶 선생님 확인: ' + esc(last.partials.join(", ")) + '</p>' : '') +
+        (a.essayPts ? '<p class="small muted">✍️ 서술형 ' + a.essayPts + '점은 선생님이 채점해요.</p>' : '') +
+        '<div class="attempts">' + s.attempts.map(function (t, i) { return '<span>' + (i + 1) + '차 ' + t.pts + '점</span>'; }).join("") + '</div>';
+      if (cool > 0) h += '<p class="cool">⏳ 다음 채점까지 <b id="cooldown">' + mmss(cool) + '</b> · 그동안 다시 고민해 보세요.</p>';
+      if (!fin && !s.done) h += '<p class="small muted" style="margin-top:6px">남은 채점 ' + (max - tries) + '번 · 정답은 공개되지 않아요.</p>';
+      if ((fin || s.done) && s.attempts[0].conf) {
+        var t0 = s.attempts[0], bad = [], lucky = [];
+        a.yitems.forEach(function (it, qi) { var w = t0.wrongs.some(function (x) { return x.indexOf(it.n + "-") === 0; }); if (t0.conf[qi] === "o" && w) bad.push(it.n + "번"); if ((t0.conf[qi] === "t" || t0.conf[qi] === "x") && !w) lucky.push(it.n + "번"); });
+        if (bad.length || lucky.length) h += '<p class="small" style="margin-top:8px"><b>위험 문항</b> ' + (bad.length ? '<span class="pill none">○인데 틀림</span> ' + bad.join(", ") + ' ' : '') + (lucky.length ? '<span class="pill progress">애매·모름인데 맞음</span> ' + lucky.join(", ") : '') + '</p>';
+      }
+      if (s.feedback) h += '<p style="margin-top:10px"><b>선생님 최종 점수 ' + esc(s.feedback.score) + '점</b>' + (s.feedback.comment ? '<br><span style="white-space:pre-wrap">' + esc(s.feedback.comment) + '</span>' : '') + '</p>';
+      h += '</div>';
+    } else h += '<div class="card guide small">종이 문제지로 풀고 답만 입력하세요. 띄어쓰기와 문장 부호는 채점에 영향이 없어요. 채점은 최대 <b>' + max + '번</b>' + (a.cooldownMin ? ', 사이에 <b>' + a.cooldownMin + '분</b> 대기' : '') + '. 문항마다 ○ 확실 · △ 애매 · ✕ 모름도 표시하세요.</div>';
+    var slot = 0;
+    h += '<div id="yq">';
+    a.yitems.forEach(function (it, qi) {
+      var cnt = it.score && it.score.mode === "count";
+      h += '<div class="card ycard"><div class="yhead"><b>' + it.n + '번</b><span class="tag">' + esc(it.univ || "") + ' 변형</span><span class="small muted">' + esc(it.area || "") + ' · ' + it.pts + '점</span><span style="flex:1"></span><span class="conf">' +
+        ["o", "t", "x"].map(function (k) { return '<button type="button" data-yc="' + qi + '" data-k="' + k + '" aria-label="' + it.n + '번 ' + U.confName[k] + '" aria-pressed="' + (confs[qi] === k) + '"' + (locked ? " disabled" : "") + '>' + U.confMark[k] + '</button>'; }).join("") + '</span></div>' +
+        '<p class="small muted" style="margin:4px 0 8px">' + esc(it.src || "") + (cnt ? ' · 맞힌 칸 수로 채점(' + it.score.table.slice(1).join("·") + '점)' : '') + '</p>';
+      it.blanks.forEach(function (b) {
+        var v = answers[slot] || "";
+        if (b.essay) h += '<div class="field"><label>' + esc(b.label) + ' <span class="small muted">' + b.essay.limit + '자 이내 · ' + b.pts + '점 · 선생님 채점</span></label><textarea class="yin" data-slot="' + slot + '" rows="3"' + (locked ? " disabled" : "") + '>' + esc(v) + '</textarea><span class="hint" data-cnt="' + slot + '">' + v.length + ' / ' + b.essay.limit + '자</span></div>';
+        else h += '<div class="yrow"><span class="ylab">' + esc(b.label) + (b.limit ? '<small>' + b.limit + '자 이내</small>' : '') + '</span><input type="text" class="yin" data-slot="' + slot + '" value="' + esc(v) + '" autocomplete="off" autocapitalize="off" spellcheck="false"' + (locked ? " disabled" : "") + '><span class="small muted">' + (cnt ? "" : b.pts) + '</span></div>';
+        slot++;
+      });
+      h += '</div>';
+    });
+    h += '</div>';
+    if (!fin && !s.done) h += '<div class="stickybar"><button class="btn primary" id="ygrade"' + (cool > 0 ? " disabled" : "") + '>' + (cool > 0 ? "대기 중 · " + mmss(cool) : "채점하기 (" + (tries + 1) + "/" + max + ")") + '</button></div>';
+    if (s.done) h += '<div class="card" style="margin-top:12px"><b>제출 완료</b> <span class="muted small">' + U.fmtDate(s.doneAt, true) + '</span></div>';
+    return h;
+  }
+  function bindY(a, s) {
+    clearInterval(coolTimer);
+    if (coolLeft(a, s) > 0) coolTimer = setInterval(function () {
+      var l = coolLeft(a, s), el = $("#cooldown"), g0 = $("#ygrade");
+      if (!el || cur !== a) { clearInterval(coolTimer); return; }
+      if (l <= 0) { clearInterval(coolTimer); renderTask(); U.toast("다시 채점할 수 있어요"); return; }
+      el.textContent = mmss(l); if (g0) g0.textContent = "대기 중 · " + mmss(l);
+    }, 1000);
+    U.$$(".yin").forEach(function (inp) {
+      inp.oninput = function () {
+        var i = +inp.getAttribute("data-slot"); answers[i] = inp.value; ySave(a);
+        var c = document.querySelector('[data-cnt="' + i + '"]'); if (c) c.textContent = inp.value.length + " / " + c.textContent.split("/")[1].trim();
+      };
+    });
+    U.$$("[data-yc]").forEach(function (b) {
+      b.onclick = function () {
+        var i = +b.getAttribute("data-yc"), k = b.getAttribute("data-k"); confs[i] = confs[i] === k ? undefined : k; ySave(a);
+        U.$$('[data-yc="' + i + '"]').forEach(function (x) { x.setAttribute("aria-pressed", String(x.getAttribute("data-k") === confs[i])); });
+      };
+    });
+    var g = $("#ygrade");
+    if (g) g.onclick = function () {
+      if (coolLeft(a, s) > 0) return;
+      var total = U.ySlots(a.yitems), filled = 0;
+      for (var i = 0; i < total; i++) if (answers[i] && String(answers[i]).trim()) filled++;
+      if (filled < total && !g.getAttribute("data-armed")) { g.setAttribute("data-armed", "1"); g.textContent = "빈칸 " + (total - filled) + "개 · 그래도 채점하려면 한 번 더"; return; }
+      var r = U.yGrade(a.yitems, answers), auto = U.yAutoMax(a);
+      s.attempts = s.attempts || [];
+      var at = { at: new Date().toISOString(), answers: a.yitems.length ? answers.slice(0, total).map(function (x) { return x || ""; }) : [], pts: r.pts, correct: r.correct, graded: r.graded, wrongs: r.wrongs, partials: r.partials, wrong: [], score: auto ? Math.round(r.pts / auto * 100) : 0 };
+      if (confs.some(function (x) { return x; })) at.conf = a.yitems.map(function (_, i) { return confs[i] || ""; });
+      s.attempts.push(at);
+      if (finished(a, s)) { s.done = true; s.doneAt = new Date().toISOString(); }
+      g.disabled = true;
+      S.saveSubmission(s).then(function () { renderTask(); window.scrollTo(0, 0); }, function (e) { g.disabled = false; U.toast("저장 실패: " + e.message); });
     };
   }
   function essayHtml(a, s) {

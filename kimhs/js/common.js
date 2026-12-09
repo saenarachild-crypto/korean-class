@@ -51,8 +51,8 @@
   function ymdL(d) { return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2); }
   /* 제작기가 만든 OMR·셀프해설지 html에서 과제 정보를 꺼낸다 (window.__BAKED_ASGN__) */
   U.siteBase = "https://saenarachild-crypto.github.io/korean-class/";
-  function bakedJson(html) {
-    var i = html.indexOf("window.__BAKED_ASGN__"); if (i < 0) return null;
+  function bakedJson(html, marker) {
+    var i = html.indexOf(marker || "window.__BAKED_ASGN__"); if (i < 0) return null;
     var j = html.indexOf("{", i), depth = 0, str = null, esc0 = false;
     for (var k = j; k < html.length; k++) {
       var c = html.charAt(k);
@@ -63,8 +63,14 @@
   }
   function areaOf(label) { return /독서/.test(label) && !/문학/.test(label) ? "독서" : /문학/.test(label) && !/독서/.test(label) ? "문학" : "공통"; }
   U.parseOmrHtml = function (html, url) {
+    var stem = (url.split("/").pop() || "").replace(/\.html?(\?.*)?$/, "");
+    var y = bakedJson(html, "var OMR = ");
+    if (y && y.items && y.items.length && y.items[0].blanks) { // 약술 논술 OMR
+      return { id: stem, src: url, type: "yaksul", title: "약술 논술 " + y.round + "회", yitems: y.items, ymax: y.max || 100, essayPts: y.essayPts || 0, essayDesc: y.essayDesc || "",
+        files: [], readings: [], opt: null, timeLimit: 0, maxAttempts: 3, cooldownMin: 5, selfRequired: false, note: y.items.map(function (it) { return it.univ; }).filter(function (v, i, a) { return a.indexOf(v) === i; }).join(" · ") + " 유형" };
+    }
     var d = bakedJson(html); if (!d) throw new Error("이 파일에서 정답 정보를 찾지 못했어요");
-    var stem = (url.split("/").pop() || "").replace(/\.html?(\?.*)?$/, ""), items = [], o = { id: stem, src: url, files: [], readings: [], opt: null, timeLimit: 0, maxAttempts: 3, cooldownMin: 10, selfRequired: false, note: "" };
+    var items = [], o = { id: stem, src: url, files: [], readings: [], opt: null, timeLimit: 0, maxAttempts: 3, cooldownMin: 10, selfRequired: false, note: "" };
     if (d.sectionA) { // 주간과제·미니모의고사 OMR
       var A = d.sectionA, B = d.sectionB && d.sectionB.answers && d.sectionB.answers.length ? d.sectionB : null;
       [A].concat(B ? [B] : []).forEach(function (sec) {
@@ -88,6 +94,52 @@
       o.files.push({ name: "셀프해설지 (원래 양식)", url: url, afterDone: true });
     } else throw new Error("알 수 없는 OMR 형식이에요");
     o.items = items; return o;
+  };
+  /* 약술 논술 채점 (예전 약술 논술 OMR 공통 스크립트와 같은 규칙)
+     accept 정답, alt[{accept,pts}] 감점 인정, partial 부분 정답(선생님 확인), grp 묶음(모두 맞아야 점수),
+     set 순서 무관 묶음, dep 앞 칸이 맞아야 인정, keepHyphen, limit 글자 수(띄어쓰기 제외, 넘으면 2점 감점), essay 서술형(선생님 채점),
+     문항 score {mode:'count', table} → 맞힌 칸 수로 점수 */
+  U.yNorm = function (str, keepHyphen) {
+    var s = String(str || "").replace(/^\s+|\s+$/g, "").toLowerCase();
+    s = s.replace(/[‐-―－・·‧\/]/g, "-").replace(/\s+/g, "").replace(/[\[\]\(\)\{\}<>《》「」『』.,'"“”‘’:;!?~…·]/g, "");
+    if (!keepHyphen) s = s.replace(/-/g, "");
+    return s;
+  };
+  function yIn(list, v, kh) { if (!list || !v) return false; for (var i = 0; i < list.length; i++) if (U.yNorm(list[i], kh) === v) return true; return false; }
+  U.ySlots = function (items) { var n = 0; items.forEach(function (it) { n += it.blanks.length; }); return n; };
+  U.yAutoMax = function (a) { return Math.round(((a.ymax || 100) - (a.essayPts || 0)) * 10) / 10; };
+  U.yGrade = function (items, answers) {
+    var correct = 0, graded = 0, pts = 0, wrongs = [], partials = [], base = 0, byItem = [];
+    items.forEach(function (it) {
+      var n = it.blanks.length, ok = [], got = [], used = {}, k;
+      for (k = 0; k < n; k++) {
+        var b = it.blanks[k]; ok.push(null); got.push(0);
+        if (b.essay) continue;
+        var raw = answers[base + k], v = U.yNorm(raw, !!b.keepHyphen);
+        var hit = !!v && yIn(b.accept, v, !!b.keepHyphen);
+        var over = hit && b.limit && String(raw || "").replace(/\s+/g, "").length > b.limit;
+        if (over) hit = false;
+        if (hit && b.dep != null && !ok[b.dep]) hit = false;
+        if (hit && b.set) { used[b.set] = used[b.set] || {}; if (used[b.set][v]) hit = false; else used[b.set][v] = true; }
+        ok[k] = hit;
+        if (hit) got[k] = b.pts || 0;
+        else if (over) { got[k] = Math.max(0, (b.pts || 0) - 2); partials.push(it.n + "-" + b.label + "(글자 수 초과 2점 감점)"); }
+        else if (v && b.alt) { for (var a = 0; a < b.alt.length; a++) if (yIn(b.alt[a].accept, v, !!b.keepHyphen)) { got[k] = b.alt[a].pts; partials.push(it.n + "-" + b.label + "(" + b.alt[a].pts + "점 인정)"); break; } }
+        if (!hit && v && got[k] === 0 && yIn(b.partial, v, !!b.keepHyphen)) partials.push(it.n + "-" + b.label);
+      }
+      var grpOK = {};
+      for (k = 0; k < n; k++) { var g = it.blanks[k].grp; if (g) grpOK[g] = (grpOK[g] !== false) && ok[k]; }
+      var itemPts = 0, nOK = 0;
+      for (k = 0; k < n; k++) {
+        var bb = it.blanks[k]; if (bb.essay) continue;
+        graded++;
+        if (ok[k]) { correct++; nOK++; } else wrongs.push(it.n + "-" + bb.label);
+        if (bb.grp) { if (grpOK[bb.grp]) itemPts += bb.pts; } else itemPts += got[k];
+      }
+      if (it.score && it.score.mode === "count") itemPts = it.score.table[Math.min(nOK, it.score.table.length - 1)];
+      pts += itemPts; byItem.push(itemPts); base += n;
+    });
+    return { correct: correct, graded: graded, wrongs: wrongs, partials: partials, pts: Math.round(pts * 10) / 10, byItem: byItem };
   };
   U.confMark = { o: "○", t: "△", x: "✕" }; U.confName = { o: "확실", t: "애매", x: "모름" };
   U.weekStart = function (d) { d = new Date(d); var w = (d.getDay() + 6) % 7; d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - w); return d; };
@@ -138,7 +190,7 @@
     t.textContent = msg; t.className = "show";
     clearTimeout(U._tt); U._tt = setTimeout(function () { t.className = ""; }, 2400);
   };
-  U.typeLabel = { omr: "OMR", video: "영상 강의", essay: "논술 답안", material: "자료" };
+  U.typeLabel = { omr: "OMR", yaksul: "약술형", video: "영상 강의", essay: "논술 답안", material: "자료" };
   // 채점: 정답 개수와 틀린 번호
   // 채점할 문항: 공통 + 고른 선택과목(화작·언매)
   U.itemsOf = function (a, choice) {

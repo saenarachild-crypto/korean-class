@@ -352,3 +352,13 @@ table.att td.a-x{background:#fdf0ea}
 .omr .row{grid-template-columns:2.2em repeat(5,minmax(0,1fr)) auto;gap:6px}
 .omr .row .conf button{aspect-ratio:auto;background:#fff;color:#555;box-shadow:none;text-shadow:none;font-family:var(--sans)}
 .omr .row .conf button[aria-pressed="true"]{background:#111;color:#fff;box-shadow:none}
+/* 약술형 */
+.ycard{margin-top:12px}
+.yhead{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.yhead .conf{display:inline-flex;gap:3px}
+.yhead .conf button{width:30px;height:30px;border:1px solid var(--line);border-radius:8px;background:#fff;color:#555;font-size:.85rem}
+.yhead .conf button[aria-pressed="true"]{background:#111;color:#fff;border-color:#111}
+.yrow{display:grid;grid-template-columns:3.2em minmax(0,1fr) 2.4em;gap:8px;align-items:center;margin:6px 0}
+.ylab{font-weight:700;line-height:1.1}
+.ylab small{display:block;font-weight:500;font-size:.7rem;color:#888}
+.yrow input{width:100%}

@@ -87,10 +87,14 @@ for stem, fs in stems.items():
         nm = re.search(r"약술 논술 (\S+) \d", t); grp = "약술 논술 · " + (nm.group(1) if nm else "학생별")
     m = re.findall(r"\d+", stem)
     add(grp, t, BASE + main, BASE + om if (om and paper) else None, order=int(m[0]) if m else 0)
+    if om and "var OMR = " in read(os.path.join(ROOT, om)):  # 사이트에서 채점하는 약술형 과제로도 낼 수 있게(내용은 낼 때 파일에서 읽음)
+        e = {"id": os.path.basename(om)[:-5], "group": grp, "title": t, "date": "", "lazy": True, "type": "yaksul", "src": BASE + om, "order": int(m[0]) if m else 0}
+        if paper: e["paper"] = BASE + paper
+        omr.append(e)
 
 links.sort(key=lambda x: (x["group"], x["order"], x["title"]))
 GO = ["주간과제", "미니모의고사", "마침내 시뮬", "마침내 모의고사 끝판", "기타 OMR"]
-omr.sort(key=lambda x: (GO.index(x["group"]), x["date"], x["title"]))
+omr.sort(key=lambda x: (GO.index(x["group"]) if x["group"] in GO else 50, x["group"], x.get("order", 0), x["date"], x["title"]))
 LO = ["마침내 시뮬 셀프해설지", "수특완 단기 암기 훈련", "고전 어휘", "약술 논술 · 공통 회차", "약술 논술 · 문법", "약술 논술 · 대학별 특강"]
 links.sort(key=lambda x: (LO.index(x["group"]) if x["group"] in LO else 99, x["group"], x["order"], x["title"]))
 json.dump({"built": __import__("datetime").date.today().isoformat(), "omr": omr, "links": links}, open(OUT, "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
