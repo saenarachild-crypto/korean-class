@@ -45,7 +45,7 @@
   function frame(body) {
     var pend = students.filter(function (s) { return s.status === "pending"; }).length;
     root.innerHTML = '<header class="topbar"><div class="wrap"><a class="brand" href="index.html">' + U.mark() + '김현석 국어<small>선생님</small></a><span class="sp"></span>' +
-      '<a class="btn small" href="app.html">학생 화면</a><button class="btn small" id="out">로그아웃</button></div></header>' +
+      '<a class="btn small" href="' + (S.mode === "firebase" ? "app.html?preview=1" : "app.html") + '">학생 화면' + (S.mode === "firebase" ? " 미리보기" : "") + '</a><button class="btn small" id="out">로그아웃</button></div></header>' +
       '<main class="wrap"><div class="tabs" role="tablist">' + tb("status", "제출 현황") + tb("assign", "과제") + tb("learn", "강의·자료") + tb("qna", "질문" + (openQ() ? " " + openQ() : "")) +
       tb("talk", "상담" + (unreadThreads().length ? " " + unreadThreads().length : "")) + tb("students", "학생" + (pend ? " · 승인 대기 " + pend : "")) + tb("report", "학부모 리포트") + tb("data", "데이터") + '</div>' + body + '</main>';
     $("#out").onclick = function () { S.signOut(); };

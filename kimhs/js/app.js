@@ -80,8 +80,10 @@
 
   /* ---------- 메인 ---------- */
   function topbar() {
-    return '<header class="topbar"><div class="wrap"><a class="brand" href="index.html">' + U.mark() + '김현석 국어<small>' + esc(classNames(me.classIds)) + '</small></a>' +
-      '<span class="sp"></span><span class="who">' + esc(me.name) + '</span><button class="btn small" id="out">로그아웃</button></div></header>';
+    var pv = me.preview ? '<div class="pvbar"><b>선생님 미리보기</b><select id="pvcls" aria-label="미리 볼 반">' + classes.map(function (c) { return '<option value="' + c.id + '"' + (me.classIds[0] === c.id ? " selected" : "") + '>' + esc(c.name) + '</option>'; }).join("") +
+      '</select><span>여기서 누른 것은 저장되지 않아요</span><a href="teacher.html">선생님 화면으로</a></div>' : "";
+    return pv + '<header class="topbar"><div class="wrap"><a class="brand" href="index.html">' + U.mark() + '김현석 국어<small>' + esc(classNames(me.classIds)) + '</small></a>' +
+      '<span class="sp"></span><span class="who">' + esc(me.name) + '</span>' + (me.preview ? "" : '<button class="btn small" id="out">로그아웃</button>') + '</div></header>';
   }
   function loadAll() {
     return Promise.all([S.listAssignments(me.classIds), S.listMySubmissions(me.uid), S.listLectures(me.classIds), S.listMaterials(me.classIds),
@@ -493,7 +495,10 @@
     return learn + '<div class="stat"><b>' + avg + '</b><span>첫 채점 평균</span></div></div>' +
       '<div class="tw"><table><thead><tr><th>과제</th><th>첫 점수</th><th>최종 점수</th><th>채점 횟수</th></tr></thead><tbody>' + rows + '</tbody></table></div>';
   }
-  function bindTop() { var o = $("#out"); if (o) o.onclick = function () { S.signOut(); }; }
+  function bindTop() {
+    var o = $("#out"); if (o) o.onclick = function () { S.signOut(); };
+    var pc = $("#pvcls"); if (pc) pc.onchange = function () { try { localStorage.setItem("khs-preview-class", pc.value); } catch (e) { /* 무시 */ } location.reload(); };
+  }
 
   /* ---------- 과제 상세 ---------- */
   var cur = null, answers = [];
@@ -670,7 +675,11 @@
         me = u;
         if (!u) return renderLogin();
         if (u.error) { root.innerHTML = '<div class="login"><div class="card">로그인 정보를 불러오지 못했어요: ' + esc(u.error) + '</div></div>'; return; }
-        if (u.role === "teacher") { if (S.mode === "demo") return renderLogin(); location.href = "teacher.html"; return; }
+        if (u.role === "teacher") {
+          if (/[?&]preview=1/.test(location.search)) return startPreview(u);
+          if (S.mode === "demo") return renderLogin();
+          location.href = "teacher.html"; return;
+        }
         if (u.status !== "active") return S.listClasses().then(function (c) { classes = c; renderPending(); });
         tab = "todo";
         var go = function () { S.listClasses().then(function (c) { classes = c; return loadAll(); }).then(function () { markSeen(); renderMain(); })
@@ -679,6 +688,30 @@
         go();
       });
     }).catch(function (e) { root.innerHTML = '<div class="login"><div class="card">시작하지 못했어요: ' + esc(e.message) + '</div></div>'; });
+  }
+  /* ---------- 선생님 미리보기: 학생 화면을 보되 아무것도 저장하지 않는다 ---------- */
+  function startPreview(u) {
+    var mem = { subs: [], views: [], qs: [], msgs: [], thread: null };
+    function keep(list, key) { return function (o) { o = JSON.parse(JSON.stringify(o)); if (key && !o[key]) o[key] = "p" + Date.now() + Math.random(); var i = -1; list.forEach(function (x, j) { if (key && x[key] === o[key]) i = j; }); if (i >= 0) list[i] = o; else list.push(o); return Promise.resolve(o); }; }
+    S.saveSubmission = function (o) { o.id = o.aid + "_" + o.uid; return keep(mem.subs, "id")(o); };
+    S.listMySubmissions = function () { return Promise.resolve(JSON.parse(JSON.stringify(mem.subs))); };
+    S.saveView = function (o) { o.id = o.kind + "_" + o.ref + "_" + o.uid; return keep(mem.views, "id")(o); };
+    S.listMyViews = function () { return Promise.resolve(JSON.parse(JSON.stringify(mem.views))); };
+    S.saveQuestion = keep(mem.qs, "id");
+    S.listMyQuestions = function () { return Promise.resolve(JSON.parse(JSON.stringify(mem.qs))); };
+    S.sendMessage = keep(mem.msgs, "id");
+    S.listMessages = function () { return Promise.resolve(JSON.parse(JSON.stringify(mem.msgs))); };
+    S.saveThread = function (t) { mem.thread = mem.thread || {}; for (var k in t) mem.thread[k] = t[k]; return Promise.resolve(mem.thread); };
+    S.getThread = function () { return Promise.resolve(mem.thread); };
+    S.updateMe = function () { return Promise.resolve(); };
+    S.listClasses().then(function (c) {
+      classes = c;
+      var pick = ""; try { pick = localStorage.getItem("khs-preview-class") || ""; } catch (e) { /* 무시 */ }
+      if (!c.some(function (x) { return x.id === pick; })) pick = c.length ? c[0].id : "";
+      me = { uid: u.uid, name: "미리보기", role: "student", status: "active", classIds: pick ? [pick] : [], consentAt: new Date().toISOString(), preview: true };
+      tab = "todo";
+      return loadAll();
+    }).then(function () { renderMain(); }).catch(function (e) { root.innerHTML = '<div class="login"><div class="card">미리보기를 열지 못했어요: ' + esc(e.message) + '</div></div>'; });
   }
   boot();
 })();

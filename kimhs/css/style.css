@@ -249,3 +249,7 @@ td.num{font-family:var(--sans);font-variant-numeric:tabular-nums}
 .task.cont{display:block;width:100%;margin:0 0 16px;background:var(--ink);color:#fff;border-color:var(--ink)}
 .task.cont .muted,.task.cont .meta{color:rgba(255,255,255,.7)}
 .task.cont .pbar{background:rgba(255,255,255,.25)}.task.cont .pbar i{background:#fff}
+.pvbar{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;justify-content:center;background:var(--ink);color:#fff;font-size:13px;padding:8px 14px}
+.pvbar select{font-size:13px;padding:3px 8px;border-radius:8px;width:auto}
+.pvbar span{opacity:.7}
+.pvbar a{color:#fff;text-decoration:underline}
