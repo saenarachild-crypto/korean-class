@@ -208,7 +208,7 @@ function stepsFor(d,w){
   if(w===0&&d>=6) d=7;
   const _day=((weekData(w)||{days:[]}).days||[])[d-1];
   if(d<=5&&_day&&_day.lv) return [
-    ['v_study','eng','① 단어 '+_day.vocab.length+'개 암기',15],['v_test','eng','② 단어 테스트 (새 단어+누적 복습)',15],
+    ['v_study','eng','① 단어 '+_day.vocab.length+'개 암기',15],['v_test','eng','② 오늘 단어 테스트 (+누적 복습)',15],
     ['c_read','eng','③ 천일문 개념 읽기·MP3 (2유닛)',10],['c_sent','eng','④ 천일문 2유닛 끊어읽기·해석',30],
     ['g_q','eng','⑤ 구문 확인 15문항',15],['e_read','eng','⑥ 독해 지문 3개',20],['e_sent','eng','⑦ 해석 5문장',10],['e_write','eng','⑧ 영작 5문장',10],
     ['m_read','math','① 개념 정리',15],['m_q','math','② 학습지 A 15문제',45],['m_qb','math','③ 학습지 B 15문제',45],['m_fix','math','④ 틀린 이유 고르고 다시 풀기',15],
@@ -468,9 +468,10 @@ function renderStudyDay(day){
     <table class="vtable">${day.vocab.map((v,i)=>`<tr><td>${i+1}</td><td class="w">${esc(v.w)}</td><td class="m ${ds.hideM?'hide':''}" data-m>${esc(v.m)}</td></tr>`).join('')}</table></div>`;
   const vt=ds.vocab;
   h+=`<div class="step">${stepHd('v_test','② 단어 테스트',10)}
-    <div class="small" style="margin-top:6px">오늘 단어 ${day.vocab.length}개 + ${day.rev?'지난 단어 누적 복습 '+day.rev+'개':'이전 복습 '+(cur.d>1?'5개':'0개')} · 영→한 객관식과 한→영 철자 쓰기 섞어서 · <b>90% 이상 통과</b></div>
+    <div class="small" style="margin-top:6px"><b>위 ①에서 외운 오늘 단어 ${day.vocab.length}개만</b> 그대로 출제 · 영→한 객관식(보기도 오늘 단어 뜻) + 한→영 철자 쓰기 · <b>90% 이상 통과</b></div>
     ${vt?scoreBox(vt.score,vt.total,90,`시도 ${vt.tries}회`)+guardInfo(vt.g):''}
-    <div class="row" style="margin-top:8px"><button class="btn eng sm" data-act="vquiz">${vt?'다시 보기':'테스트 시작'}</button>${vt&&vt.wrong&&vt.wrong.length?`<button class="btn sm ghost" data-act="vquizwrong">틀린 단어 ${vt.wrong.length}개만 재시험</button>`:''}</div>
+    <div class="row" style="margin-top:8px"><button class="btn eng sm" data-act="vquiz">${vt?'다시 보기':'오늘 단어 테스트 시작'}</button>${vt&&vt.wrong&&vt.wrong.length?`<button class="btn sm ghost" data-act="vquizwrong">틀린 단어 ${vt.wrong.length}개만 재시험</button>`:''}</div>
+    ${cur.d>1||cur.w>1?`<div class="small" style="margin-top:10px;border-top:1px dashed #e5ded3;padding-top:8px">➕ <b>지난 단어 누적 복습</b> ${(day.rev||5)}개 — 오늘 테스트 통과 뒤 따로 보는 복습 (통과 점수에는 안 들어가요)${ds.vrev?` · 결과 ${ds.vrev.score}/${ds.vrev.total}`:''}</div><div class="row" style="margin-top:6px"><button class="btn sm ghost" data-act="vquizcum">${ds.vrev?'누적 복습 다시':'누적 복습 시작'}</button></div>`:''}
     <div id="quizbox"></div></div>`;
   const cu=day.cheon||{unit:'',title:'',ch:''}; const c=ds.cheon||{};
   h+=`<div class="step">${stepHd('c_read','③ 천일문 '+esc(cu.unit)+' '+esc(cu.title)+' — 개념 읽기·MP3 듣기',15)}
@@ -703,7 +704,7 @@ function reportText(w,d){
   if(d<=5&&cu&&w===0) L.push(`천일문 ${cu.unit} ${cu.title}: ${ds.checks.c_sent?'읽고 노트 정리 완료':'미완료'}`);
   else if(d<=5&&cu) L.push(`천일문 ${cu.unit} ${cu.title}: ${cheonValid(cc)?`#${cc.from}~#${cc.to} 해석 ${cc.ok}/${cc.to-cc.from+1} (${Math.round(cc.ok/(cc.to-cc.from+1)*100)}%)${cc.wrong?' · 틀린 #'+cc.wrong:''}`:'미기록'}`);
   if(d<=5&&ds.lv){ const v=ds.lv, b=v.basis; L.push(`🎚 레벨: 수학 Lv${v.math}${arrow(v.math,v.pm)} · 영어 Lv${v.eng}${arrow(v.eng,v.pe)}${b?` (기준 ${b.date.slice(5)}: 수학 ${b.tm}분·${b.am??'–'}%, 영어 ${b.te}분·${b.ae??'–'}%)`:''}`); }
-  if(d<=5){ L.push(f('단어',ds.vocab,90)+(ds.vocab?` · ${ds.vocab.tries}회 시도`:'')); L.push(f('구문 확인',ds.gram,80)); if(ds.lv){ L.push(f('독해',ds.read,80)); L.push(f('영작',ds.write,80)); } L.push(f('수학A',ds.math,70)+wr(ds.math)); L.push(f('수학B',ds.mathB,70)+wr(ds.mathB)); L.push(f('해석',ds.sent,80)); }
+  if(d<=5){ L.push(f('단어(오늘 단어)',ds.vocab,90)+(ds.vocab?` · ${ds.vocab.tries}회 시도`:'')+(ds.vrev?` · 누적 복습 ${ds.vrev.score}/${ds.vrev.total}`:'')); L.push(f('구문 확인',ds.gram,80)); if(ds.lv){ L.push(f('독해',ds.read,80)); L.push(f('영작',ds.write,80)); } L.push(f('수학A',ds.math,70)+wr(ds.math)); L.push(f('수학B',ds.mathB,70)+wr(ds.mathB)); L.push(f('해석',ds.sent,80)); }
   else if(d===6){ L.push(f('단어30',ds.wv,90)); L.push(f('구문10',ds.wgram,80)); L.push(ds.oral&&ds.oral.done?`천일문 구두 테스트 ${ds.oral.score}/${ds.oral.nums.length}${ds.oral.score>=8?' ✅':' ⚠️'}`:'천일문 구두 테스트 미실시'); L.push(`Chapter Exercises: ${ds.checks.wt_ce?'완료':'미완료'}`); L.push(f('수학15',ds.wmath,70)+wr(ds.wmath)); }
   else { L.push(`남은 오답: 단어 ${weekWrongWords(w).length}개 · 수학 ${weekWrongMath(w).length}문제`); }
   const tm=ds.tm||{eng:0,math:0}; const ft=t=>{ const x=new Date(t); return String(x.getHours()).padStart(2,'0')+':'+String(x.getMinutes()).padStart(2,'0'); };
@@ -735,8 +736,9 @@ function poolMeanings(){ const wd=weekData(cur.w); return wd? wd.allVocab.map(v=
 function startQuiz(items,mode){
   // items: [{w,m,wk,dd}] ; mode: 'day'|'retry'|'week'|'review'
   const qs=shuffle(items).map((it,i)=>({...it,type:i%2===0?'mc':'type'}));
-  const pool=poolMeanings();
-  qs.forEach(q=>{ if(q.type==='mc'){ q.opts=shuffle([q.m,...shuffle(pool.filter(m=>m!==q.m)).slice(0,3)]); } });
+  // 보기는 이번 시험에 나온 단어들의 뜻에서 고름 → 오늘 외운 단어끼리 구별하는 시험
+  const own=[...new Set(items.map(v=>v.m))]; const pool=own.length>=6?own:[...new Set([...own,...poolMeanings()])];
+  qs.forEach(q=>{ if(q.type==='mc'){ q.opts=shuffle([q.m,...shuffle(pool.filter(m=>m!==q.m)).slice(0,3)]); } q.alt=items.filter(v=>v.m===q.m).map(v=>v.w); });
   startSubj('eng');
   QZ={qs,i:0,score:0,wrong:[],mode,answered:false,t0:Date.now(),leaves:0}; document.body.classList.add('quizzing');
   drawQuiz();
@@ -751,8 +753,8 @@ function drawQuiz(){
   h+=`<div class="qbar"><i id="qbar" style="width:100%"></i></div><div class="small">이 문제 제한 ${q.type==='mc'?10:15}초 · 화면 이탈 ${QZ.leaves}회</div><div id="qfb" class="fb"></div></div>`;
   box.innerHTML=h; QZ.qt0=Date.now(); QZ.qlim=(q.type==='mc'?10:15)*1000;
   box.querySelectorAll('[data-qo]').forEach(b=>b.onclick=()=>answerQ(q.opts[+b.dataset.qo]===q.m, b));
-  const inp=$('#qtype'); if(inp){ inp.onpaste=e=>{e.preventDefault(); toast('붙여넣기는 할 수 없어요');}; inp.focus(); inp.onkeydown=e=>{ if(e.key==='Enter') answerQ(normEn(inp.value)===normEn(q.w)); }; }
-  const sb=box.querySelector('[data-act="qsubmit"]'); if(sb) sb.onclick=()=>answerQ(normEn($('#qtype').value)===normEn(q.w));
+  const inp=$('#qtype'); if(inp){ inp.onpaste=e=>{e.preventDefault(); toast('붙여넣기는 할 수 없어요');}; inp.focus(); inp.onkeydown=e=>{ if(e.key==='Enter') answerQ((q.alt||[q.w]).some(w=>normEn(inp.value)===normEn(w))); }; }
+  const sb=box.querySelector('[data-act="qsubmit"]'); if(sb) sb.onclick=()=>answerQ((q.alt||[q.w]).some(w=>normEn($('#qtype').value)===normEn(w)));
 }
 function answerQ(ok,btn,why){
   if(!QZ||QZ.answered) return; QZ.answered=true;
@@ -773,8 +775,9 @@ function finishQuiz(){
   else if(QZ.mode==='retry'){ const v=ds.vocab; v.tries++; const fixed=v.wrong.length-QZ.wrong.length; v.score=Math.min(v.total,v.score+fixed); v.wrong=QZ.wrong.map(q=>q.w); v.g={dur:(v.g?v.g.dur:0)+g.dur, leaves:Math.max(v.g?v.g.leaves:0,g.leaves)}; ds.checks.v_test = v.g.leaves<LEAVE_MAX && v.score/v.total>=.9; }
   else if(QZ.mode==='week'){ ds.wv={score:QZ.score,total,g}; ds.checks.wt_v=!bad; }
   else if(QZ.mode==='review'){ if(!QZ.wrong.length) ds.checks.r_v=true; }
+  else if(QZ.mode==='cum'){ ds.vrev={score:QZ.score,total,g,wrong:QZ.wrong.map(q=>q.w)}; }
   save();
-  const msg = QZ.mode==='review' ? (QZ.wrong.length?`아직 ${QZ.wrong.length}개 남았어요. 다시 외우고 재시험!`:'전부 맞혔어요! 오답 목록이 비었습니다 🎉') : `${QZ.score}/${total} — ${QZ.score/total>=.9?'통과! 🎉':'90% 미만: 틀린 단어만 재시험하세요'}`;
+  const msg = QZ.mode==='cum' ? `누적 복습 ${QZ.score}/${total} — 틀린 단어는 오답 탭에 모였어요` : QZ.mode==='review' ? (QZ.wrong.length?`아직 ${QZ.wrong.length}개 남았어요. 다시 외우고 재시험!`:'전부 맞혔어요! 오답 목록이 비었습니다 🎉') : `${QZ.score}/${total} — ${QZ.score/total>=.9?'통과! 🎉':'90% 미만: 틀린 단어만 재시험하세요'}`;
   toast(msg); QZ=null; render();
 }
 function dayItems(w,d){ const wd=weekData(w); return wd.days[d-1].vocab.map(v=>({...v,wk:w,dd:d})); }
@@ -1004,7 +1007,8 @@ function getQs(name){
 function act(a,b){
   const ds=DS();
   if(a==='hideall'){ ds.hideM=!ds.hideM; save(); render(); return; }
-  if(a==='vquiz'){ const items=dayItems(cur.w,cur.d).concat(cur.d>1?reviewPick():[]); startQuiz(items,'day'); return; }
+  if(a==='vquiz'){ startQuiz(dayItems(cur.w,cur.d),'day'); return; }
+  if(a==='vquizcum'){ startQuiz(reviewPick(),'cum'); return; }
   if(a==='vquizwrong'){ const all=Object.values(D.weeks).filter(Boolean).flatMap(x=>x.allVocab||[]); const items=ds.vocab.wrong.map(w=>{const v=all.find(x=>x.w===w)||{w,m:''}; return {...v,wk:cur.w,dd:cur.d};}); startQuiz(items,'retry'); return; }
   if(a==='wquiz'){ startQuiz(weekTestItems(weekData(cur.w)).map(v=>({...v,wk:cur.w,dd:6})),'week'); return; }
   if(a==='rquiz'){ startQuiz(weekWrongWords(cur.w).map(v=>({w:v.word,m:v.m,wk:v.w,dd:v.d})),'review'); return; }
