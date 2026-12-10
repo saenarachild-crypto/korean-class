@@ -24,7 +24,7 @@ L.append("① 단어 — 영어를 불러 주고 뜻 말하기 (앱 카드와 �
 for k in range(3):
     v = dd['vocab'][(seed + k * 7) % n]; L.append(f"   • {v['w']} → {v['m']}")
 g = dd['gram']['q'][seed % len(dd['gram']['q'])]
-rot = seed % len(g['c']); ch = g['c'][rot:] + g['c'][:rot]
+rot = (seed * 7 + 3) % len(g['c']); ch = g['c'][rot:] + g['c'][:rot]
 L += ["", "② 문법 — 문제를 읽어 주고 고르게 하기", f"   Q. {txt(g['q'])}", "   보기: " + " / ".join(f"{i+1}) {txt(c)}" for i, c in enumerate(ch)), f"   정답: {txt(g['c'][g['a']])}"]
 s = dd['sent'][(seed + 2) % len(dd['sent'])]
 L += ["", "③ 해석 — 영어 문장을 보여 주고 우리말로", f"   {s['e']}", f"   모범 해석: {s['k']} (뜻이 같으면 정답)"]
