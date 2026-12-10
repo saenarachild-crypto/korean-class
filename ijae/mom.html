@@ -60,6 +60,18 @@ const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&g
 const txt=s=>{const d=document.createElement('div');d.innerHTML=String(s||'');return d.textContent.trim();};
 const DOW='일월화수목금토';
 let D=null;
+const b64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+async function dec(E,raw){ const key=await crypto.subtle.importKey('raw',raw,'AES-GCM',false,['decrypt']); return new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:b64(E.iv)},key,b64(E.ct))); }
+async function unlock(E){
+  const K='ijae-key-'+E.salt; let saved=null; try{ saved=localStorage.getItem(K); }catch(e){}
+  if(saved){ try{ return await dec(E,b64(saved)); }catch(e){} }
+  $('#out').innerHTML='<div style="text-align:center;padding:10px"><div style="font-size:30px">🔒</div><div class="small" style="margin:4px 0 8px">가족 비밀번호를 입력하세요 (이 휴대폰에서 한 번만)</div><input id="pw" type="password" style="width:100%;padding:9px;border:1px solid #ddd;border-radius:9px;font-size:16px"><button class="btn" id="pwb" style="margin-top:8px;width:100%">열기</button><div id="pwm" class="small" style="color:#b91c1c;margin-top:6px"></div></div>';
+  return await new Promise(res=>{ const go=async()=>{ const pw=$('#pw').value; if(!pw) return; $('#pwm').textContent='여는 중…';
+    try{ const base=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveBits']);
+      const raw=new Uint8Array(await crypto.subtle.deriveBits({name:'PBKDF2',salt:b64(E.salt),iterations:E.iter,hash:'SHA-256'},base,256));
+      const t=await dec(E,raw); try{ localStorage.setItem(K,btoa(String.fromCharCode(...raw))); }catch(e){} res(t); }catch(e){ $('#pwm').textContent='비밀번호가 달라요'; } };
+    $('#pwb').onclick=go; $('#pw').onkeydown=e=>{ if(e.key==='Enter') go(); }; });
+}
 function kstToday(){ const n=new Date(Date.now()+9*3600e3); return n.toISOString().slice(0,10); }
 function parseD(s){ const [y,m,d]=s.split('-').map(Number); return new Date(Date.UTC(y,m-1,d)); }
 function wd(dateStr){ const st=parseD(D.start), t=parseD(dateStr); const diff=Math.round((t-st)/864e5); if(diff<0) return null; return {w:Math.floor(diff/7)+1,d:diff%7+1}; }
@@ -105,8 +117,8 @@ async function renderPdfs(p){
 (async()=>{
   try{
     const html=await (await fetch('./',{cache:'no-cache'})).text();
-    const m=html.match(/<script type="application\/json" id="data">([\s\S]*?)<\/script>/);
-    D=JSON.parse(m[1]);
+    const m=html.match(/<script type="application\/json" id="data-enc">([\s\S]*?)<\/script>/);
+    D=JSON.parse(await unlock(JSON.parse(m[1])));
   }catch(e){ $('#out').innerHTML='<div class="muted">자료를 불러오지 못했어요. 인터넷 연결을 확인하고 새로고침해 주세요.</div>'; return; }
   $('#dt').value=kstToday(); $('#dt').onchange=render; $('#today').onclick=()=>{ $('#dt').value=kstToday(); render(); };
   render();

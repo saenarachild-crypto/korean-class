@@ -2,10 +2,24 @@
 """엄마 확인용 카톡 메시지 만들기: python3 momquiz.py [YYYY-MM-DD]
 ijae/index.html 안의 데이터로 그날 문제와 답을 뽑는다. 주말·자료 없는 날은 SKIP 출력."""
 import json, re, sys, datetime, html, os
+
+def _load_data(src):
+    import json, re, os, base64
+    m = re.search(r'<script type="application/json" id="data-enc">(.*?)</script>', src, re.S)
+    if not m:
+        return json.loads(re.search(r'<script type="application/json" id="data">(.*?)</script>', src, re.S).group(1))
+    E = json.loads(m.group(1))
+    pw = os.environ.get('IJAE_PW')
+    if not pw: raise SystemExit('NOPW: 가족 비밀번호를 환경변수 IJAE_PW로 넘겨 주세요')
+    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+    from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
+    from cryptography.hazmat.primitives import hashes
+    key = PBKDF2HMAC(algorithm=hashes.SHA256(), length=32, salt=base64.b64decode(E['salt']), iterations=E['iter']).derive(pw.encode())
+    return json.loads(AESGCM(key).decrypt(base64.b64decode(E['iv']), base64.b64decode(E['ct']), None))
+
 here = os.path.dirname(os.path.abspath(__file__))
 src = open(os.path.join(here, '..', 'index.html'), encoding='utf-8').read()
-m = re.search(r'<script type="application/json" id="data">(.*?)</script>', src, re.S)
-D = json.loads(m.group(1))
+D = _load_data(src)
 day = datetime.date.fromisoformat(sys.argv[1]) if len(sys.argv) > 1 else (datetime.datetime.utcnow() + datetime.timedelta(hours=9)).date()
 start = datetime.date.fromisoformat(D['start'])
 diff = (day - start).days

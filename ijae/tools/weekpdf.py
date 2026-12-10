@@ -4,9 +4,24 @@ ijae/index.html을 열어 앱의 printDay()로 월~금 교재를 만들고 한 �
 필요: playwright + chromium(또는 /usr/bin/google-chrome)"""
 import asyncio, datetime, json, os, re, sys, shutil
 from playwright.async_api import async_playwright
+
+def _load_data(src):
+    import json, re, os, base64
+    m = re.search(r'<script type="application/json" id="data-enc">(.*?)</script>', src, re.S)
+    if not m:
+        return json.loads(re.search(r'<script type="application/json" id="data">(.*?)</script>', src, re.S).group(1))
+    E = json.loads(m.group(1))
+    pw = os.environ.get('IJAE_PW')
+    if not pw: raise SystemExit('NOPW: 가족 비밀번호를 환경변수 IJAE_PW로 넘겨 주세요')
+    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+    from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
+    from cryptography.hazmat.primitives import hashes
+    key = PBKDF2HMAC(algorithm=hashes.SHA256(), length=32, salt=base64.b64decode(E['salt']), iterations=E['iter']).derive(pw.encode())
+    return json.loads(AESGCM(key).decrypt(base64.b64decode(E['iv']), base64.b64decode(E['ct']), None))
+
 here = os.path.dirname(os.path.abspath(__file__)); root = os.path.join(here, '..')
 src = open(os.path.join(root, 'index.html'), encoding='utf-8').read()
-D = json.loads(re.search(r'<script type="application/json" id="data">(.*?)</script>', src, re.S).group(1))
+D = _load_data(src)
 start = datetime.date.fromisoformat(D['start'])
 today = (datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=9)).date()
 w = int(sys.argv[1]) if len(sys.argv) > 1 else ((today - start).days // 7 + 2)
@@ -20,7 +35,14 @@ async def main():
         b = await p.chromium.launch(**({'executable_path': exe} if exe else {}))
         pg = await b.new_page()
         await pg.clock.install(time=datetime.datetime(today.year, today.month, today.day, 8))
+        import base64 as _b
+        from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC as _P
+        from cryptography.hazmat.primitives import hashes as _h
+        _E = json.loads(re.search(r'<script type="application/json" id="data-enc">(.*?)</script>', src, re.S).group(1))
+        _k = _P(algorithm=_h.SHA256(), length=32, salt=_b.b64decode(_E['salt']), iterations=_E['iter']).derive(os.environ['IJAE_PW'].encode())
+        await pg.add_init_script(f"try{{localStorage.setItem('ijae-key-{_E['salt']}','{_b.b64encode(_k).decode()}')}}catch(e){{}}")
         await pg.goto('file://' + os.path.abspath(os.path.join(root, 'index.html')))
+        await pg.wait_for_function("typeof printDay==='function'")
         await pg.evaluate("window.print=()=>{}")
         parts = []
         for d in range(1, 6):
@@ -36,4 +58,6 @@ async def main():
         await pg.pdf(path=out, format='A4', print_background=True)
         await b.close()
 asyncio.run(main())
+from pypdf import PdfReader, PdfWriter
+_w = PdfWriter(clone_from=PdfReader(out)); _w.encrypt(os.environ['IJAE_PW'], algorithm='AES-256'); _w.write(out)
 print(out)
