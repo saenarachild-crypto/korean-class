@@ -30,7 +30,13 @@ s = dd['sent'][(seed + 2) % len(dd['sent'])]
 L += ["", "③ 해석 — 영어 문장을 보여 주고 우리말로", f"   {s['e']}", f"   모범 해석: {s['k']} (뜻이 같으면 정답)"]
 cu = dd.get('cheon') or {}
 if cu.get('unit'):
-    L += ["", f"④ 천일문 {cu['unit']} ({cu.get('title','')}) — 책을 펴서 오늘 범위 문장 2개를 골라 해석시키기", "   정답 확인: 천일비급(해설집)"]
+    cs = dd.get('cs')
+    if cs:
+        c1 = cs[(seed + 3) % len(cs)]
+        L += ["", f"④ 천일문 {cu['unit']} 변형 문장 — 문장을 보여 주고 어디서 끊는지(/)와 해석 말하기", f"   {c1['e']}",
+              "   끊어읽기: " + " / ".join(f"{c} [{r}]" for c, r in zip(c1['chunks'], c1['roles'])), f"   모범 해석: {c1['k']}"]
+    else:
+        L += ["", f"④ 천일문 {cu['unit']} ({cu.get('title','')}) — 책을 펴서 오늘 범위 문장 2개를 골라 해석시키기", "   정답 확인: 천일비급(해설집)"]
 if dd.get('pool'):
     B = dd['pool']['B']; q = B[0] if seed % 2 == 0 else B[8 if len(B) > 8 else 0]
 else:
