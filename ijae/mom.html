@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>이재 엄마 확인</title>
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="이재 엄마확인">
+<meta name="theme-color" content="#b5485d">
+<style>
+:root{--ink:#1d2433;--line:#e5ded3;--mom:#b5485d;--eng:#2f6fdb;--math:#13856b;--kor:#c0477a;--bg:#faf7f2}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 -apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Noto Sans KR',sans-serif}
+.wrap{max-width:640px;margin:0 auto;padding:14px 14px 40px}
+h1{font-size:20px;margin:4px 0 2px}
+.sub{font-size:13px;color:#667}
+.card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px;margin-top:12px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.btn{border:0;border-radius:10px;padding:9px 14px;font:inherit;font-weight:700;background:var(--mom);color:#fff;cursor:pointer;text-decoration:none;display:inline-block}
+.btn.ghost{background:#fff;color:var(--ink);border:1px solid var(--line)}
+.btn.sm{padding:6px 10px;font-size:13px}
+.tag{display:inline-block;font-size:12px;font-weight:700;color:#fff;border-radius:6px;padding:1px 8px;margin-right:6px}
+.t-eng{background:var(--eng)}.t-math{background:var(--math)}.t-kor{background:var(--kor)}
+.item{border-top:1px dashed var(--line);padding:10px 0}
+.item:first-of-type{border-top:0}
+.q{margin-top:4px}
+.en{font-family:Georgia,serif;font-size:16px}
+.ans{display:none;margin-top:6px;background:#f2f8f4;border-radius:8px;padding:6px 10px;font-size:14px}
+.item.open .ans{display:block}
+.show{margin-top:6px}
+.ox{margin-left:auto;display:flex;gap:6px}
+.ox button{width:38px;height:34px;border-radius:9px;border:1px solid var(--line);background:#fff;font-size:17px;cursor:pointer}
+.ox button.on{border-color:var(--mom);background:#fde8ee}
+.small{font-size:12.5px;color:#667}
+input[type=date]{font:inherit;padding:6px 8px;border:1px solid var(--line);border-radius:8px}
+.pdf a{margin:4px 6px 0 0}
+.muted{color:#999}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>👩 이재 엄마 확인</h1>
+  <div class="sub">매일 밤 이재 공부가 끝나면 이 화면의 문제를 물어보세요. 카톡 없이 언제든 열 수 있어요 — 홈 화면에 추가해 두세요.</div>
+  <div class="card">
+    <div class="row"><b>날짜</b><input type="date" id="dt"><button class="btn sm ghost" id="today">오늘</button></div>
+    <div id="out" style="margin-top:6px"><div class="small">불러오는 중…</div></div>
+  </div>
+  <div class="card pdf">
+    <h3 style="margin:0 0 4px">📄 교재 PDF</h3>
+    <div class="small">주간 교재는 금요일에 다음 주 분이 올라와요. 날짜별 교재는 이재 앱에서 그날 레벨에 맞춰 만들어져요.</div>
+    <div id="pdfs" style="margin-top:8px"></div>
+  </div>
+  <div class="small" style="margin-top:14px">이재 공부 앱: <a href="./">saenarachild-crypto.github.io/korean-class/ijae/</a></div>
+</div>
+<script>
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const txt=s=>{const d=document.createElement('div');d.innerHTML=String(s||'');return d.textContent.trim();};
+const DOW='일월화수목금토';
+let D=null;
+function kstToday(){ const n=new Date(Date.now()+9*3600e3); return n.toISOString().slice(0,10); }
+function parseD(s){ const [y,m,d]=s.split('-').map(Number); return new Date(Date.UTC(y,m-1,d)); }
+function wd(dateStr){ const st=parseD(D.start), t=parseD(dateStr); const diff=Math.round((t-st)/864e5); if(diff<0) return null; return {w:Math.floor(diff/7)+1,d:diff%7+1}; }
+function item(tag,cls,title,q,ans,key){
+  const saved=JSON.parse(localStorage.getItem('momox')||'{}');
+  return `<div class="item" data-k="${key}"><div class="row"><span class="tag ${cls}">${tag}</span><b>${title}</b><div class="ox"><button data-ox="1" class="${saved[key]===1?'on':''}">⭕</button><button data-ox="0" class="${saved[key]===0?'on':''}">❌</button></div></div><div class="q">${q}</div><button class="btn sm ghost show">정답 보기</button><div class="ans">${ans}</div></div>`;
+}
+function render(){
+  const ds=$('#dt').value; const p=wd(ds); const t=parseD(ds);
+  const head=`<div class="small" style="margin-bottom:4px">${t.getUTCMonth()+1}/${t.getUTCDate()}(${DOW[t.getUTCDay()]})</div>`;
+  if(!p||p.d>5){ $('#out').innerHTML=head+'<div class="muted">주말이나 공부 계획이 없는 날이에요.</div>'; return; }
+  const wk=D.weeks[String(p.w)]; const dd=wk&&wk.days[p.d-1];
+  if(!dd){ $('#out').innerHTML=head+'<div class="muted">이 날 교재는 아직 준비 중이에요.</div>'; return; }
+  const seed=p.w*31+p.d*17, key=ds+':'; let h=head; const n=dd.vocab.length;
+  const words=[0,1,2].map(k=>dd.vocab[(seed+k*7)%n]);
+  h+=item('영어','t-eng','① 단어 — 영어를 불러 주고 뜻 말하기','<span class="en">'+words.map(v=>esc(v.w)).join(' · ')+'</span>',words.map(v=>`<b>${esc(v.w)}</b> → ${esc(v.m)}`).join('<br>'),key+'v');
+  const g=dd.gram.q[seed%dd.gram.q.length]; const rot=(seed*7+3)%g.c.length; const ch=g.c.slice(rot).concat(g.c.slice(0,rot));
+  h+=item('영어','t-eng','② 문법 — 읽어 주고 고르게 하기',esc(txt(g.q))+'<br>'+ch.map((c,i)=>`${i+1}) ${esc(txt(c))}`).join(' / '),'정답: '+esc(txt(g.c[g.a])),key+'g');
+  const s=dd.sent[(seed+2)%dd.sent.length];
+  h+=item('영어','t-eng','③ 해석 — 문장을 보여 주고 우리말로','<span class="en">'+esc(s.e)+'</span>','모범 해석: '+esc(s.k)+' <span class="small">(뜻이 같으면 정답)</span>',key+'s');
+  const cu=dd.cheon||{};
+  if(dd.cs&&dd.cs.length){ const c1=dd.cs[(seed+3)%dd.cs.length];
+    h+=item('영어','t-eng','④ 천일문 '+esc(cu.unit||'')+' — 어디서 끊는지(/)와 해석','<span class="en">'+esc(c1.e)+'</span>',c1.chunks.map((c,i)=>`${esc(c)} <b>[${esc(c1.roles[i]||'')}]</b>`).join(' / ')+'<br>모범 해석: '+esc(c1.k),key+'c'); }
+  let q; if(dd.pool){ const B=dd.pool.B; q=seed%2===0?B[0]:B[B.length>8?8:0]; } else { const qs=dd.math.q; q=qs[seed%qs.length]; }
+  h+=item('수학','t-math','⑤ 수학 — 노트에서 이 문제 풀이를 찾아 설명시키기',esc(q.q),'정답: '+esc(q.a),key+'m');
+  if(dd.kor) h+=item('국어','t-kor','⑥ 국어 — '+esc(dd.kor.label),'워크북에서 틀린 문제 하나를 골라 \'왜 그게 답인지\' 설명해 보라고 하기','정답·해설은 EBS 답지에서 확인',key+'k');
+  h+='<div class="small" style="margin-top:8px">❌가 2개 이상이면 그 부분을 내일 아침에 다시 보게 해 주세요. ⭕/❌는 이 휴대폰에만 저장돼요. 엄마 적립금은 이재 앱의 \'엄마 확인\' 카드에서 비밀번호로 완료해야 들어가요.</div>';
+  $('#out').innerHTML=h;
+  document.querySelectorAll('.show').forEach(b=>b.onclick=()=>{ const it=b.closest('.item'); it.classList.toggle('open'); b.textContent=it.classList.contains('open')?'정답 가리기':'정답 보기'; });
+  document.querySelectorAll('[data-ox]').forEach(b=>b.onclick=()=>{ const it=b.closest('.item'); const k=it.dataset.k; const o=JSON.parse(localStorage.getItem('momox')||'{}'); o[k]=+b.dataset.ox; localStorage.setItem('momox',JSON.stringify(o)); it.querySelectorAll('[data-ox]').forEach(x=>x.classList.toggle('on',x===b)); });
+  renderPdfs(p);
+}
+async function renderPdfs(p){
+  const out=[]; for(const w of [p.w,p.w+1]){ if(w<1) continue; const url=`pdf/week${w}.pdf`;
+    let ok=false; try{ const r=await fetch(url,{method:'HEAD'}); ok=r.ok; }catch(e){}
+    out.push(ok?`<a class="btn sm" href="${url}" download>${w}주차 교재 (월~금)</a>`:`<span class="btn sm ghost muted">${w}주차 교재 준비 중</span>`); }
+  const ds=$('#dt').value; const q=wd(ds);
+  if(q&&q.d<=5&&D.weeks[String(q.w)]) out.push(`<a class="btn sm ghost" href="./?print=${q.w}-${q.d}">이 날 교재만 PDF로 (앱에서)</a>`);
+  $('#pdfs').innerHTML=out.join('');
+}
+(async()=>{
+  try{
+    const html=await (await fetch('./',{cache:'no-cache'})).text();
+    const m=html.match(/<script type="application\/json" id="data">([\s\S]*?)<\/script>/);
+    D=JSON.parse(m[1]);
+  }catch(e){ $('#out').innerHTML='<div class="muted">자료를 불러오지 못했어요. 인터넷 연결을 확인하고 새로고침해 주세요.</div>'; return; }
+  $('#dt').value=kstToday(); $('#dt').onchange=render; $('#today').onclick=()=>{ $('#dt').value=kstToday(); render(); };
+  render();
+})();
+</script>
+</body>
+</html>

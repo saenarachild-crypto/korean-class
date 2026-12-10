@@ -1287,6 +1287,7 @@ setInterval(()=>{
 (function(){ const k=ymd(new Date()); if(T.d===7&&T.w>=1) DS(T.w,7); if(!S.visits[k]){ S.visits[k]=Date.now(); } save(); })();
 restoreSubj();
 render();
+try{ const pm=new URLSearchParams(location.search).get('print'); if(pm&&/^\d+-\d$/.test(pm)){ const [pw,pd]=pm.split('-').map(Number); if(weekData(pw)&&pd>=1&&pd<=5){ cur.w=pw; cur.d=pd; tab='today'; render(true); setTimeout(()=>printDay(pw,pd),400); } } }catch(e){}
 </script>
 </body>
 </html>
