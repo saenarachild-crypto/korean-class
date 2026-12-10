@@ -85,7 +85,9 @@ function render(){
     h+=item('영어','t-eng','④ 천일문 '+esc(cu.unit||'')+' — 어디서 끊는지(/)와 해석','<span class="en">'+esc(c1.e)+'</span>',c1.chunks.map((c,i)=>`${esc(c)} <b>[${esc(c1.roles[i]||'')}]</b>`).join(' / ')+'<br>모범 해석: '+esc(c1.k),key+'c'); }
   let q; if(dd.pool){ const B=dd.pool.B; q=seed%2===0?B[0]:B[B.length>8?8:0]; } else { const qs=dd.math.q; q=qs[seed%qs.length]; }
   h+=item('수학','t-math','⑤ 수학 — 노트에서 이 문제 풀이를 찾아 설명시키기',esc(q.q),'정답: '+esc(q.a),key+'m');
-  if(dd.kor) h+=item('국어','t-kor','⑥ 국어 — '+esc(dd.kor.label),'워크북에서 틀린 문제 하나를 골라 \'왜 그게 답인지\' 설명해 보라고 하기','정답·해설은 EBS 답지에서 확인',key+'k');
+  if(dd.kor&&dd.kor.u){ const tm=dd.kor.u.terms; const t2=[0,1].map(k=>tm[(seed+k*3)%tm.length]);
+    h+=item('국어','t-kor','⑥ 국어 '+esc(dd.kor.label)+' — 개념어 뜻 말하기',t2.map(t=>'「'+esc(t[0])+'」').join(' · '),t2.map(t=>`<b>${esc(t[0])}</b> → ${esc(t[1])}`).join('<br>'),key+'k'); }
+  else if(dd.kor) h+=item('국어','t-kor','⑥ 국어 — '+esc(dd.kor.label),'워크북에서 틀린 문제 하나를 골라 \'왜 그게 답인지\' 설명해 보라고 하기','정답·해설은 EBS 답지에서 확인',key+'k');
   h+='<div class="small" style="margin-top:8px">❌가 2개 이상이면 그 부분을 내일 아침에 다시 보게 해 주세요. ⭕/❌는 이 휴대폰에만 저장돼요. 엄마 적립금은 이재 앱의 \'엄마 확인\' 카드에서 비밀번호로 완료해야 들어가요.</div>';
   $('#out').innerHTML=h;
   document.querySelectorAll('.show').forEach(b=>b.onclick=()=>{ const it=b.closest('.item'); it.classList.toggle('open'); b.textContent=it.classList.contains('open')?'정답 가리기':'정답 보기'; });
