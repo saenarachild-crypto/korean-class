@@ -164,11 +164,12 @@
     var done = assignments.filter(function (a) { return U.subState(a, subs[a.id]) === "done"; }).reverse();
     var body = "";
     if (tab === "todo") {
+      body += homeHero(todo, late);
       body += late.length ? '<h2 class="sec-title late">마감이 지난 과제 ' + late.length + '개</h2><div class="list">' + late.map(taskCard).join("") + '</div>' : "";
       body += '<h2 class="sec-title">이번 주 할 일</h2>' + (todo.length ? '<div class="list">' + todo.map(taskCard).join("") + '</div>' : '<div class="empty">남은 과제가 없어요. 잘했어요!</div>');
       var cont = lectures.filter(function (l) { var v = views["lec_" + l.id]; return v && !v.done && v.pos > 15; })
         .sort(function (x, y) { return (views["lec_" + y.id].last || "") < (views["lec_" + x.id].last || "") ? -1 : 1; })[0];
-      if (cont) { var cv = views["lec_" + cont.id];
+      if (false && cont) { var cv = views["lec_" + cont.id];
         body = '<button class="task cont" data-lid="' + cont.id + '"><span class="small muted">이어서 보기</span><h3>' + esc(cont.title) + '</h3>' +
           '<div class="meta"><span class="pbar"><i style="width:' + (cv.pct || 0) + '%"></i></span> ' + (cv.pct || 0) + '% · ' + KHS.player.fmtTime(cv.pos) + '부터</div></button>' + body; }
       if (notices.length) body = '<div id="nsrings"></div>' + body;
@@ -182,7 +183,7 @@
     } else if (tab === "talk") {
       body += renderTalk();
     } else {
-      body += renderRecord(done);
+      body += renderRecord(done) + analysis() + wrongNote();
       body += '<h2 class="sec-title">끝낸 과제</h2>' + (done.length ? '<div class="list">' + done.map(taskCard).join("") + '</div>' : '<div class="empty">아직 끝낸 과제가 없어요.</div>');
     }
     var nt = todo.length + late.length, na = newAnswers(), nm = unreadTalk();
@@ -192,7 +193,9 @@
       '</div>' + body + '</main>';
     bindTop();
     U.$$(".tabs button").forEach(function (b) { b.onclick = function () { tab = b.getAttribute("data-t"); renderMain(); window.scrollTo(0, 0); }; });
-    U.$$(".task[data-aid]").forEach(function (b) { b.onclick = function () { openTask(b.getAttribute("data-aid")); }; });
+    U.$$(".task[data-aid], .hc-next[data-aid]").forEach(function (b) { b.onclick = function () { openTask(b.getAttribute("data-aid")); }; });
+    U.$$(".hc-next[data-lid]").forEach(function (b) { b.onclick = function () { openLecture(b.getAttribute("data-lid")); }; });
+    bindWrongNote();
     U.$$(".task[data-lid]").forEach(function (b) { b.onclick = function () { openLecture(b.getAttribute("data-lid")); }; });
     if (tab === "todo") bindNotices();
     if (tab === "learn") bindLearn();
@@ -528,7 +531,14 @@
       }).then(function () { U.toast(req ? "상담을 신청했어요" : "보냈어요"); return loadAll(); }).then(renderMain, function (e) { $("#msend").disabled = false; U.toast("보내지 못했어요: " + e.message); });
     };
   }
-  function tabBtn(t, label) { return '<button role="tab" data-t="' + t + '" aria-selected="' + (tab === t) + '">' + label + '</button>'; }
+  var ICON = {
+    todo: '<path d="M4 6h10M4 12h10M4 18h7"/><path d="M17 15l2 2 4-4"/>',
+    learn: '<rect x="3" y="5" width="18" height="12" rx="2"/><path d="M10 9l5 2.5-5 2.5z"/><path d="M8 21h8"/>',
+    qna: '<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.2 2.4c-.5.2-.7.6-.7 1.1v.5"/><path d="M12 16.5h.01"/>',
+    talk: '<path d="M4 5h16v10H9l-5 4z"/>',
+    rec: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>'
+  };
+  function tabBtn(t, label) { return '<button role="tab" data-t="' + t + '" aria-selected="' + (tab === t) + '"><svg viewBox="0 0 24 24" aria-hidden="true">' + ICON[t] + '</svg><span>' + label + '</span></button>'; }
   function attHtml() {
     if (me.preview) return "";
     var vs = Object.keys(views).map(function (k) { return views[k]; });
@@ -536,6 +546,106 @@
     return '<h2 class="sec-title">출결 <span class="small muted">최근 8주 · 과제와 강의로 자동 표시</span></h2><div class="attrow">' + att.map(function (c) {
       return '<div class="a-' + c.status + '"><b>' + U.attMark[c.status] + '</b><span>' + c.label + '</span></div>';
     }).join("") + '</div><p class="small muted" style="margin-top:6px">○ 그 주 과제를 다 냄 · △ 일부만 냄 · ✕ 아무것도 안 함</p>';
+  }
+
+  /* ---------- 홈: 이번 주 목표 · 연속 학습 · 다음 할 일 ---------- */
+  function myStudyDays() {
+    return U.studyDays(Object.keys(views).map(function (k) { return views[k]; }), Object.keys(subs).map(function (k) { return subs[k]; }), myQs);
+  }
+  function ring(pct, label, sub) {
+    var r = 30, c = 2 * Math.PI * r, off = c * (1 - Math.max(0, Math.min(1, pct)));
+    return '<div class="ring"><svg viewBox="0 0 72 72" aria-hidden="true"><circle cx="36" cy="36" r="' + r + '" class="rt"/><circle cx="36" cy="36" r="' + r + '" class="rv" stroke-dasharray="' + c.toFixed(1) + '" stroke-dashoffset="' + off.toFixed(1) + '"/></svg><b>' + label + '</b><span>' + sub + '</span></div>';
+  }
+  function homeHero(todo, late) {
+    var ws = U.weekStart(new Date()), we = new Date(ws); we.setDate(we.getDate() + 7);
+    var weekA = assignments.filter(function (a) { var d = new Date(a.due); return d >= ws && d < we; });
+    var weekDone = weekA.filter(function (a) { return U.subState(a, subs[a.id]) === "done"; }).length;
+    var days = myStudyDays(), streak = U.streak(days), DAY = ["월", "화", "수", "목", "금", "토", "일"], today = U.ymd(new Date());
+    var strip = DAY.map(function (dn, i) { var d = new Date(ws); d.setDate(d.getDate() + i); var k = U.ymd(d); var cls = days[k] ? "on" : k === today ? "now" : d < new Date() ? "off" : "";
+      return '<span class="' + cls + '"><i></i>' + dn + '</span>'; }).join("");
+    var mins = 0; Object.keys(views).forEach(function (k) { var v = views[k]; if (v.kind !== "lec") return; Object.keys(v.days || {}).forEach(function (d) { if (d >= U.ymd(ws)) mins += (v.days[d] || 0) / 60; }); });
+    var hour = new Date().getHours(), hi = hour < 11 ? "좋은 아침이에요" : hour < 18 ? "오늘도 한 걸음" : "오늘 마무리할 시간이에요";
+    var h = '<section class="hero-card"><div class="hc-top"><div><p class="hc-hi">' + esc(U.callName(me.name || "")) + '! ' + hi + '</p>' +
+      '<p class="hc-streak"><b>' + streak + '일</b> 연속 공부 중' + (days[today] ? ' · <span style="white-space:nowrap">오늘 완료 ✓</span>' : streak ? ' · 오늘도 이어 가요' : '') + '</p></div>' +
+      ring(weekA.length ? weekDone / weekA.length : (days[today] ? 1 : 0), weekA.length ? weekDone + "/" + weekA.length : "–", "이번 주 과제") + '</div>' +
+      '<div class="hc-week">' + strip + '</div><p class="hc-note">이번 주 강의 ' + Math.round(mins) + '분 · 한 주에 이틀은 쉬어도 연속 기록이 이어져요</p>';
+    // 다음 할 일 하나
+    var next = late.concat(todo).sort(function (x, y) { return new Date(x.due) - new Date(y.due); })[0];
+    var cont = lectures.filter(function (l) { var v = views["lec_" + l.id]; return v && !v.done && v.pos > 15; })
+      .sort(function (x, y) { return (views["lec_" + y.id].last || "") < (views["lec_" + x.id].last || "") ? -1 : 1; })[0];
+    if (next) {
+      var st = U.subState(next, subs[next.id]), dd = U.dday(next.due);
+      h += '<button class="hc-next" data-aid="' + next.id + '"><span class="small">' + (new Date(next.due) < new Date() ? "마감 지남 · 먼저 끝내요" : "다음 할 일 · " + dd.label) + '</span><b>' + esc(next.title) + '</b><span class="hc-go">' + (st === "progress" ? "이어서 하기" : "시작하기") + ' →</span></button>';
+    }
+    if (cont) { var cv = views["lec_" + cont.id];
+      h += '<button class="hc-next sub" data-lid="' + cont.id + '"><span class="small">이어서 보기 · ' + KHS.player.fmtTime(cv.pos) + '부터</span><b>' + esc(cont.title) + '</b><span class="pbar"><i style="width:' + (cv.pct || 0) + '%"></i></span></button>'; }
+    return h + '</section>';
+  }
+
+  /* ---------- 오답노트: 첫 채점에서 틀린 문항을 모아 다시 본다 ---------- */
+  var wnFilter = "all";
+  function wrongItems() {
+    var out = [];
+    assignments.forEach(function (a) {
+      var s = subs[a.id]; if (a.type !== "omr" || !s || !s.attempts || !s.attempts.length) return;
+      var items = U.itemsOf(a, s.opt), t0 = s.attempts[0], tl = s.attempts[s.attempts.length - 1], fin = finished(a, s) || s.done;
+      items.forEach(function (it, i) {
+        var w0 = t0.wrong.indexOf(it.n) >= 0, mk = (t0.conf || [])[i] || "";
+        if (!w0 && !(mk === "t" || mk === "x")) return;
+        out.push({ a: a, s: s, it: it, i: i, wrong: w0, fixed: w0 && tl.wrong.indexOf(it.n) < 0, mark: mk, fin: fin, done: !!(s.review && s.review[it.n]),
+          why: s.self && s.self.why ? s.self.why[String(it.n)] : "", trap: s.self && s.self.trap ? s.self.trap[String(it.n)] : "" });
+      });
+    });
+    return out;
+  }
+  function wrongNote() {
+    var all = wrongItems(); if (!all.length) return "";
+    var f = { all: function () { return true; }, risk: function (x) { return x.wrong && x.mark === "o"; }, lucky: function (x) { return !x.wrong; }, left: function (x) { return !x.done; } };
+    var list = all.filter(f[wnFilter] || f.all);
+    var areas = {}; all.forEach(function (x) { if (x.wrong) areas[x.it.area || "기타"] = (areas[x.it.area || "기타"] || 0) + 1; });
+    var h = '<h2 class="sec-title">오답노트 <span class="small muted">첫 채점에서 틀렸거나 애매했던 문항 ' + all.length + '개</span></h2>' +
+      '<div class="chips">' + [["all", "전체"], ["risk", "○인데 틀림"], ["lucky", "애매·모름인데 맞음"], ["left", "아직 안 본 것"]].map(function (c) { return '<button class="chip' + (wnFilter === c[0] ? " on" : "") + '" data-wn="' + c[0] + '">' + c[1] + ' ' + all.filter(f[c[0]]).length + '</button>'; }).join("") + '</div>' +
+      '<p class="small muted" style="margin:6px 0 10px">많이 틀린 영역: ' + Object.keys(areas).sort(function (x, y) { return areas[y] - areas[x]; }).map(function (k) { return esc(k) + ' ' + areas[k]; }).join(" · ") + '</p>';
+    var card = function (x) {
+      var sol = x.a.sol && x.a.sol.times && x.a.sol.times[x.it.n] != null && x.fin;
+      return '<div class="card wn' + (x.done ? " done" : "") + '"><div class="wn-h"><b>' + (x.it.ln || x.it.n) + '번</b><span class="small muted">' + esc(x.a.title) + (x.it.area ? ' · ' + esc(x.it.area) : '') + '</span><span style="flex:1"></span>' +
+        (x.wrong ? (x.mark === "o" ? '<span class="pill none">○인데 틀림</span>' : '<span class="pill none">틀림</span>') : '<span class="pill progress">' + U.confMark[x.mark] + '인데 맞음</span>') + (x.fixed ? ' <span class="pill done">다시 풀어 맞힘</span>' : '') + '</div>' +
+        (x.fin && x.wrong ? '<p class="small" style="margin-top:6px">정답 <b>' + ["", "①", "②", "③", "④", "⑤"][x.it.answer] + '</b></p>' : '') +
+        (x.why ? '<p class="small" style="margin-top:6px"><b>내 근거</b> ' + esc(x.why) + '</p>' : '') + (x.trap ? '<p class="small"><b>함정</b> ' + esc(x.trap) + '</p>' : '') +
+        '<div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">' + (sol ? '<button class="btn small" data-wsol="' + x.a.id + '|' + x.it.n + '">▶ 해설 강의</button>' : '') + '<button class="btn small" data-wopen="' + x.a.id + '">과제 열기</button>' +
+        '<button class="btn small' + (x.done ? '' : ' primary') + '" data-wdone="' + x.a.id + '|' + x.it.n + '">' + (x.done ? '다시 볼래요' : '복습했어요') + '</button></div></div>';
+    };
+    h += '<div class="list wnl">' + list.slice(0, 6).map(card).join("") + '</div>';
+    if (list.length > 6) h += '<details class="wnmore"><summary class="btn small">' + (list.length - 6) + '개 더 보기</summary><div class="list wnl" style="margin-top:8px">' + list.slice(6, 80).map(card).join("") + '</div></details>';
+    return h;
+  }
+  function bindWrongNote() {
+    U.$$("[data-wn]").forEach(function (b) { b.onclick = function () { wnFilter = b.getAttribute("data-wn"); renderMain(); }; });
+    U.$$("[data-wopen]").forEach(function (b) { b.onclick = function () { openTask(b.getAttribute("data-wopen")); }; });
+    U.$$("[data-wsol]").forEach(function (b) { b.onclick = function () { var p = b.getAttribute("data-wsol").split("|"), a = null; assignments.forEach(function (x) { if (x.id === p[0]) a = x; }); if (a) openLecture(a.sol.lid, a.sol.times[+p[1]]); }; });
+    U.$$("[data-wdone]").forEach(function (b) {
+      b.onclick = function () {
+        var p = b.getAttribute("data-wdone").split("|"), s = subs[p[0]]; if (!s) return;
+        s.review = s.review || {}; if (s.review[p[1]]) delete s.review[p[1]]; else s.review[p[1]] = new Date().toISOString();
+        S.saveSubmission(s).then(renderMain, function (e) { U.toast("저장 실패: " + e.message); });
+      };
+    });
+  }
+
+  /* ---------- 성적 분석: 첫 채점 점수 흐름 · 영역별 정답률 ---------- */
+  function analysis() {
+    var omr = assignments.filter(function (a) { var s = subs[a.id]; return a.type === "omr" && s && s.attempts && s.attempts.length; })
+      .sort(function (x, y) { return new Date(subs[x.id].attempts[0].at) - new Date(subs[y.id].attempts[0].at); });
+    if (omr.length < 2) return "";
+    var pts = omr.map(function (a) { return U.firstScore(subs[a.id]); }), n = pts.length, W = 320, H = 120, P = 16;
+    var xy = pts.map(function (v, i) { return [P + (W - 2 * P) * (n === 1 ? 0.5 : i / (n - 1)), H - P - (H - 2 * P) * v / 100]; });
+    var path = xy.map(function (q, i) { return (i ? "L" : "M") + q[0].toFixed(1) + " " + q[1].toFixed(1); }).join(" ");
+    var area = {}; omr.forEach(function (a) { var s = subs[a.id], t0 = s.attempts[0]; U.itemsOf(a, s.opt).forEach(function (it) { var k = it.area || "공통"; area[k] = area[k] || [0, 0]; area[k][1]++; if (t0.wrong.indexOf(it.n) < 0) area[k][0]++; }); });
+    var bars = Object.keys(area).map(function (k) { var p = Math.round(area[k][0] / area[k][1] * 100); return '<div class="abar"><span>' + esc(k) + '</span><i><b style="width:' + p + '%"></b></i><em>' + p + '%</em></div>'; }).join("");
+    return '<h2 class="sec-title">성적 분석 <span class="small muted">첫 채점 기준</span></h2><div class="card"><p class="small muted">점수 흐름 · 최근 ' + n + '번</p>' +
+      '<svg class="trend" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="첫 채점 점수 흐름: ' + pts.join(", ") + '"><line x1="' + P + '" x2="' + (W - P) + '" y1="' + (H - P - (H - 2 * P) * 0.8) + '" y2="' + (H - P - (H - 2 * P) * 0.8) + '" class="g80"/><path d="' + path + '"/>' +
+      xy.map(function (q, i) { return '<circle cx="' + q[0].toFixed(1) + '" cy="' + q[1].toFixed(1) + '" r="3.5"><title>' + esc(omr[i].title) + ' ' + pts[i] + '점</title></circle>'; }).join("") + '</svg>' +
+      '<p class="small muted" style="margin-top:12px">영역별 정답률</p>' + bars + '</div>';
   }
   function renderRecord(done) {
     return attHtml() + renderRecord0(done);

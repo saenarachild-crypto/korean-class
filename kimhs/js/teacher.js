@@ -353,8 +353,41 @@
   }
 
   /* ---------- 제출 현황 ---------- */
+  /* 챙길 학생: 며칠째 공부 기록이 없거나, 최근 첫 채점 점수가 떨어지는 학생 */
+  function watchList() {
+    var act = students.filter(function (st) { return st.status === "active"; }), out = [], now = new Date();
+    act.forEach(function (st) {
+      var days = U.studyDays(views.filter(function (v) { return v.uid === st.uid; }), allSubs.filter(function (x) { return x.uid === st.uid; }), questions.filter(function (q) { return q.uid === st.uid; }));
+      var keys = Object.keys(days).sort(), last = keys[keys.length - 1];
+      var gap = last ? Math.floor((now - new Date(last + "T00:00:00")) / 86400000) : null;
+      var joined = st.joinedAt ? Math.floor((now - new Date(st.joinedAt)) / 86400000) : 99;
+      var fs = allSubs.filter(function (x) { var a = asg(x.aid); return x.uid === st.uid && a && a.type === "omr" && x.attempts && x.attempts.length; })
+        .sort(function (x, y) { return new Date(x.attempts[0].at) - new Date(y.attempts[0].at); }).map(function (x) { return x.attempts[0].score; });
+      var why = [];
+      if (gap == null && joined >= 3) why.push("들어온 뒤 공부 기록 없음");
+      else if (gap != null && gap >= 4) why.push(gap + "일째 쉬는 중");
+      if (fs.length >= 3) { var r3 = fs.slice(-3); if (r3[2] < r3[1] && r3[1] < r3[0]) why.push("첫 채점 3번 연속 하락(" + r3.join("→") + ")"); }
+      if (why.length) out.push({ st: st, why: why, streak: U.streak(days) });
+    });
+    return out;
+  }
+  function watchHtml() {
+    var w = watchList(); if (!w.length) return "";
+    return '<div class="card watch"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><b>챙길 학생 ' + w.length + '명</b><span class="small muted">4일 넘게 기록이 없거나 점수가 계속 떨어지는 학생</span><span style="flex:1"></span><button class="btn small" id="watchmsg">개별 안부 문구 복사</button></div>' +
+      '<div class="watch-list">' + w.map(function (x) { return '<span class="wchip"><b>' + esc(x.st.name) + '</b> ' + esc(x.why.join(" · ")) + '</span>'; }).join("") + '</div></div>';
+  }
+  function bindWatch() {
+    var b = $("#watchmsg"); if (!b) return;
+    b.onclick = function () {
+      var txt = watchList().map(function (x) {
+        var n = U.callName(x.st.name);
+        return "[" + x.st.name + "]\n" + n + ", 요즘 어떻게 지내? " + (x.why[0].indexOf("하락") >= 0 ? "최근 과제 점수가 조금 내려가서 걱정돼서 연락했어. 막히는 부분 있으면 질문 탭에 남겨 줘." : "며칠째 공부 기록이 안 보여서 연락했어. 오늘 과제 하나만 열어 보자!") + "\n" + U.appUrl();
+      }).join("\n\n");
+      U.share(txt);
+    };
+  }
   function renderStatus() {
-    if (!assignments.length) return frame('<div class="empty">등록한 과제가 없어요. "과제" 탭에서 만들어 주세요.</div>');
+    if (!assignments.length) { frame(watchHtml() + '<div class="empty">등록한 과제가 없어요. "과제" 탭에서 만들어 주세요.</div>'); bindWatch(); return; }
     var a = asg(selAid);
     var opts = assignments.map(function (x) { return '<option value="' + x.id + '"' + (x.id === selAid ? " selected" : "") + '>' + esc(x.title) + ' · ' + U.fmtDate(x.due) + '</option>'; }).join("");
     var order = {}; classes.forEach(function (c, i) { order[c.id] = i; });
@@ -423,7 +456,8 @@
     h += '<h2 class="sec-title">이번 주 요약</h2><p class="small muted">최근 7일 안에 마감된 과제의 반별 미제출 명단이에요. 토요일 아침에 확인하기 좋아요.</p><pre class="msg" id="weekly"></pre>' +
       '<button class="btn" id="copyW">요약 복사</button>';
     h += '<div id="gradebox"></div>';
-    frame(h);
+    frame(watchHtml() + h);
+    bindWatch();
     $("#selA").onchange = function () { selAid = this.value; renderStatus(); };
     U.$$("[data-gshare]").forEach(function (bt) { bt.onclick = function () { var g = groups[+bt.getAttribute("data-gshare")]; U.share(g.text, link); }; });
     function fillRemind() {
@@ -533,7 +567,7 @@
   /* 문제지 표지에 넣을 OMR QR: 찍으면 로그인 후 바로 이 과제 답안 입력 화면 */
   function loadQrLib() {
     if (window.qrcode) return Promise.resolve();
-    return new Promise(function (ok, no) { var sc = document.createElement("script"); sc.src = "js/qrcode.js?v=20261209g"; sc.onload = ok; sc.onerror = function () { no(new Error("QR 도구를 불러오지 못했어요")); }; document.head.appendChild(sc); });
+    return new Promise(function (ok, no) { var sc = document.createElement("script"); sc.src = "js/qrcode.js?v=20261211a"; sc.onload = ok; sc.onerror = function () { no(new Error("QR 도구를 불러오지 못했어요")); }; document.head.appendChild(sc); });
   }
   function showQr(a) {
     var url = U.appUrl("a=" + a.id);

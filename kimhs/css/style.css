@@ -375,3 +375,52 @@ table.att td.a-x{background:#fdf0ea}
 .selfsheet .qcard{border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:10px 0}
 .selfsheet .qcard.bad{border-color:#e9b9a6;background:#fffaf7}
 .selfsheet select{margin-top:6px}
+/* ---------- 학생 홈: 이번 주 목표 · 연속 학습 · 다음 할 일 ---------- */
+.hero-card{background:#111;color:#fff;border-radius:18px;padding:22px 22px 18px;margin:0 0 26px}
+.hc-top{display:flex;justify-content:space-between;align-items:center;gap:16px}
+.hc-hi{font-size:14px;color:rgba(255,255,255,.7);margin:0 0 4px}
+.hc-streak{font-size:15px;margin:0}.hc-streak b{font-size:30px;letter-spacing:-.02em;margin-right:2px}
+.ring{position:relative;width:78px;height:78px;flex:none;display:grid;place-items:center;text-align:center}
+.ring svg{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg)}
+.ring circle{fill:none;stroke-width:6}.ring .rt{stroke:rgba(255,255,255,.18)}.ring .rv{stroke:#fff;stroke-linecap:round;transition:stroke-dashoffset .6s ease-out}
+.ring b{position:relative;font-size:16px;line-height:1;margin-top:8px}.ring span{position:relative;font-size:10px;color:rgba(255,255,255,.65);margin-top:-14px}
+.hc-week{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin:18px 0 8px}
+.hc-week span{display:flex;flex-direction:column;align-items:center;gap:6px;font-size:11px;color:rgba(255,255,255,.55)}
+.hc-week i{width:26px;height:26px;border-radius:50%;border:1.5px solid rgba(255,255,255,.25)}
+.hc-week .on i{background:#fff;border-color:#fff;box-shadow:inset 0 0 0 7px #111}.hc-week .on{color:#fff}
+.hc-week .now i{border-color:#fff;border-style:dashed}.hc-week .now{color:#fff;font-weight:700}
+.hc-note{font-size:12px;color:rgba(255,255,255,.55);margin:0 0 14px}
+.hc-next{display:grid;grid-template-columns:1fr auto;gap:2px 12px;align-items:center;width:100%;text-align:left;background:#fff;color:#111;border:0;border-radius:12px;padding:14px 16px;margin-top:8px;font-family:var(--sans);cursor:pointer}
+.hc-next .small{grid-column:1;color:var(--ink-3)}.hc-next b{grid-column:1;font-size:16px}
+.hc-go{grid-column:2;grid-row:1/3;font-weight:700;font-size:14px;white-space:nowrap}
+.hc-next.sub{background:rgba(255,255,255,.1);color:#fff}.hc-next.sub .small{color:rgba(255,255,255,.6)}
+.hc-next.sub .pbar{grid-column:1/3;background:rgba(255,255,255,.2)}.hc-next.sub .pbar i{background:#fff}
+.hc-next:hover{transform:translateY(-1px)}.hc-next{transition:transform .12s ease-out}
+/* 오답노트 · 성적 분석 */
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.card.wn{padding:14px 16px}.card.wn.done{opacity:.55}
+.wn-h{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.trend{width:100%;height:auto;max-height:180px;margin-top:6px}
+.trend path{fill:none;stroke:#111;stroke-width:2;stroke-linejoin:round}.trend circle{fill:#111}.trend .g80{stroke:var(--line);stroke-dasharray:3 4}
+.abar{display:grid;grid-template-columns:72px 1fr 40px;align-items:center;gap:10px;font-size:13px;margin-top:8px}
+.abar i{height:8px;border-radius:99px;background:var(--line-soft);overflow:hidden}.abar i b{display:block;height:100%;background:#111;border-radius:99px}
+.abar em{font-style:normal;text-align:right;font-variant-numeric:tabular-nums}
+/* 탭 아이콘 · 휴대폰에서는 아래 고정 탭바 */
+.tabs button svg{display:none;width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+@media (max-width:700px){
+  main.narrow{padding-bottom:84px}
+  main.narrow > .tabs{position:fixed;left:0;right:0;bottom:0;z-index:40;margin:0;gap:0;justify-content:space-around;background:rgba(255,255,255,.96);backdrop-filter:blur(8px);border-top:1px solid var(--line);border-bottom:0;padding:6px 4px calc(6px + env(safe-area-inset-bottom))}
+  main.narrow > .tabs button{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;padding:4px 0;font-size:11px;color:var(--ink-3)}
+  main.narrow > .tabs button svg{display:block}
+  main.narrow > .tabs button[aria-selected="true"]{color:var(--ink)}
+  main.narrow > .tabs button[aria-selected="true"]::after{display:none}
+  main.narrow > .tabs .dot{position:absolute;top:2px;right:calc(50% - 16px)}
+  .hero-card{margin-top:16px}
+}
+.card.watch{border-color:#111;margin-bottom:22px}
+.watch-list{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.wchip{font-size:13px;border:1px solid var(--line);border-radius:999px;padding:5px 11px;background:#FFF4F0}
+.ring{display:flex;flex-direction:column;justify-content:center;align-items:center}
+.ring b{margin-top:0}.ring span{margin-top:3px;font-size:9px}
+.wnl{gap:8px}.card.wn{padding:12px 14px}.card.wn .btn.small{padding:5px 10px;font-size:12px}
+.wnmore{margin-top:10px}.wnmore summary{list-style:none;display:inline-block}.wnmore summary::-webkit-details-marker{display:none}

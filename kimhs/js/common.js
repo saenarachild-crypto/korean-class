@@ -197,6 +197,27 @@
     L.push(""); L.push("■ 앞으로 할 일"); K.todo.forEach(function (g) { var v = (sf.g || {})[g[0]]; if (v && v.trim()) L.push(g[1] + " : " + blk(v)); });
     return L.join("\n");
   };
+  /* 학습한 날: 강의 시청·자료 열람·채점·질문·셀프해설 제출이 있었던 날 */
+  U.ymd = function (d) { d = new Date(d); return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2); };
+  U.studyDays = function (views, subsList, questions) {
+    var set = {};
+    (views || []).forEach(function (v) { Object.keys(v.days || {}).forEach(function (k) { if (v.days[k]) set[k] = 1; }); });
+    (subsList || []).forEach(function (s) { ((s && s.attempts) || []).forEach(function (t) { set[U.ymd(t.at)] = 1; }); if (s && s.doneAt) set[U.ymd(s.doneAt)] = 1; });
+    (questions || []).forEach(function (q) { if (q.at) set[U.ymd(q.at)] = 1; });
+    return set;
+  };
+  // 연속 학습: 한 주(월~일)에 쉬는 날 2번까지는 끊기지 않는다(듀오링고의 '스트릭 프리즈'처럼 숨 돌릴 틈)
+  U.streak = function (days) {
+    var d = new Date(); d.setHours(0, 0, 0, 0);
+    var n = 0, rest = {}, today = U.ymd(d), started = false;
+    for (var i = 0; i < 400; i++) {
+      var k = U.ymd(d), wk = U.ymd(U.weekStart(d));
+      if (days[k]) { n++; started = true; }
+      else if (k !== today) { rest[wk] = (rest[wk] || 0) + 1; if (rest[wk] > 2) break; }
+      d.setDate(d.getDate() - 1);
+    }
+    return started ? n : 0;
+  };
   U.confMark = { o: "○", t: "△", x: "✕" }; U.confName = { o: "확실", t: "애매", x: "모름" };
   U.weekStart = function (d) { d = new Date(d); var w = (d.getDay() + 6) % 7; d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - w); return d; };
   U.weeks = function (n) { var out = [], s = U.weekStart(new Date()); for (var i = n - 1; i >= 0; i--) { var a = new Date(s); a.setDate(a.getDate() - 7 * i); var e = new Date(a); e.setDate(e.getDate() + 7); out.push({ start: a, end: e, label: (a.getMonth() + 1) + "/" + a.getDate() }); } return out; };
