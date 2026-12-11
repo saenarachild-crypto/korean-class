@@ -14,7 +14,7 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&display=swap">
-<link rel="stylesheet" href="css/style.css?v=20261211d">
+<link rel="stylesheet" href="css/style.css?v=20261211e">
 <style>
 /* 단순하게: 첫 화면은 이름과 로그인, 그다음 실제 화면과 맛보기 강의, 그다음 소개 */
 html{scroll-behavior:smooth}
@@ -26,13 +26,24 @@ body{background:#EDEDED;font-size:16px}
 .btn-k{display:inline-block;background:#111;color:#fff;border-radius:999px;padding:11px 22px;font-weight:700;font-size:15px;text-decoration:none;white-space:nowrap;border:0;cursor:pointer;font-family:inherit}
 .btn-o{display:inline-block;border:1.5px solid #111;color:#111;border-radius:999px;padding:10px 22px;font-weight:700;font-size:15px;text-decoration:none;white-space:nowrap}
 .top .btn-k{padding:9px 18px;font-size:14px}
-.head{text-align:center;padding:min(9vh,80px) 20px min(10vh,90px)}
-.head .meta{font-size:14px;color:#444;font-weight:500}
-.head h1{font-weight:900;font-size:clamp(56px,13vw,150px);line-height:1;letter-spacing:-.06em;margin:16px 0 14px;color:#222}
-.head .sub{font-size:clamp(17px,2.4vw,22px);font-weight:500;color:#333;letter-spacing:-.02em}
-.head .cta{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:30px}
-.head .cta a{padding:15px 30px;font-size:16px}
-.head .hnote{margin-top:16px;font-size:14px;color:#555}
+.top{position:relative;background:transparent;-webkit-backdrop-filter:none;backdrop-filter:none}
+.top .in{padding:18px 28px}
+.top .hlogin{font-size:14px;font-weight:600;color:#111;text-decoration:none;border-bottom:1px solid #111;padding-bottom:1px}
+.head{min-height:calc(100svh - 64px);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:0 24px 8vh;position:relative}
+.head .orbs{margin-bottom:clamp(28px,5vh,44px)}
+.head .orb{width:clamp(14px,2.2vw,18px);box-shadow:inset 0 -3px 5px rgba(0,0,0,.55),0 0 0 2px #d9d9d9,0 6px 12px rgba(0,0,0,.25)}
+.head .orb.off{background:radial-gradient(circle at 36% 30%,#f7f7f7 0,#dcdcdc 60%,#c9c9c9 100%);box-shadow:inset 0 1px 2px rgba(0,0,0,.12),0 0 0 2px #d9d9d9}
+.head h1{font-weight:800;font-size:clamp(52px,11vw,132px);line-height:1;letter-spacing:-.065em;color:#111;margin:0}
+.head .sub{margin-top:clamp(16px,2.4vh,24px);font-size:clamp(18px,2.2vw,24px);font-weight:400;color:#666;letter-spacing:-.03em}
+.head .sub span{font-family:inherit}
+.head .cta{margin-top:clamp(34px,6vh,52px);display:flex;flex-direction:column;align-items:center;gap:16px}
+.head .cta .btn-k{padding:16px 44px;font-size:16px;transition:transform .15s ease-out,box-shadow .15s ease-out}
+.head .cta .btn-k:hover{transform:translateY(-1px);box-shadow:0 10px 24px rgba(0,0,0,.18)}
+.head .more{font-size:14px;color:#666;text-decoration:none}
+.head .more:hover{color:#111}
+.head .scroll{position:absolute;left:50%;bottom:26px;width:1px;height:42px;background:linear-gradient(#999,transparent);transform:translateX(-50%)}
+@media (prefers-reduced-motion:no-preference){.head > *{animation:rise .7s cubic-bezier(.2,.7,.2,1) both}.head h1{animation-delay:.06s}.head .sub{animation-delay:.14s}.head .cta{animation-delay:.22s}}
+@keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
 /* 이렇게 공부해요 (검은 화면) */
 .look{position:relative;background:#000;color:#fff;padding:clamp(56px,9vw,100px) 0;scroll-margin-top:56px;overflow:hidden}
 .look::before{content:"";position:absolute;inset:0;background-image:radial-gradient(rgba(255,255,255,.35) .6px,transparent 1px),radial-gradient(rgba(255,255,255,.18) .5px,transparent .9px);background-size:97px 89px,53px 61px;background-position:13px 7px,31px 41px;opacity:.5;pointer-events:none}
@@ -95,16 +106,15 @@ footer{max-width:1200px;margin:0 auto;padding:28px 24px 32px;font-size:13px;colo
 </style>
 </head>
 <body>
-<header class="top"><div class="in"><a class="logo" href="#">김.</a><span class="sp"></span><a class="btn-k" href="app.html">수강생 로그인</a></div></header>
+<header class="top"><div class="in"><a class="logo" href="#">김.</a><span class="sp"></span><a class="hlogin" href="app.html">로그인</a></div></header>
 
 <section class="head">
-  <p class="meta">수능 국어 · 인문 논술 · 약술 논술 온라인 국어학원</p>
+  <div class="orbs" aria-hidden="true"><span class="orb off"></span><span class="orb off"></span><span class="orb"></span><span class="orb off"></span><span class="orb off"></span></div>
   <h1>김현석 국어</h1>
   <p class="sub">지문은 EBS로, 문제는 기출로.</p>
-  <div class="cta"><a class="btn-k" href="app.html">수강생 로그인</a><a class="btn-o" href="#look">맛보기 강의</a></div>
-  <p class="hnote">초대 코드를 받은 학생은 로그인 후 코드를 넣으면 바로 시작해요</p>
+  <div class="cta"><a class="btn-k" href="app.html">수강생 로그인</a><a class="more" href="#look">맛보기 강의 보기 ↓</a></div>
+  <span class="scroll" aria-hidden="true"></span>
 </section>
-<div class="ticker" id="ticker" hidden></div>
 
 <section class="look" id="look">
   <div class="in">
@@ -185,25 +195,6 @@ document.getElementById("sample").onclick = function () {
   f.title = "맛보기 강의"; f.setAttribute("allow", "autoplay; encrypted-media; picture-in-picture; fullscreen"); f.setAttribute("allowfullscreen", "");
   this.appendChild(f);
 };
-</script>
-<script src="js/config.js?v=20261211d"></script>
-<script src="js/store.js?v=20261211d"></script>
-<script src="js/notices.js?v=20261211d"></script>
-<script>
-/* 이번 주 소식: 공개 공지를 흐르는 띠로, '바로 띄우기' 공지는 처음 한 번 스토리로 */
-(function () {
-  var S = window.KHS && KHS.store, N = KHS.notices;
-  if (!S || !N) return;
-  S.initPublic().then(function () { return S.listPublicNotices(); }).then(function (all) {
-    var list = N.active(all);
-    N.ticker(document.getElementById("ticker"), list);
-    var seen = {}; try { seen = JSON.parse(localStorage.getItem("khs-ns-home") || "{}"); } catch (e) { /* 무시 */ }
-    var pop = list.filter(function (n) { return n.popup && !seen[n.id]; });
-    if (pop.length) setTimeout(function () {
-      N.play(pop, 0, { onSeen: function (n) { seen[n.id] = 1; try { localStorage.setItem("khs-ns-home", JSON.stringify(seen)); } catch (e) { /* 무시 */ } } });
-    }, 900);
-  }).catch(function () { /* 소식을 못 불러와도 홈페이지는 그대로 */ });
-})();
 </script>
 </body>
 </html>
