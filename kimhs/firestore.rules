@@ -67,7 +67,7 @@ service cloud.firestore {
     }
     // 강의·자료·공개 질문(FAQ): 승인된 학생은 읽기만
     match /lectures/{id} { allow read: if isTeacher() || isActive(); allow write: if isTeacher(); }
-    match /materials/{id} { allow read: if isTeacher() || isActive(); allow write: if isTeacher(); }
+    match /materials/{id} { allow read: if isTeacher() || isActive() || resource.data.public == true; allow write: if isTeacher(); }
     match /faq/{id} { allow read: if isTeacher() || isActive(); allow write: if isTeacher(); }
 
     // 시청·열람 기록: 문서 이름은 종류_대상_학생

@@ -15,7 +15,7 @@
   }
 
   /* ---------------- 데모 모드 ---------------- */
-  var DEMO_KEY = "khs-demo-v8";
+  var DEMO_KEY = "khs-demo-v9";
   var mem = null;
   // 데모 데이터(실제 과제 + 가상 학생)는 데모일 때만 불러온다
   function loadDemoData() {
@@ -70,9 +70,11 @@
     var materials = [
       { id: "m1", kind: "교재", order: 1, title: "2027 수능 국어 개념 교재 1권", classIds: A, url: "#", note: "구글 드라이브 PDF", at: iso(-7, 10) },
       { id: "m2", kind: "교재", order: 2, title: "간쓸개 1권 (주간과제 지문)", classIds: A, url: "#", note: "", at: iso(-7, 10) },
-      { id: "m3", kind: "양식", order: 1, title: "셀프해설지 양식", classIds: ALL, url: "#", note: "인쇄해서 써도 돼요.", at: iso(-7, 10) },
+      { id: "m3", kind: "양식", order: 1, title: "셀프해설지 양식", classIds: ALL, url: "#", note: "인쇄해서 써도 돼요.", at: iso(-7, 10), public: true },
+      { id: "m6", kind: "양식", order: 2, title: "OMR 답안지 (인쇄용)", classIds: ALL, url: "#", note: "주간과제를 종이로 풀 때 쓰세요.", at: iso(-12, 10), public: true },
+      { id: "m7", kind: "참고 자료", order: 2, title: "오답 선지의 6대 트릭 정리표", classIds: ALL, url: "#", note: "위치 왜곡 · 단정적 부정 · 귀속식 대립 왜곡 · 인과 조작 · 확인 불가 · 논리성 결함", at: iso(-20, 10), public: true },
       { id: "m4", kind: "교재", order: 1, title: "인문 논술 기본 원리 교재", classIds: N, url: "#", note: "", at: iso(-7, 10) },
-      { id: "m5", kind: "참고 자료", order: 1, title: "2028 수능 국어 출제 범위 정리", classIds: ALL, url: "#", note: "", at: iso(-2, 10) }
+      { id: "m5", kind: "참고 자료", order: 1, title: "2028 수능 국어 출제 범위 정리", classIds: ALL, url: "#", note: "화법과 작문 · 언어와 매체 선택 과목 범위와 EBS 연계 교재 목록", at: iso(-2, 10), public: true }
     ];
     var views = [
       { id: "lec_l1_s1", kind: "lec", ref: "l1", uid: "s1", count: 2, first: iso(-5, 20), last: iso(-4, 21), done: true, doneAt: iso(-4, 21), pct: 96, secs: 2210, pos: 2250, dur: 2280, days: (function () { var o = {}; o[iso(-4, 21).slice(0, 10)] = 1400; o[iso(-5, 20).slice(0, 10)] = 810; return o; })(),
@@ -108,6 +110,11 @@
       { id: "n3", kind: "이벤트", week: "4주 챌린지", title: "셀프해설지 4주 챌린지", body: "4주 연속 셀프해설지를 빠짐없이 내면\n선생님이 만든 시크릿북을 드려요", cta: null,
         theme: "light", public: false, classIds: A, popup: false, start: ymd(-1), end: ymd(28), order: 3, at: iso(-1, 10) }
     ];
+    [["n4", -7, "", "미니모의고사 매일 1회, 30분 재고 풀기", "월~금 하루 1회씩 30분 재고 풀기\n채점은 3번까지, 셀프해설지는 틀린 문항만\n금요일 밤 11시 마감"],
+     ["n5", -14, "", "약술 논술 문법 특강 시작", "약술 논술반은 문법 1~5회를 이번 주 안에\n대학별 맞춤 회차는 토요일 수업 때 나눠 줘요"],
+     ["n6", -21, "", "마침내 시뮬 20·21회는 실전처럼 80분", "두 회차 모두 실전처럼 80분\n선택 과목은 본인 과목만 채점"]].forEach(function (r, i) {
+      notices.push({ id: r[0], kind: "공지", week: weekLabel(iso(r[1], 9)), title: r[3], body: r[4], cta: null, theme: "light", public: true, classIds: ALL, popup: false, start: ymd(r[1]), end: ymd(r[1] + 6), order: 10 + i, at: iso(r[1], 9) });
+    });
     // 오프라인 반·수업 일지 (선생님만 봄)
     var offline = [
       { id: "o1618", name: "1618 화·일반", place: "1618학원", days: [2, 0], time: "19:00-22:00", linked: "c1618", order: 1, memo: "약 30명 · 주 2회 모두 수강" },
@@ -207,6 +214,7 @@
   demo.getNote = function (uid) { return dList("notes", byUid(uid)).then(function (a) { return a[0] || null; }); };
   demo.saveNote = dSave("notes", "uid", "n");
   demo.listPublicNotices = function () { return dList("notices", function (n) { return n.public; }); };
+  demo.listPublicMaterials = function () { return dList("materials", function (m) { return m.public; }); };
   demo.listNotices = function (ids) { return dList("notices", function (n) { return n.public || inClasses(ids)(n); }); };
   demo.listAllNotices = function () { return dList("notices"); };
   demo.saveNotice = dSave("notices", "id", "n");
@@ -325,6 +333,7 @@
       getNote: function (uid) { return col("notes").doc(uid).get().then(function (d) { return d.exists ? d.data() : null; }); },
       saveNote: function (n) { return col("notes").doc(n.uid).set(n).then(function () { return n; }); },
       listPublicNotices: function () { return docs(col("notices").where("public", "==", true)); },
+      listPublicMaterials: function () { return docs(col("materials").where("public", "==", true)); },
       listNotices: function (ids) {
         return Promise.all([docs(col("notices").where("public", "==", true)), byClasses("notices", ids)]).then(function (r) {
           var seen = {}, out = []; r[0].concat(r[1]).forEach(function (n) { if (!seen[n.id]) { seen[n.id] = 1; out.push(n); } }); return out;

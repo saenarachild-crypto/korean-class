@@ -567,7 +567,7 @@
   /* 문제지 표지에 넣을 OMR QR: 찍으면 로그인 후 바로 이 과제 답안 입력 화면 */
   function loadQrLib() {
     if (window.qrcode) return Promise.resolve();
-    return new Promise(function (ok, no) { var sc = document.createElement("script"); sc.src = "js/qrcode.js?v=20261211c"; sc.onload = ok; sc.onerror = function () { no(new Error("QR 도구를 불러오지 못했어요")); }; document.head.appendChild(sc); });
+    return new Promise(function (ok, no) { var sc = document.createElement("script"); sc.src = "js/qrcode.js?v=20261211h"; sc.onload = ok; sc.onerror = function () { no(new Error("QR 도구를 불러오지 못했어요")); }; document.head.appendChild(sc); });
   }
   function showQr(a) {
     var url = U.appUrl("a=" + a.id);
@@ -745,7 +745,7 @@
       }).join("") || '<tr><td colspan="5">강의가 없어요</td></tr>') + '</tbody></table></div>';
     h += '<h2 class="sec-title">자료 ' + materials.length + '개</h2><div class="tw"><table><thead><tr><th>분류</th><th>자료</th><th>반</th><th>연 학생</th><th></th></tr></thead><tbody>' +
       (materials.map(function (m) {
-        return '<tr><td>' + esc(m.kind) + '</td><td style="white-space:normal">' + esc(m.title) + '</td><td>' + esc(m.classIds.map(function (c) { return cls(c).name; }).join(", ")) + '</td>' +
+        return '<tr><td>' + esc(m.kind) + '</td><td style="white-space:normal">' + esc(m.title) + (m.public ? ' <span class="pill done">홈페이지</span>' : '') + '</td><td>' + esc(m.classIds.map(function (c) { return cls(c).name; }).join(", ")) + '</td>' +
           '<td class="num">' + viewStat("mat", m) + '</td><td style="white-space:nowrap"><button class="btn small" data-lshare="m|' + m.id + '">카톡</button> <button class="btn small" data-le="mat|' + m.id + '">수정</button></td></tr>';
       }).join("") || '<tr><td colspan="5">자료가 없어요</td></tr>') + '</tbody></table></div>';
     frame(h);
@@ -780,7 +780,8 @@
       '<div class="field"><label for="l-min">길이(분)</label><input type="number" id="l-min" value="' + esc(o.minutes) + '"></div>' +
       '<div class="field"><label for="l-ch">목차</label><span class="hint">한 줄에 하나: 05:30 화자와 정서 — 학생이 눌러서 그 장면으로 이동해요</span><textarea id="l-ch" placeholder="00:00 도입&#10;05:30 화자와 정서&#10;18:20 기출 적용">' + esc(o.chapters || "") + '</textarea></div>' +
       '<div class="field"><label for="l-files">함께 볼 자료</label><span class="hint">한 줄에 하나: 이름 | 주소</span><textarea id="l-files">' + esc((o.files || []).map(function (f) { return f.name + " | " + f.url; }).join("\n")) + '</textarea></div>';
-    else h += '<div class="field"><label for="l-url">파일 링크 <span class="req">*</span></label><span class="hint">구글 드라이브 파일 → 공유 → \'링크가 있는 모든 사용자\' 보기 권한 → 링크 복사</span><input type="url" id="l-url" value="' + esc(o.url) + '"></div>';
+    else h += '<div class="field"><label for="l-url">파일 링크 <span class="req">*</span></label><span class="hint">구글 드라이브 파일 → 공유 → \'링크가 있는 모든 사용자\' 보기 권한 → 링크 복사</span><input type="url" id="l-url" value="' + esc(o.url) + '"></div>' +
+      '<div class="checks"><label><input type="checkbox" id="l-pub"' + (o.public ? " checked" : "") + '> 홈페이지 자료실에도 공개 (로그인 안 한 사람도 봐요)</label></div>';
     h += '<div class="field"><label for="l-note">학생에게 보일 안내</label><textarea id="l-note">' + esc(o.note || "") + '</textarea></div>' +
       '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button class="btn primary" id="l-save">저장</button><button class="btn" id="l-cancel">취소</button>' +
       (learnEdit.id ? '<span style="flex:1"></span><button class="btn danger" id="l-del">삭제</button>' : "") + '</div></div>';
@@ -807,6 +808,7 @@
         $("#l-files").value.split("\n").forEach(function (line) { var p = line.split("|").map(function (x) { return x.trim(); }); if (p[0] && p[1]) n.files.push({ name: p[0], url: p[1] }); });
       } else {
         n.url = $("#l-url").value.trim(); if (!n.url) return U.toast("파일 링크를 붙여 넣어 주세요");
+        n.public = $("#l-pub").checked;
       }
       (isL ? S.saveLecture(n) : S.saveMaterial(n)).then(function () { U.toast("저장했어요"); learnEdit = null; return loadAll(); }).then(render);
     };
