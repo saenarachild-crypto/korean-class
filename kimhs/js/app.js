@@ -565,7 +565,7 @@
       return '<span class="' + cls + '"><i></i>' + dn + '</span>'; }).join("");
     var mins = 0; Object.keys(views).forEach(function (k) { var v = views[k]; if (v.kind !== "lec") return; Object.keys(v.days || {}).forEach(function (d) { if (d >= U.ymd(ws)) mins += (v.days[d] || 0) / 60; }); });
     var hour = new Date().getHours(), hi = hour < 11 ? "좋은 아침이에요" : hour < 18 ? "오늘도 한 걸음" : "오늘 마무리할 시간이에요";
-    var h = '<section class="hero-card"><div class="hc-top"><div><p class="hc-hi">' + esc(U.callName(me.name || "")) + '! ' + hi + '</p>' +
+    var h = '<section class="hero-card"><div class="hc-top"><div><p class="hc-hi">' + (me.name && me.name !== "미리보기" ? esc(U.callName(me.name)) + '! ' : '') + hi + '</p>' +
       '<p class="hc-streak"><b>' + streak + '일</b> 연속 공부 중' + (days[today] ? ' · <span style="white-space:nowrap">오늘 완료 ✓</span>' : streak ? ' · 오늘도 이어 가요' : '') + '</p></div>' +
       ring(weekA.length ? weekDone / weekA.length : (days[today] ? 1 : 0), weekA.length ? weekDone + "/" + weekA.length : "–", "이번 주 과제") + '</div>' +
       '<div class="hc-week">' + strip + '</div><p class="hc-note">이번 주 강의 ' + Math.round(mins) + '분 · 한 주에 이틀은 쉬어도 연속 기록이 이어져요</p>';
