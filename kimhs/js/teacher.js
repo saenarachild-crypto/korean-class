@@ -567,7 +567,7 @@
   /* 문제지 표지에 넣을 OMR QR: 찍으면 로그인 후 바로 이 과제 답안 입력 화면 */
   function loadQrLib() {
     if (window.qrcode) return Promise.resolve();
-    return new Promise(function (ok, no) { var sc = document.createElement("script"); sc.src = "js/qrcode.js?v=20261211a"; sc.onload = ok; sc.onerror = function () { no(new Error("QR 도구를 불러오지 못했어요")); }; document.head.appendChild(sc); });
+    return new Promise(function (ok, no) { var sc = document.createElement("script"); sc.src = "js/qrcode.js?v=20261211b"; sc.onload = ok; sc.onerror = function () { no(new Error("QR 도구를 불러오지 못했어요")); }; document.head.appendChild(sc); });
   }
   function showQr(a) {
     var url = U.appUrl("a=" + a.id);
@@ -1210,11 +1210,46 @@
       studs.map(function (st) {
         return '<div class="card" data-uid="' + st.uid + '"><b>' + esc(st.name) + '</b> <span class="small muted">' + esc(st.parentPhone || "연락처 없음") + '</span>' +
           '<pre class="msg" data-msg></pre><div class="field"><label>선생님 한마디</label><input type="text" data-cmt placeholder="예: 문학 〈보기〉 문항이 좋아졌어요. 독서 시간 배분만 잡으면 됩니다."></div>' +
-          '<button class="btn small" data-copy>이 리포트 복사</button></div>';
+          '<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn small" data-draft>한마디 초안 쓰기</button><button class="btn small primary" data-copy>이 리포트 복사</button></div></div>';
       }).join("") + '</div><p style="margin-top:12px"><button class="btn primary" id="copyAll">전체 복사</button></p>';
     frame(h); bindRep();
+    // 이 주차의 7일: 가장 늦은 마감일까지
+    var endD = new Date(Math.max.apply(null, list.map(function (a) { return +new Date(a.due); }))); if (endD > new Date()) endD = new Date();
+    var startD = new Date(endD); startD.setDate(startD.getDate() - 6);
+    var k0 = U.ymd(startD), k1 = U.ymd(endD);
+    function stats(st) {
+      var vs = views.filter(function (v) { return v.uid === st.uid; }), ss = allSubs.filter(function (x) { return x.uid === st.uid; });
+      var days = U.studyDays(vs, ss, questions.filter(function (q) { return q.uid === st.uid; }));
+      var dn = Object.keys(days).filter(function (k) { return k >= k0 && k <= k1; }).length, mins = 0;
+      vs.forEach(function (v) { if (v.kind !== "lec") return; Object.keys(v.days || {}).forEach(function (k) { if (k >= k0 && k <= k1) mins += (v.days[k] || 0) / 60; }); });
+      var omr = ss.filter(function (x) { var a = asg(x.aid); return a && a.type === "omr" && x.attempts && x.attempts.length && U.ymd(x.attempts[0].at) <= k1; })
+        .sort(function (x, y) { return new Date(x.attempts[0].at) - new Date(y.attempts[0].at); });
+      var trend = omr.slice(-4).map(function (x) { return x.attempts[0].score; });
+      var area = {}, risk = 0, wrong = 0, reviewed = 0;
+      omr.forEach(function (x) {
+        var a = asg(x.aid), t0 = x.attempts[0], inWeek = list.indexOf(a) >= 0;
+        U.itemsOf(a, x.opt).forEach(function (it, i) {
+          var k = it.area || "공통", w = t0.wrong.indexOf(it.n) >= 0;
+          area[k] = area[k] || [0, 0]; area[k][1]++; if (!w) area[k][0]++;
+          if (inWeek && w) { wrong++; if (x.review && x.review[it.n]) reviewed++; if ((t0.conf || [])[i] === "o") risk++; }
+        });
+      });
+      var ar = Object.keys(area).filter(function (k) { return area[k][1] >= 5; }).map(function (k) { return [k, Math.round(area[k][0] / area[k][1] * 100)]; }).sort(function (x, y) { return x[1] - y[1]; });
+      return { days: dn, streak: U.streak(days), mins: Math.round(mins), trend: trend, weak: ar.length > 1 ? ar[0] : null, strong: ar.length > 1 ? ar[ar.length - 1] : null, risk: risk, wrong: wrong, reviewed: reviewed };
+    }
+    function draft(st) {
+      var x = stats(st), n = U.callName(st.name).replace(/[아야]$/, ""), parts = [];
+      if (x.days >= 5) parts.push("이번 주 " + x.days + "일 동안 꾸준히 공부했어요");
+      else if (x.days >= 3) parts.push("이번 주 " + x.days + "일 공부했어요. 하루이틀만 더 늘리면 좋겠어요");
+      else parts.push("이번 주 공부한 날이 " + x.days + "일로 적어서 다음 주는 매일 과제 하나씩 열도록 챙길게요");
+      if (x.trend.length >= 2) { var d = x.trend[x.trend.length - 1] - x.trend[x.trend.length - 2];
+        parts.push(d > 0 ? "첫 채점 점수가 " + d + "점 올랐어요" : d < 0 ? "첫 채점 점수가 조금 내려가서 다음 주에 원인을 같이 보겠습니다" : "점수는 지난번과 같아요"); }
+      if (x.weak) parts.push(x.weak[0] + " 영역(정답률 " + x.weak[1] + "%)을 집중해서 보완하겠습니다");
+      if (x.risk) parts.push("확신하고 틀린 문항이 " + x.risk + "개 있어 근거 찾는 연습을 시키고 있어요");
+      return n + " 학생, " + parts.join(". ") + ".";
+    }
     function text(st, cmt) {
-      var done = 0, lines = [], miss = [];
+      var done = 0, lines = [], miss = [], x = stats(st);
       list.forEach(function (a) {
         var s = sub(a.id, st.uid), state = U.subState(a, s);
         if (state === "done") done++; else miss.push(a.title);
@@ -1225,9 +1260,17 @@
           lines.push("· " + a.title + ": 제출" + (s.feedback ? " (" + s.feedback.score + "점)" : ""));
         } else if (state === "done") lines.push("· " + a.title + ": 완료");
       });
-      var t = "[김현석 국어 · " + repWeek + " 리포트]\n" + st.name + " 학생 · " + cls(repClass).name + "\n\n과제 " + done + "/" + list.length + " 완료\n";
+      var t = "[김현석 국어 · " + repWeek + " 리포트]\n" + st.name + " 학생 · " + cls(repClass).name + "\n\n";
+      t += "■ 학습 습관\n· 공부한 날 " + x.days + "/7일 (" + U.fmtDate(startD) + "~" + U.fmtDate(endD) + ")" + (x.streak >= 3 && k1 === U.ymd(new Date()) ? " · 지금 " + x.streak + "일 연속" : "") + "\n· 강의 시청 " + x.mins + "분\n";
+      t += "\n■ 과제 " + done + "/" + list.length + " 완료\n";
       if (lines.length) t += lines.join("\n") + "\n";
       if (miss.length) t += "· 미완료: " + miss.join(", ") + "\n";
+      if (x.wrong) t += "· 틀린 문항 " + x.wrong + "개 중 오답노트 복습 " + x.reviewed + "개" + (x.risk ? " (확신하고 틀린 문항 " + x.risk + "개)" : "") + "\n";
+      if (x.trend.length >= 2 || x.weak) {
+        t += "\n■ 성적 흐름\n";
+        if (x.trend.length >= 2) t += "· 최근 첫 채점 점수: " + x.trend.join(" → ") + "\n";
+        if (x.weak) t += "· 강한 영역 " + x.strong[0] + " " + x.strong[1] + "% · 보완할 영역 " + x.weak[0] + " " + x.weak[1] + "%\n";
+      }
       if (cmt) t += "\n선생님 한마디: " + cmt + "\n";
       return t;
     }
@@ -1236,6 +1279,7 @@
       var pre = el.querySelector("[data-msg]"), inp = el.querySelector("[data-cmt]");
       function upd() { pre.textContent = text(st, inp.value.trim()); }
       inp.oninput = upd; upd();
+      el.querySelector("[data-draft]").onclick = function () { inp.value = draft(st); upd(); inp.focus(); };
       el.querySelector("[data-copy]").onclick = function () { U.copy(pre.textContent).then(function (ok) { U.toast(ok ? "복사했어요" : "복사하지 못했어요"); }); };
     });
     $("#copyAll").onclick = function () {
