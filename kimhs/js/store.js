@@ -15,81 +15,55 @@
   }
 
   /* ---------------- 데모 모드 ---------------- */
-  var DEMO_KEY = "khs-demo-v7";
+  var DEMO_KEY = "khs-demo-v8";
   var mem = null;
+  // 데모 데이터(실제 과제 + 가상 학생)는 데모일 때만 불러온다
+  function loadDemoData() {
+    if (window.KHS_DEMO_DATA) return Promise.resolve();
+    return new Promise(function (res) {
+      var el = document.createElement("script"), v = (document.querySelector('script[src*="store.js"]') || {}).src || "";
+      el.src = "js/demo-data.js" + (v.indexOf("?") >= 0 ? v.slice(v.indexOf("?")) : "");
+      el.onload = el.onerror = function () { res(); };
+      document.head.appendChild(el);
+    });
+  }
+  function weekLabel(iso) { var d = new Date(iso), m = new Date(d); m.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return (m.getMonth() + 1) + "월 " + Math.ceil(m.getDate() / 7) + "주차"; }
   function seed() {
     var day = 24 * 3600 * 1000;
     var base = Date.now();
     function iso(offsetDays, h) { var d = new Date(base + offsetDays * day); d.setHours(h || 23, 0, 0, 0); return d.toISOString(); }
     var classes = [
-      { id: "c1618", name: "수능 국어 A반", academy: "", schedule: "온라인", order: 1, code: "KA27" },
-      { id: "cnesK", name: "수능 국어 B반", academy: "", schedule: "온라인", order: 2, code: "KB27" },
-      { id: "cnesN", name: "인문 논술반", academy: "", schedule: "온라인", order: 3, code: "NS27" }
+      { id: "c1618", name: "1618 수능 국어반", academy: "", schedule: "온라인", order: 1, code: "KA27" },
+      { id: "crussel", name: "분당 수능 국어반", academy: "", schedule: "온라인", order: 2, code: "KB27" },
+      { id: "cnes", name: "네스 수능 국어반", academy: "", schedule: "온라인", order: 3, code: "KN27" },
+      { id: "cyak", name: "약술 논술반", academy: "", schedule: "온라인", order: 4, code: "YS27" }
     ];
-    var users = [
-      { uid: "t1", name: "김현석", email: "teacher@demo", role: "teacher", status: "active", classIds: [] },
-      { uid: "s1", name: "김하늘", role: "student", status: "active", classIds: ["c1618"], parentPhone: "010-0000-0001" },
-      { uid: "s2", name: "이도윤", role: "student", status: "active", classIds: ["c1618"], parentPhone: "" },
-      { uid: "s3", name: "박서연", role: "student", status: "active", classIds: ["c1618"], parentPhone: "" },
-      { uid: "s4", name: "최준호", role: "student", status: "active", classIds: ["c1618"], parentPhone: "" },
-      { uid: "s5", name: "정예린", role: "student", status: "active", classIds: ["c1618"], parentPhone: "" },
-      { uid: "s6", name: "오민재", role: "student", status: "active", classIds: ["cnesK"], parentPhone: "" },
-      { uid: "s7", name: "윤채원", role: "student", status: "active", classIds: ["cnesK", "cnesN"], parentPhone: "" },
-      { uid: "s8", name: "서지안", role: "student", status: "active", classIds: ["cnesN"], parentPhone: "" },
-      { uid: "s9", name: "문태오", email: "taeo@demo", role: "student", status: "pending", classIds: [], parentPhone: "", requestClass: "c1618" },
-      { uid: "s10", name: "한지우", email: "jiwoo@demo", role: "student", status: "pending", classIds: [], parentPhone: "" }
-    ];
-    users.forEach(function (u) { if (u.role === "student" && u.status === "active") u.consentAt = iso(-10, 20); });
-    var key10 = [3, 1, 4, 2, 5, 2, 3, 1, 4, 5];
-    var key17 = [2, 4, 1, 5, 3, 3, 2, 4, 1, 5, 2, 3, 4, 1, 5, 2, 3];
-    function items(key, split) {
-      var out = [];
-      for (var i = 0; i < key.length; i++) out.push({ n: i + 1, answer: key[i], area: i < split ? "독서" : "문학" });
-      return out;
-    }
-    var assignments = [
-      { id: "a1", title: "1월 1주차 주간과제", type: "omr", classIds: ["c1618", "cnesK"], week: "1월 1주차",
-        due: iso(3, 23), items: items(key10, 5), maxAttempts: 3, cooldownMin: 0, selfRequired: false,
-        files: [{ name: "문제지 PDF", url: "#" }, { name: "해설지 PDF", url: "#", afterDone: true }], videoUrl: "",
-        note: "독서 1~5번, 문학 6~10번입니다. 채점은 3번까지, 틀린 개수만 알려 줍니다." },
-      { id: "a2", title: "마침내 미니모의고사 1회", type: "omr", classIds: ["c1618", "cnesK"], week: "1월 1주차",
-        due: iso(1, 23), items: items(key17, 9), maxAttempts: 3, cooldownMin: 0, selfRequired: true,
-        files: [{ name: "문제지 PDF", url: "#" }, { name: "해설지 PDF", url: "#", afterDone: true }], videoUrl: "",
-        note: "채점 후 셀프해설지를 써야 제출이 끝납니다." },
-      { id: "a3", title: "개념 강의 1강 · 현대시 개념어", type: "video", classIds: ["c1618", "cnesK"], week: "1월 1주차",
-        due: iso(4, 23), items: [], files: [{ name: "강의 필기본 PDF", url: "#" }], videoUrl: "",
-        note: "강의를 끝까지 보고 '다 봤어요'를 누르세요." },
-      { id: "a4", title: "3월 1주차 논술 답안 · 요약하기", type: "essay", classIds: ["cnesN"], week: "1월 1주차",
-        due: iso(5, 23), items: [], files: [{ name: "제시문·논제 PDF", url: "#" }], videoUrl: "",
-        note: "제시문 (가)의 핵심 주장을 400자 안팎으로 요약하세요.", minChars: 300 },
-      { id: "a0", title: "12월 4주차 주간과제", type: "omr", classIds: ["c1618"], week: "12월 4주차",
-        due: iso(-4, 23), items: items(key10, 5), maxAttempts: 3, cooldownMin: 0, selfRequired: false,
-        files: [], videoUrl: "", note: "", sol: { lid: "l4", times: { 1: 90, 2: 150, 3: 210, 4: 270, 5: 330, 6: 580, 7: 640, 8: 700, 9: 760, 10: 820 } } }
-    ];
-    function att(answers, key) {
-      var wrong = [];
-      for (var i = 0; i < key.length; i++) if (answers[i] !== key[i]) wrong.push(i + 1);
-      return { at: iso(-1, 21), answers: answers, wrong: wrong, score: Math.round((key.length - wrong.length) / key.length * 100) };
-    }
-    var submissions = [
-      { id: "a1_s1", aid: "a1", uid: "s1", attempts: [att([3, 1, 4, 2, 5, 2, 3, 1, 4, 5], key10)], done: true, doneAt: iso(-1, 21) },
-      { id: "a1_s2", aid: "a1", uid: "s2", attempts: [att([3, 2, 4, 2, 1, 2, 3, 1, 4, 5], key10), att([3, 1, 4, 2, 1, 2, 3, 1, 4, 5], key10)], done: false },
-      { id: "a1_s6", aid: "a1", uid: "s6", attempts: [att([3, 1, 4, 2, 5, 1, 3, 1, 4, 5], key10)], done: false },
-      { id: "a2_s3", aid: "a2", uid: "s3", attempts: [att([2, 4, 1, 5, 3, 3, 2, 4, 1, 5, 2, 3, 4, 1, 5, 2, 3], key17)], done: true, doneAt: iso(-1, 22),
-        self: { summary: "독서는 시간 안에 풀었고 문학 〈보기〉 문항에서 오래 걸렸다.", items: {}, plan: "문학 〈보기〉 문항을 하루 2개씩 풀기" } },
-      { id: "a2_s4", aid: "a2", uid: "s4", attempts: [att([2, 4, 1, 5, 3, 1, 2, 4, 1, 5, 2, 3, 4, 2, 5, 2, 3], key17)], done: false },
-      { id: "a0_s1", aid: "a0", uid: "s1", attempts: [att([3, 1, 4, 2, 5, 2, 3, 1, 4, 5], key10)], done: true, doneAt: iso(-5, 21) },
-      { id: "a0_s2", aid: "a0", uid: "s2", attempts: [att([3, 1, 4, 2, 5, 2, 3, 2, 4, 5], key10)], done: true, doneAt: iso(-5, 21) },
-      { id: "a4_s8", aid: "a4", uid: "s8", attempts: [], done: true, doneAt: iso(-1, 20),
-        essay: { text: "제시문 (가)는 개인의 자유가 공동체의 규범과 충돌할 때 …(예시 답안)", chars: 320 } }
-    ];
-    var A = ["c1618", "cnesK"], N = ["cnesN"], ALL = ["c1618", "cnesK", "cnesN"];
+    var DD = window.KHS_DEMO_DATA || { assignments: [], submissions: [], students: [] };
+    var users = [{ uid: "t1", name: "김현석", email: "teacher@demo", role: "teacher", status: "active", classIds: [] }];
+    DD.students.forEach(function (st, i) { users.push({ uid: st.uid, name: st.name, role: "student", status: "active", classIds: st.classIds.slice(), parentPhone: i === 0 ? "010-0000-0001" : "", joinedAt: iso(-75, 20), consentAt: iso(-75, 20) }); });
+    users.push({ uid: "s9", name: "문태오", email: "taeo@demo", role: "student", status: "pending", classIds: [], parentPhone: "", requestClass: "c1618" });
+    users.push({ uid: "s10", name: "한지우", email: "jiwoo@demo", role: "student", status: "pending", classIds: [], parentPhone: "" });
+    function relIso(r) { return new Date(new Date(new Date().setHours(12, 0, 0, 0)).getTime() + r * day).toISOString(); }
+    // 실제 과제의 마감 시각(시·분)을 살리고 날짜만 오늘 기준으로 옮긴다
+    var assignments = DD.assignments.map(function (a) {
+      var o = JSON.parse(JSON.stringify(a)); o.due = relIso(a.due); o.week = weekLabel(o.due); return o;
+    });
+    var submissions = DD.submissions.map(function (x) {
+      var o = JSON.parse(JSON.stringify(x)); o.id = o.aid + "_" + o.uid;
+      o.attempts.forEach(function (t) { t.at = relIso(t.atRel); delete t.atRel; });
+      if (o.doneRel != null) { o.doneAt = relIso(o.doneRel); delete o.doneRel; }
+      if (o.attempts.length) o.updatedAt = o.attempts[o.attempts.length - 1].at;
+      return o;
+    });
+    var W3 = "omr-2026-10-19-weekly-oct3";
+    assignments.forEach(function (a) { if (a.id === W3) a.sol = { lid: "l4", times: { 1: 60, 2: 140, 3: 220, 4: 300, 5: 380, 6: 460, 7: 600, 8: 680, 9: 760, 10: 840 } }; });
+    var A = ["c1618", "crussel", "cnes"], N = ["cyak"], ALL = ["c1618", "crussel", "cnes", "cyak"];
     var lectures = [
       { id: "l1", series: "개념 강의", order: 1, title: "1강 · 현대시 개념어 (화자·정서·태도)", classIds: A, videoUrl: "", minutes: 38, files: [{ name: "필기본 PDF", url: "#" }], note: "강의를 보며 필기본 빈칸을 채우세요.", at: iso(-6, 10),
         chapters: "00:00 도입 · 이번 강의 목표\n03:20 화자: 드러난 화자와 숨은 화자\n12:45 정서와 태도 구별\n24:10 관조·달관·체념\n31:30 기출 선지 적용" },
       { id: "l2", series: "개념 강의", order: 2, title: "2강 · 고전시가 개념어 (시상 전개)", classIds: A, videoUrl: "", minutes: 41, files: [{ name: "필기본 PDF", url: "#" }], note: "", at: iso(-3, 10) },
       { id: "l3", series: "개념 강의", order: 3, title: "3강 · 독서 지문 구조 읽기", classIds: A, videoUrl: "", minutes: 45, files: [], note: "", at: iso(-1, 10) },
-      { id: "l4", series: "주간과제 해설", order: 1, title: "1월 1주차 주간과제 해설", classIds: A, videoUrl: "", minutes: 25, files: [], note: "채점을 끝낸 뒤에 보세요.", at: iso(-1, 12),
+      { id: "l4", series: "주간과제 해설", order: 1, title: "주간과제 10월 3주차 해설", classIds: A, videoUrl: "", minutes: 25, files: [], note: "채점을 끝낸 뒤에 보세요.", at: iso(-1, 12),
         chapters: "00:00 총평\n01:30 독서 1~5번\n09:40 문학 6~10번" },
       { id: "l5", series: "논술 기본 원리", order: 1, title: "1강 · 요약은 '주장+근거'만 남기기", classIds: N, videoUrl: "", minutes: 33, files: [{ name: "제시문 PDF", url: "#" }], note: "", at: iso(-4, 10) }
     ];
@@ -108,7 +82,7 @@
       { id: "mat_m1_s1", kind: "mat", ref: "m1", uid: "s1", count: 3, first: iso(-6, 19), last: iso(-1, 19) }
     ];
     var questions = [
-      { id: "q1", uid: "s1", name: "김하늘", classId: "c1618", refType: "assignment", refId: "a1", refTitle: "1월 1주차 주간과제", qnum: "4", text: "4번에서 ③이 왜 틀린지 모르겠어요. 지문 3문단이랑 같은 말 아닌가요?", link: "", at: iso(-1, 22), status: "open" },
+      { id: "q1", uid: "s1", name: "김하늘", classId: "c1618", refType: "assignment", refId: "omr-2026-10-19-weekly-oct3", refTitle: "주간과제 10월 3주차", qnum: "4", text: "4번에서 ③이 왜 틀린지 모르겠어요. 지문 3문단이랑 같은 말 아닌가요?", link: "", at: iso(-1, 22), status: "open" },
       { id: "q2", uid: "s3", name: "박서연", classId: "c1618", refType: "lecture", refId: "l1", refTitle: "1강 · 현대시 개념어 (화자·정서·태도)", qnum: "", text: "'관조적 태도'와 '달관적 태도'는 어떻게 구별하나요?", link: "", at: iso(-3, 21), status: "answered",
         answer: { text: "관조는 거리를 두고 바라보는 것, 달관은 거기서 더 나아가 세속의 일에 초연한 경지까지 간 것이에요. 선지에서 '달관'이 나오면 초월·체념의 근거가 시에 있는지 확인하세요.", tag: "개념", at: iso(-2, 9) }, faqId: "f1" }
     ];
@@ -127,7 +101,7 @@
     var notes = [{ uid: "s2", text: "독서 1지문 평균 9분. 문단 요약 없이 선지부터 보는 습관. 2주 동안 문단 옆 한 줄 요약 숙제.", at: iso(-1, 9) }];
     function ymd(off) { var d = new Date(base + off * day); return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2); }
     var notices = [
-      { id: "n1", kind: "공지", week: "1월 1주차", title: "1월 1주차, 첫 강의가 열려요", body: "강의·자료 탭에서 개념 강의 1강부터 보세요\n주간과제 마감은 금요일 밤 11시\n모르는 건 강의 안에서 바로 질문하기", cta: { label: "강의 보러 가기", url: "app.html" },
+      { id: "n1", kind: "공지", week: "이번 주", title: "끝판왕 D-3 · D-2, 마지막 점검", body: "끝판 1·2회는 토요일 밤 11시까지\n끝판왕은 시험 보듯 60분 재고 풀기\n모르는 건 강의 안에서 바로 질문하기", cta: { label: "강의 보러 가기", url: "app.html" },
         theme: "dark", public: true, classIds: ALL, popup: true, start: ymd(-1), end: ymd(14), order: 1, at: iso(-1, 9) },
       { id: "n2", kind: "홍보", week: "겨울방학", title: "겨울방학 틀잡이, 지금 시작해요", body: "문학 개념어 · 독서 지문 읽기 · 문법 기초\n초대 코드를 받은 학생은 지금 가입하세요", cta: { label: "수강생 로그인", url: "app.html" },
         theme: "chrome", public: true, classIds: ALL, popup: false, start: ymd(-3), end: ymd(60), order: 2, at: iso(-3, 9) },
@@ -137,12 +111,13 @@
     // 오프라인 반·수업 일지 (선생님만 봄)
     var offline = [
       { id: "o1618", name: "1618 화·일반", place: "1618학원", days: [2, 0], time: "19:00-22:00", linked: "c1618", order: 1, memo: "약 30명 · 주 2회 모두 수강" },
-      { id: "onesK", name: "네스 수능 국어반", place: "네스 학원", days: [], time: "", linked: "cnesK", order: 2, memo: "1618 교재를 같이 쓰고 주요 지문만 수업" },
-      { id: "onesN", name: "네스 인문 논술반", place: "네스 학원", days: [], time: "", linked: "cnesN", order: 3, memo: "" }
+      { id: "orussel", name: "분당 수능 국어반", place: "분당 학원", days: [], time: "", linked: "crussel", order: 2, memo: "" },
+      { id: "onesK", name: "네스 수능 국어반", place: "네스 학원", days: [], time: "", linked: "cnes", order: 3, memo: "1618 교재를 같이 쓰고 주요 지문만 수업" },
+      { id: "oyak", name: "네스 약술 논술반", place: "네스 학원", days: [6], time: "18:00-21:00", linked: "cyak", order: 4, memo: "토요일 저녁" }
     ];
     var lessons = [
-      { id: "ls1", oid: "o1618", date: iso(-2, 19).slice(0, 10), topic: "현대시 개념어 · 화자와 정서", homework: "1월 1주차 주간과제", aid: "a1", memo: "정예린 결석 · 다음 시간 보충", at: iso(-2, 22) },
-      { id: "ls2", oid: "o1618", date: iso(-6, 19).slice(0, 10), topic: "고전시가 시상 전개", homework: "마침내 미니모의고사 1회", aid: "a2", memo: "", at: iso(-6, 22) }
+      { id: "ls1", oid: "o1618", date: iso(-2, 19).slice(0, 10), topic: "현대시 개념어 · 화자와 정서", homework: "미니모의고사 11월 2주차 1회", aid: "omr-2026-11-09-mini1", memo: "정예린 결석 · 다음 시간 보충", at: iso(-2, 22) },
+      { id: "ls2", oid: "o1618", date: iso(-6, 19).slice(0, 10), topic: "고전시가 시상 전개", homework: "마침내 시뮬 23회", aid: "self-simul23", memo: "", at: iso(-6, 22) }
     ];
     return { offline: offline, lessons: lessons, notices: notices, classes: classes, users: users, assignments: assignments, submissions: submissions, lectures: lectures, materials: materials,
       views: views, questions: questions, faq: faq, messages: messages, threads: threads, notes: notes, session: null };
@@ -160,8 +135,8 @@
   }
   var demoListeners = [];
   var demo = {
-    init: function () { load(); return Promise.resolve(); },
-    initPublic: function () { load(); return Promise.resolve(); },
+    init: function () { return loadDemoData().then(load); },
+    initPublic: function () { return loadDemoData().then(load); },
     onAuth: function (cb) { demoListeners.push(cb); var d = load(); cb(d.session ? clone(find(d.users, "uid", d.session)) : null); },
     demoLogin: function (uid) { var d = load(); d.session = uid; persist(); var u = clone(find(d.users, "uid", uid)); demoListeners.forEach(function (f) { f(u); }); return Promise.resolve(u); },
     signIn: function () { return Promise.reject(new Error("데모 모드에서는 아래에서 학생을 골라 들어가세요.")); },

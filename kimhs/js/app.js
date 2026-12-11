@@ -709,6 +709,8 @@
     }
     if (a.type === "omr") h += omrHtml(a, s);
     if (a.type === "yaksul") h += yHtml(a, s);
+    if (a.type === "material") h += s.done ? '<div class="result"><b>다 했어요</b> · ' + U.fmtDate(s.doneAt, true) + '</div>' :
+      '<div class="stickybar"><button class="btn primary" id="watched">다 했어요</button></div>';
     if (a.type === "video") h += s.watched ? '<div class="result"><b>다 봤어요</b> · ' + U.fmtDate(s.doneAt, true) + '</div>' :
       '<div class="stickybar"><button class="btn primary" id="watched">다 봤어요</button></div>';
     if (a.type === "essay") h += essayHtml(a, s);
@@ -718,7 +720,7 @@
     $("#back").onclick = function () { loadAll().then(function () { markSeen(); renderMain(); }); };
     if (a.type === "omr") bindOmr(a, s);
     if (a.type === "yaksul") bindY(a, s);
-    if (a.type === "video" && !s.watched) $("#watched").onclick = function () {
+    if ((a.type === "video" || a.type === "material") && !s.done && $("#watched")) $("#watched").onclick = function () {
       s.watched = true; s.done = true; s.doneAt = new Date().toISOString();
       S.saveSubmission(s).then(function () { U.toast("기록했어요"); renderTask(); });
     };
