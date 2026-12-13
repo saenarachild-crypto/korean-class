@@ -14,7 +14,7 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&display=swap">
-<link rel="stylesheet" href="css/style.css?v=20261211h">
+<link rel="stylesheet" href="css/style.css?v=20261213a">
 <style>
 /* 단순하게: 첫 화면은 이름과 로그인, 그다음 실제 화면과 맛보기 강의, 그다음 소개 */
 html{scroll-behavior:smooth}
@@ -149,24 +149,98 @@ body{background:#EDEDED;font-size:16px}
 .join .btn-o{border-color:#fff;color:#fff;padding:14px 30px;font-size:16px}
 .join .cta{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
 footer{max-width:1200px;margin:0 auto;padding:28px 24px 32px;font-size:13px;color:#666}
+
+/* ===== 애플 홈페이지 느낌: 얇은 반투명 메뉴, 가운데 큰 제목, 파란 링크, 넓은 타일 ===== */
+:root{--ap-ink:#1d1d1f;--ap-2:#6e6e73;--ap-bg:#f5f5f7;--ap-line:#d2d2d7;--ap-blue:#0071e3;--ap-link:#0066cc}
+body{background:#fff;color:var(--ap-ink);font-family:-apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Pretendard Variable',Pretendard,sans-serif;letter-spacing:-.01em;-webkit-font-smoothing:antialiased}
+.top{position:sticky;top:0;z-index:40;background:rgba(250,250,252,.8);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);border-bottom:1px solid rgba(0,0,0,.08)}
+.top .in{max-width:1024px;min-height:44px;padding:0 22px;gap:0}
+.top .logo{font-size:14px;font-weight:600;letter-spacing:-.01em;color:var(--ap-ink)}
+.nav{flex:1;justify-content:center;gap:clamp(18px,3vw,36px);margin:0}
+.nav a{font-size:12px;font-weight:400;color:rgba(0,0,0,.8);letter-spacing:0}
+.nav a:hover{color:#000}
+.top .hlogin{margin-left:0;font-size:12px;font-weight:400;color:rgba(0,0,0,.8);border:0;padding:0}
+.top .hlogin:hover{color:#000}
+@media (max-width:860px){.top .hlogin{margin-left:auto}}
+/* 바로 가기: 애플의 아이콘 메뉴처럼 */
+.quick{display:flex;justify-content:center;gap:clamp(18px,4vw,48px);width:auto;margin:0;padding:18px 16px 14px;background:#fff;border-bottom:1px solid rgba(0,0,0,.06);overflow-x:auto}
+.quick a{flex:none;align-items:center;text-align:center;gap:2px;background:none;border:0;border-radius:0;padding:0 2px;min-width:64px}
+.quick a:hover{background:none;transform:none}
+.quick svg{width:30px;height:30px;fill:none;stroke:var(--ap-ink);stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round;margin-bottom:6px}
+.quick b{font-size:12px;font-weight:400;color:var(--ap-ink)}
+.quick b::after{content:none}
+.quick span{display:none}
+.quick a:hover b{color:var(--ap-link)}.quick a:hover svg{stroke:var(--ap-link)}
+@media (max-width:640px){.quick{justify-content:flex-start}}
+/* 첫 타일 */
+.head{min-height:auto;background:var(--ap-bg);padding:clamp(52px,8vw,84px) 24px clamp(56px,9vw,96px);justify-content:flex-start}
+.head .eyebrow{font-size:clamp(17px,2vw,21px);font-weight:600;color:var(--ap-ink);margin:0 0 6px}
+.head h1{font-size:clamp(48px,8vw,96px);font-weight:700;letter-spacing:-.045em;color:var(--ap-ink)}
+.head .sub{margin-top:10px;font-size:clamp(19px,2.4vw,28px);color:var(--ap-ink);font-weight:400;letter-spacing:-.02em}
+.head .cta{flex-direction:row;justify-content:center;gap:clamp(18px,3vw,32px);margin-top:28px}
+.head .cta .btn-k{background:var(--ap-blue);color:#fff;font-weight:400;font-size:17px;padding:12px 24px;border-radius:980px}
+.head .cta .btn-k:hover{background:#0077ed;transform:none;box-shadow:none}
+.lnk{color:var(--ap-link);font-size:17px;text-decoration:none;align-self:center}
+.lnk::after{content:" ›";font-size:1.15em}
+.lnk:hover{text-decoration:underline}
+/* 본문 타일: 가운데 제목, 넓은 여백, 흰색과 연회색 번갈아 */
+.sec{max-width:980px;padding:clamp(64px,9vw,104px) 22px clamp(64px,9vw,104px);margin:0 auto}
+.sec.first{padding-top:clamp(64px,9vw,104px)}
+#news,#principles,#teacher{background:#fff;box-shadow:0 0 0 100vmax #fff;clip-path:inset(0 -100vmax)}
+#library,#classes,#curriculum{background:var(--ap-bg);box-shadow:0 0 0 100vmax var(--ap-bg);clip-path:inset(0 -100vmax)}
+.sec h2{text-align:center;font-size:clamp(32px,5vw,56px);font-weight:700;letter-spacing:-.035em;margin-bottom:clamp(28px,4vw,44px);color:var(--ap-ink)}
+.look{margin-top:0}
+.look h2{text-align:center;font-weight:700;letter-spacing:-.035em}
+.sample{margin:0 auto}
+.shots figcaption{text-align:center}
+/* 접는 목록: 애플 질문 목록처럼 가는 선과 +/× */
+.acc{border-top:0}
+.acc details{border-bottom:1px solid var(--ap-line)}
+.acc details:first-child{border-top:1px solid var(--ap-line)}
+.acc summary{padding:22px 0;gap:14px}
+.acc summary h3{font-size:clamp(17px,1.9vw,21px);font-weight:600;letter-spacing:-.02em;color:var(--ap-ink)}
+.acc summary:hover h3{text-decoration:none;color:var(--ap-link)}
+.acc summary::after,.acc details[open] summary::after{content:"+";width:auto;height:auto;border:0;transform:none;margin:0 0 0 auto;font-size:26px;font-weight:300;line-height:1;color:var(--ap-ink);transition:transform .25s ease-out}
+.acc details[open] summary::after{transform:rotate(45deg)}
+@media (max-width:640px){.acc summary::after,.acc details[open] summary::after{position:absolute;right:0;top:50%;margin:-13px 0 0}}
+.acc summary em{font-family:inherit;font-style:normal;font-size:14px;font-weight:600;color:var(--ap-2);min-width:3.2em}
+.acc summary time{color:var(--ap-2);font-size:14px}
+.acc summary .c{border:0;background:#e8e8ed;color:var(--ap-ink);font-weight:500;font-size:12px;padding:4px 10px}
+.acc summary .now{background:var(--ap-blue)}
+.acc .body,.acc details > p,.acc .cv{color:var(--ap-2);font-size:17px;line-height:1.6}
+.acc .open{border:0;padding:0;color:var(--ap-link);font-weight:400;font-size:17px}
+.acc .open:hover{background:none;color:var(--ap-link);text-decoration:underline}
+.acc .more-btn{text-align:center;color:var(--ap-link);font-weight:400;font-size:17px}
+.empty-l{text-align:center;border:0;color:var(--ap-2)}
+.libnote{text-align:center;margin-top:28px}.libnote a{color:var(--ap-link);font-size:17px;text-decoration:none}.libnote a:hover{text-decoration:underline}
+/* 마지막 띠와 바닥글 */
+.join{margin-top:0;background:#000}
+.join h2{font-weight:700;letter-spacing:-.035em}
+.join .btn-k{background:var(--ap-blue);color:#fff;font-weight:400;border-radius:980px}
+.join .btn-o{border:0;color:#2997ff;font-weight:400;padding:15px 10px}
+.join .btn-o::after{content:" ›"}
+footer{max-width:none;background:var(--ap-bg);color:var(--ap-2);font-size:12px;padding:20px max(22px,calc((100vw - 980px)/2)) 28px;border-top:0}
+footer a{color:var(--ap-ink);text-decoration:none}footer a:hover{text-decoration:underline}
+.totop{border:0;background:rgba(232,232,237,.85);box-shadow:0 2px 10px rgba(0,0,0,.08);font-weight:400;color:var(--ap-ink)}
 </style>
 </head>
 <body>
-<header class="top"><div class="in"><a class="logo" href="#">김.</a>
+<header class="top"><div class="in"><a class="logo" href="#">김현석 국어</a>
   <nav class="nav" aria-label="홈 메뉴"><a href="#news">주간 공지</a><a href="#library">자료실</a><a href="#look">맛보기</a><a href="#classes">강좌</a><a href="#principles">수업 원칙</a><a href="#curriculum">커리큘럼</a><a href="#teacher">선생님</a></nav>
   <a class="hlogin" href="app.html">로그인</a></div></header>
 
+<nav class="quick" aria-label="바로 가기">
+  <a href="#news"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H8l-4 4z"/><path d="M8 9h8M8 12h5"/></svg><b>주간 공지</b><span id="q-news">이번 주 소식</span></a>
+  <a href="#library"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><b>자료실</b><span id="q-lib">양식 · 참고 자료</span></a>
+  <a href="#look"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M10 8.5l5 3.5-5 3.5z"/></svg><b>맛보기 강의</b><span>10분 미리 보기</span></a>
+  <a href="#classes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6l8-3 8 3-8 3z"/><path d="M6 8v6c0 1.5 3 3 6 3s6-1.5 6-3V8"/></svg><b>강좌</b><span>수능 · 논술 · 약술</span></a>
+  <a href="help.html"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.3 2.4c-.5.2-.8.6-.8 1.1v.5M12 16.5h.01"/></svg><b>처음 쓰는 법</b><span>가입 · 과제 · 질문</span></a>
+</nav>
 <section class="head">
-  <div class="orbs" aria-hidden="true"><span class="orb off"></span><span class="orb off"></span><span class="orb"></span><span class="orb off"></span><span class="orb off"></span></div>
+  <p class="eyebrow">온라인 국어학원</p>
   <h1>김현석 국어</h1>
   <p class="sub">지문은 EBS로, 문제는 기출로.</p>
-  <div class="cta"><a class="btn-k" href="app.html">수강생 로그인</a></div>
-  <nav class="quick" aria-label="바로 가기">
-    <a href="#news"><b>주간 공지</b><span id="q-news">이번 주 소식</span></a>
-    <a href="#library"><b>자료실</b><span id="q-lib">양식 · 참고 자료</span></a>
-    <a href="#look"><b>맛보기 강의</b><span>10분 미리 보기</span></a>
-    <a href="help.html"><b>처음 쓰는 법</b><span>가입 · 과제 · 질문</span></a>
-  </nav>
+  <div class="cta"><a class="btn-k" href="app.html">수강생 로그인</a><a class="lnk" href="#look">맛보기 강의 보기</a></div>
   <span class="scroll" aria-hidden="true"></span>
 </section>
 
@@ -267,8 +341,8 @@ document.getElementById("sample").onclick = function () {
   this.appendChild(f);
 };
 </script>
-<script src="js/config.js?v=20261211h"></script>
-<script src="js/store.js?v=20261211h"></script>
+<script src="js/config.js?v=20261213a"></script>
+<script src="js/store.js?v=20261213a"></script>
 <script>
 /* 주간 공지 · 자료실: 홈페이지 공개로 올린 것만 */
 (function () {

@@ -16,8 +16,8 @@
       h += U.inAppNotice() + '<div class="card" style="margin-top:16px"><button class="btn primary" style="width:100%" id="g">구글 계정으로 로그인</button>' +
         '<p class="small muted" style="margin-top:10px">처음이면 로그인한 뒤 초대 코드를 넣으면 바로 시작해요.</p></div>';
     } else {
-      h += '<div class="card demo-box"><p><b>데모 모드</b> · 예시 학생으로 들어가 보세요.</p><div class="list" id="demo-list" style="margin-top:10px"></div>' +
-        '<button class="btn primary" id="demo-new" style="width:100%;margin-top:10px">새 학생으로 가입해 보기</button><p class="small muted" style="margin-top:10px">선생님 화면은 <a href="teacher.html">여기</a>에서 볼 수 있어요.</p></div>';
+      h += '<div class="card demo-box"><p class="small muted">데모 · 예시 데이터로 둘러봐요</p><div id="demo-list" style="margin-top:14px"></div>' +
+        '<div class="demo-links"><button type="button" class="alink" id="demo-new">새 학생으로 가입해 보기</button><a class="alink" href="teacher.html">선생님 화면 보기</a></div></div>';
     }
     h += '<p class="small muted" style="text-align:center;margin-top:14px"><a href="help.html">처음 쓰는 법</a> · <a href="privacy.html">개인정보 처리방침</a> · <a href="index.html">소개 페이지</a></p></div>';
     root.innerHTML = h;
@@ -25,9 +25,11 @@
       $("#g").onclick = function () { S.signIn().catch(function (e) { U.toast(e.message); }); };
     } else {
       S.listUsers().then(function (users) {
-        $("#demo-list").innerHTML = users.map(function (u) {
-          return '<button class="btn" data-uid="' + u.uid + '">' + esc(u.name) + (u.status === "pending" ? " (승인 대기)" : "") + '</button>';
-        }).join("");
+        var first = users.filter(function (u) { return u.role !== "teacher" && u.status === "active"; })[0];
+        $("#demo-list").innerHTML = (first ? '<button class="btn primary" style="width:100%;min-height:48px;font-size:17px" data-uid="' + first.uid + '">' + esc(first.name) + ' 학생으로 들어가기</button>' : '') +
+          '<div class="demo-pick"><select id="demo-sel" aria-label="다른 학생 고르기"><option value="">다른 학생 고르기</option>' + users.filter(function (u) { return u.role !== "teacher"; }).map(function (u) {
+            return '<option value="' + u.uid + '">' + esc(u.name) + (u.status === "pending" ? " (승인 대기)" : "") + '</option>'; }).join("") + '</select></div>';
+        $("#demo-sel").onchange = function () { if (this.value) S.demoLogin(this.value); };
         $("#demo-new").onclick = function () { S.demoNewStudent(); };
         U.$$("#demo-list button").forEach(function (b) { b.onclick = function () { S.demoLogin(b.getAttribute("data-uid")); }; });
       });
