@@ -15,17 +15,20 @@
   }
 
   /* ---------------- 데모 모드 ---------------- */
-  var DEMO_KEY = "khs-demo-v9";
+  var DEMO_KEY = "khs-demo-v10";
   var mem = null;
   // 데모 데이터(실제 과제 + 가상 학생)는 데모일 때만 불러온다
   function loadDemoData() {
-    if (window.KHS_DEMO_DATA) return Promise.resolve();
-    return new Promise(function (res) {
-      var el = document.createElement("script"), v = (document.querySelector('script[src*="store.js"]') || {}).src || "";
-      el.src = "js/demo-data.js" + (v.indexOf("?") >= 0 ? v.slice(v.indexOf("?")) : "");
-      el.onload = el.onerror = function () { res(); };
-      document.head.appendChild(el);
-    });
+    if (window.KHS_DEMO_DATA && window.KHS_DEMO_LEC) return Promise.resolve();
+    var v = (document.querySelector('script[src*="store.js"]') || {}).src || "", q = v.indexOf("?") >= 0 ? v.slice(v.indexOf("?")) : "";
+    function one(src) {
+      return new Promise(function (res) {
+        var el = document.createElement("script"); el.src = src + q;
+        el.onload = el.onerror = function () { res(); };
+        document.head.appendChild(el);
+      });
+    }
+    return Promise.all([window.KHS_DEMO_DATA ? null : one("js/demo-data.js"), window.KHS_DEMO_LEC ? null : one("js/demo-lec.js")]);
   }
   function weekLabel(iso) { var d = new Date(iso), m = new Date(d); m.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return (m.getMonth() + 1) + "월 " + Math.ceil(m.getDate() / 7) + "주차"; }
   function seed() {
@@ -83,6 +86,37 @@
       { id: "lec_l1_s3", kind: "lec", ref: "l1", uid: "s3", count: 1, first: iso(-5, 22), last: iso(-5, 22), done: true, doneAt: iso(-5, 22) },
       { id: "mat_m1_s1", kind: "mat", ref: "m1", uid: "s1", count: 3, first: iso(-6, 19), last: iso(-1, 19) }
     ];
+    // 문법 1강: 영상 파일 + 영상 속 문제 + 확인 문제. 가상 학생들의 시청 기록을 만든다(첫 학생은 직접 체험하도록 비워 둠)
+    var LG = window.KHS_DEMO_LEC;
+    if (LG) {
+      var lg = JSON.parse(JSON.stringify(LG)); lg.id = "lg1"; lg.classIds = A; lg.at = iso(-5, 10); lg.order = 1;
+      lectures.unshift(lg);
+      var stus = users.filter(function (u) { return u.role === "student" && u.status === "active" && u.classIds.some(function (c) { return A.indexOf(c) >= 0; }); });
+      stus.forEach(function (u, i) {
+        if (i === 0 || i % 7 === 6) return;
+        var kind = i % 5, D = 675, ck = {}, vq = null, vr = null;
+        var hard = { 3: 1, 4: 1 }; // 구개음화·비음화가 어려운 반
+        lg.checks.forEach(function (k, j) {
+          if (kind === 2 && j > 2) return;
+          var ok = kind === 1 ? (j % 3 === 0) : kind === 2 ? (j === 1) : !(hard[k.n] && (i + j) % 2 === 0);
+          ck[k.n] = { pick: ok ? k.answer : (k.answer % 5) + 1, ok: ok, at: iso(-4 + (i % 3), 21), revealed: true };
+        });
+        var done = kind !== 2;
+        if (done && kind !== 3) {
+          var wrong = kind === 1 ? ["k1", "k2", "k3", "k4"] : kind === 4 ? [] : (i % 2 ? ["k1"] : ["k1", "k2"]);
+          var picks = {}; lg.quiz.forEach(function (k) { picks[k.id] = wrong.indexOf(k.id) >= 0 ? (k.answer % 5) + 1 : k.answer; });
+          vq = { picks: picks, score: lg.quiz.length - wrong.length, wrong: wrong, at: iso(kind === 1 ? -1 : -4, 22) };
+          if (kind === 0 && wrong.length) { var rp = {}; wrong.forEach(function (w) { lg.quiz.forEach(function (k) { if (k.id === w) rp[w] = k.answer; }); }); vr = { picks: rp, score: wrong.length, wrong: [], at: iso(-1, 21) }; }
+        }
+        var pct = done ? 100 - (i % 4) : 45, secs = Math.round(D * pct / 100 * (kind === 2 ? 0.6 : 1.05));
+        var dd = {}; dd[iso(-4 + (i % 3), 21).slice(0, 10)] = secs;
+        views.push({ id: "lec_lg1_" + u.uid, kind: "lec", ref: "lg1", uid: u.uid, count: kind === 0 ? 2 : 1, first: iso(-4 + (i % 3), 20), last: iso(-4 + (i % 3), 21),
+          done: done, doneAt: done ? iso(kind === 3 ? -5 : -4 + (i % 3), 21) : undefined, pct: pct, secs: secs, pos: done ? 0 : Math.round(D * 0.45), dur: D, max: done ? D : Math.round(D * 0.45), days: dd,
+          checks: ck, quiz: vq || undefined, review: vr || undefined, rmax: kind === 2 ? 2 : kind === 1 ? 1 : 1.25,
+          blocked: kind === 2 ? 9 : kind === 1 ? 2 : 0, away: kind === 2 ? 6 : i % 3,
+          stuck: kind === 1 ? [{ t: 362, at: iso(-1, 21) }, { t: 401, at: iso(-1, 21) }, { t: 470, at: iso(-1, 21) }] : kind === 0 ? [{ t: 365, at: iso(-3, 21) }] : i % 4 === 1 ? [{ t: 470, at: iso(-2, 21) }] : [] });
+      });
+    }
     var questions = [
       { id: "q1", uid: "s1", name: "김하늘", classId: "c1618", refType: "assignment", refId: "omr-2026-10-19-weekly-oct3", refTitle: "주간과제 10월 3주차", qnum: "4", text: "4번에서 ③이 왜 틀린지 모르겠어요. 지문 3문단이랑 같은 말 아닌가요?", link: "", at: iso(-1, 22), status: "open" },
       { id: "q2", uid: "s3", name: "박서연", classId: "c1618", refType: "lecture", refId: "l1", refTitle: "1강 · 현대시 개념어 (화자·정서·태도)", qnum: "", text: "'관조적 태도'와 '달관적 태도'는 어떻게 구별하나요?", link: "", at: iso(-3, 21), status: "answered",

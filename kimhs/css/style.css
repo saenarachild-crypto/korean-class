@@ -468,3 +468,39 @@ input:focus,select:focus,textarea:focus{border-color:var(--primary)!important;bo
 .alink{border:0;background:none;padding:0;color:var(--primary);font-size:15px;text-decoration:none;cursor:pointer}
 .alink::after{content:" ›"}.alink:hover{text-decoration:underline}
 .stat b,.result .big{font-family:var(--sans)!important;font-weight:600;letter-spacing:-.03em}
+
+/* 강의 파일 재생 · 영상 속 문제 · 확인 문제 */
+.video video{position:absolute;inset:0;width:100%;height:100%;background:#000}
+.video video::cue{font-family:var(--sans);font-size:18px;line-height:1.45;background:rgba(0,0,0,.72)}
+.video.ckwait video{opacity:.35}
+.ck-card{background:var(--surface);border:2px solid var(--primary);border-radius:var(--r);padding:18px 18px 14px;margin:-6px 0 16px;box-shadow:0 10px 30px rgba(0,0,0,.08)}
+.ck-card>.ck-in>p.small:first-child{color:var(--primary);font-weight:700;margin-bottom:4px}
+.ck-card b{display:block;font-size:17px;line-height:1.45;margin-bottom:10px}
+.ck-ch{display:grid;gap:8px;margin-bottom:8px}
+.ck-ch button{display:flex;gap:10px;align-items:flex-start;text-align:left;border:1px solid var(--line);background:var(--bg);border-radius:12px;padding:10px 12px;font:inherit;font-size:15px;line-height:1.45;color:var(--ink);cursor:pointer}
+.ck-ch button:hover{border-color:var(--primary)}
+.ck-ch button span{flex:none;width:22px;height:22px;border-radius:50%;background:var(--surface);border:1px solid var(--line);display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:700}
+.ckdot{width:24px;height:24px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;border:1px solid var(--line);color:var(--ink-3);background:var(--surface)}
+.ckdot.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.ckdot.ok{background:#e3f6e8;color:#137333;border-color:#9fd8ae}
+.ckdot.no{background:#fde8e8;color:#b3261e;border-color:#f3b0ab}
+.qz{background:var(--surface);border-radius:var(--r);padding:18px;margin:18px 0;box-shadow:0 4px 18px rgba(0,0,0,.05)}
+.qz>b{font-size:17px}
+.qz.lock{background:var(--bg);box-shadow:none;border:1px dashed var(--line)}
+.qz-it{border-top:1px solid var(--line);padding:14px 0 6px;margin-top:10px}
+.qz-it p{line-height:1.5;margin-bottom:6px}
+.qz-it .tag{margin-right:6px}
+.qz-it.ok b{color:#137333}.qz-it.no b{color:#b3261e}
+.qz-ch{display:grid;gap:6px;margin:6px 0 4px}
+.qz-ch label{display:flex;gap:8px;align-items:center;padding:8px 10px;border:1px solid var(--line);border-radius:10px;cursor:pointer;font-size:15px}
+.qz-ch label span{font-weight:700;color:var(--ink-3)}
+.qz-ch input:checked+span{color:var(--primary)}
+.qz .btn{margin-top:12px}
+
+.cbars{display:grid;gap:6px;max-width:520px}
+.cbar{display:grid;grid-template-columns:96px 1fr 44px;gap:8px;align-items:center;font-size:13px}
+.cbar i{display:block;height:8px;background:var(--surface-mid);border-radius:99px;overflow:hidden}
+.cbar i b{display:block;height:100%;background:#34a853;border-radius:99px}
+.cbar i b.mid{background:#f2a33a}.cbar i b.lo{background:#e5544b}
+.cbar em{font-style:normal;text-align:right;color:var(--ink-2)}
+td.warn{color:#b3261e;font-weight:700}

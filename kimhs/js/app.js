@@ -175,6 +175,8 @@
         body = '<button class="task cont" data-lid="' + cont.id + '"><span class="small muted">이어서 보기</span><h3>' + esc(cont.title) + '</h3>' +
           '<div class="meta"><span class="pbar"><i style="width:' + (cv.pct || 0) + '%"></i></span> ' + (cv.pct || 0) + '% · ' + KHS.player.fmtTime(cv.pos) + '부터</div></button>' + body; }
       if (notices.length) body = '<div id="nsrings"></div>' + body;
+      var lecTodo = lectures.filter(function (l) { var k = lecStage(l, views["lec_" + l.id]).k; return k === "progress" || k === "quiz" || k === "review"; });
+      if (lecTodo.length) body += '<h2 class="sec-title">강의 할 일</h2><div class="list">' + lecTodo.map(lecCard).join("") + '</div>';
       var fresh = lectures.filter(function (l) { return !views["lec_" + l.id] && (now - new Date(l.at)) < 7 * 86400000; });
       if (fresh.length) body += '<h2 class="sec-title">새로 올라온 강의</h2><div class="list">' + fresh.map(lecCard).join("") + '</div>';
       if (before.length) body += '<details style="margin-top:24px"><summary class="small muted" style="cursor:pointer">들어오기 전에 나간 과제 ' + before.length + '개 · 원하면 풀어 볼 수 있어요</summary><div class="list" style="margin-top:10px">' + before.map(taskCard).join("") + '</div></details>';
@@ -224,11 +226,21 @@
   }
 
   /* ---------- 강의·자료 ---------- */
+  // 강의 단계: 안 봄 → 보는 중 → 확인 문제 → (3일 뒤) 복습 퀴즈 → 끝
+  var DAY = 86400000;
+  function reviewDue(l, v) { return !!(v && v.quiz && v.quiz.wrong && v.quiz.wrong.length && !v.review && Date.now() - new Date(v.quiz.at) >= 3 * DAY); }
+  function lecStage(l, v) {
+    if (!v) return { k: "none", t: "안 봄" };
+    if (!v.done) return { k: "progress", t: "보는 중" + (v.pct ? " " + v.pct + "%" : "") };
+    if (l.quiz && l.quiz.length && !v.quiz) return { k: "quiz", t: "확인 문제 남음" };
+    if (reviewDue(l, v)) return { k: "review", t: "복습 퀴즈" };
+    return { k: "done", t: "다 봄" + (v.quiz ? " · 확인 " + v.quiz.score + "/" + l.quiz.length : "") };
+  }
   function lecCard(l) {
-    var v = views["lec_" + l.id];
-    var pill = v && v.done ? '<span class="pill done">다 봄</span>' : v ? '<span class="pill progress">보는 중</span>' : '<span class="pill none">안 봄</span>';
+    var v = views["lec_" + l.id], st = lecStage(l, v);
+    var cls = st.k === "done" ? "done" : st.k === "none" ? "none" : st.k === "progress" ? "progress" : "late";
     return '<button class="task" data-lid="' + l.id + '"><h3><span class="tag">' + esc(l.series) + '</span>' + esc(l.title) + '</h3>' +
-      '<div class="meta">' + (l.minutes ? l.minutes + "분 · " : "") + U.fmtDate(l.at) + ' 올림</div><div class="state">' + pill + '</div></button>';
+      '<div class="meta">' + (l.minutes ? l.minutes + "분 · " : "") + U.fmtDate(l.at) + ' 올림' + (l.checks && l.checks.length ? ' · 영상 속 문제 ' + l.checks.length + '개' : '') + '</div><div class="state"><span class="pill ' + cls + '">' + st.t + '</span></div></button>';
   }
   function renderLearn() {
     var h = '<h2 class="sec-title">강의실</h2>';
@@ -274,6 +286,7 @@
     if (nextTimer) { clearInterval(nextTimer); nextTimer = null; }
     if (pstate) { flushView(true); }
     if (player) { player.destroy(); player = null; }
+    document.removeEventListener("visibilitychange", awayNote);
     pstate = null;
   }
   // 시청 기록 저장: 10초 칸 단위로 본 구간을 모아 시청률을 계산
@@ -288,19 +301,26 @@
     var st = pstate; if (!st) return;
     var v = st.v;
     if (dur > 0 && (!v.dur || Math.abs(v.dur - dur) > 2)) v.dur = Math.round(dur);
+    if (!playing) st.lastT = null;
     if (playing) {
       var n = Math.max(1, Math.ceil((v.dur || dur || 1) / 10));
       var b = v.seen || ""; while (b.length < n) b += "0";
       var i = Math.min(n - 1, Math.floor(t / 10));
-      if (b.charAt(i) !== "1") b = b.substr(0, i) + "1" + b.substr(i + 1);
+      // 이어서 재생된 구간이면 지난 확인 시점부터 지금까지 칸을 모두 채운다(배속 재생 대비)
+      var from = i, rt = player && player.rate ? player.rate() : 1;
+      if (st.lastT != null && t > st.lastT && t - st.lastT <= rt * 2.5 + 1) from = Math.min(i, Math.floor(st.lastT / 10));
+      for (var q = from; q <= i; q++) if (b.charAt(q) !== "1") b = b.substr(0, q) + "1" + b.substr(q + 1);
       v.seen = b;
       var cnt = 0; for (var k = 0; k < b.length; k++) if (b.charAt(k) === "1") cnt++;
       v.pct = Math.max(v.pct || 0, Math.min(100, Math.round(cnt / n * 100))); // 예전 기록보다 내려가지 않게
       v.secs = (v.secs || 0) + 1;
       v.days = v.days || {}; var d = today(); v.days[d] = (v.days[d] || 0) + 1;
-      v.pos = Math.floor(t); v.last = new Date().toISOString();
+      v.pos = Math.floor(t); v.last = new Date().toISOString(); st.lastT = t;
+      if (!v.done) v.max = Math.max(v.max || 0, Math.floor(t));
+      var rr = player && player.rate ? player.rate() : 1; if (rr > (v.rmax || 1)) v.rmax = rr;
       st.dirty = true;
-      if (!v.done && v.pct >= 90) { v.done = true; v.doneAt = v.last; st.dirty = true; flushView(true); U.toast("90% 넘게 봐서 '다 봄'으로 기록했어요"); }
+      if (!v.done && v.pct >= 90) { v.done = true; v.doneAt = v.last; st.dirty = true; flushView(true);
+        U.toast(curLec.quiz && curLec.quiz.length ? "다 봤어요. 아래 확인 문제가 열렸어요" : "90% 넘게 봐서 '다 봄'으로 기록했어요"); renderQuizBox(); if ($("#locknote")) $("#locknote").hidden = true; }
       // 구간 반복
       if (st.loopA != null && st.loopB != null && t >= st.loopB) player.seek(st.loopA);
       flushView(false);
@@ -327,32 +347,38 @@
   }
   var RATES = [0.75, 1, 1.25, 1.5, 1.75, 2];
   function renderLecture(startAt) {
-    var l = curLec, v = lecView(l), vid = PL.videoId(l.videoUrl);
+    var l = curLec, v = lecView(l), vid = PL.videoId(l.videoUrl), file = l.videoFile || "";
+    var has = !!(file || vid);
     var chapters = PL.parseChapters(l.chapters);
-    var nxt = nextLecture(l);
+    var nxt = nextLecture(l), checks = l.checks || [];
+    v.checks = v.checks || {};
     var h = topbar() + '<main class="wrap narrow"><button class="btn ghost small" id="back" style="margin-top:12px">← 강의실</button>' +
       '<div class="detail-head"><span class="tag">' + esc(l.series) + '</span><h2>' + esc(l.title) + '</h2><p class="muted small">' + (l.minutes ? l.minutes + "분 · " : "") + U.fmtDate(l.at) + ' 올림</p></div>' +
-      '<div class="video" id="vbox">' + (vid ? '<div id="yt"></div>' : '<div class="ph">강의 영상이 아직 등록되지 않았어요.<br>(선생님이 유튜브 링크를 넣으면 여기에서 재생돼요)</div>') + '</div>';
-    if (vid) {
-      h += '<div class="vctl" id="vctl"><div class="vstat" id="vstat"><span class="pbar"><i style="width:' + (v.pct || 0) + '%"></i></span> 시청률 <b>' + (v.pct || 0) + '%</b>' + (v.done ? ' · 다 봄' : '') + '</div>' +
-        '<div class="vrow"><span class="small muted">배속</span>' + RATES.map(function (r) { return '<button class="chip" data-rate="' + r + '">' + r + '</button>'; }).join("") + '</div>' +
-        '<div class="vrow"><span class="small muted">구간 반복</span><button class="chip" id="loopA">A 지점</button><button class="chip" id="loopB">B 지점</button><button class="chip" id="loopX" hidden>반복 끄기</button><span class="small muted" id="loopInfo"></span></div></div>';
+      '<div class="video" id="vbox">' + (has ? '<div id="yt"></div>' : '<div class="ph">강의 영상이 아직 등록되지 않았어요.<br>(선생님이 영상을 올리면 여기에서 재생돼요)</div>') + '</div>';
+    if (has) {
+      h += '<div class="vctl" id="vctl"><div class="vstat" id="vstat"><span class="pbar"><i style="width:' + (v.pct || 0) + '%"></i></span> 시청률 <b>' + (v.pct || 0) + '%</b>' + (v.done ? ' · 다 봄' : '') + '</div>';
+      if (checks.length) h += '<div class="vrow" id="ckrow"></div>';
+      if (file && l.firstLock && !v.done) h += '<p class="small muted" id="locknote" style="margin:2px 0 6px">처음 볼 때는 아직 안 본 곳으로 건너뛸 수 없어요. 다 보고 나면 자유롭게 돌려 볼 수 있어요.</p>';
+      h += '<div class="vrow"><span class="small muted">배속</span>' + RATES.map(function (r) { return '<button class="chip" data-rate="' + r + '">' + r + '</button>'; }).join("") + '</div>' +
+        '<div class="vrow"><span class="small muted">구간 반복</span><button class="chip" id="loopA">A 지점</button><button class="chip" id="loopB">B 지점</button><button class="chip" id="loopX" hidden>반복 끄기</button><span class="small muted" id="loopInfo"></span></div>' +
+        '<div class="vrow"><button class="btn small" id="stuck">여기 이해 안 돼요</button><span class="small muted" id="stuckInfo">' + ((v.stuck || []).length ? '표시한 곳 ' + v.stuck.length + '개' : '누르면 지금 장면이 선생님께 표시돼요') + '</span></div></div>';
     }
     if (chapters.length) h += '<h3 class="sub-title">목차</h3><div class="chapters">' + chapters.map(function (c, i) {
-      return '<button data-ch="' + i + '"' + (vid ? "" : " disabled") + '><span class="t">' + fmtT(c.t) + '</span>' + esc(c.title) + '</button>'; }).join("") + '</div>';
+      return '<button data-ch="' + i + '"' + (has ? "" : " disabled") + '><span class="t">' + fmtT(c.t) + '</span>' + esc(c.title) + '</button>'; }).join("") + '</div>';
     if (l.note) h += '<div class="note">' + esc(l.note) + '</div>';
     var fl = (l.files || []).map(function (f) { return '<a class="btn small" href="' + esc(f.url) + '" target="_blank" rel="noopener">' + esc(f.name) + '</a>'; }).join("");
     if (fl) h += '<div class="files">' + fl + '</div>';
+    if (l.quiz && l.quiz.length) h += '<div id="qzbox"></div>';
     // 강의 노트
     h += '<h3 class="sub-title">내 노트 <span class="small muted">재생 시점이 함께 저장돼요</span></h3>' +
-      '<div class="card" style="padding:14px 16px"><div style="display:flex;gap:8px"><input type="text" id="ntext" placeholder="' + (vid ? '지금 장면에 메모 (Enter)' : '메모') + '" style="flex:1"><button class="btn small primary" id="nadd">저장</button></div>' +
+      '<div class="card" style="padding:14px 16px"><div style="display:flex;gap:8px"><input type="text" id="ntext" placeholder="' + (has ? '지금 장면에 메모 (Enter)' : '메모') + '" style="flex:1"><button class="btn small primary" id="nadd">저장</button></div>' +
       '<div id="nlist" class="notes"></div></div>';
     if (nxt) h += '<p class="small muted" style="margin-top:14px">다음 강의: <a href="#" id="gonext">' + esc(nxt.title) + '</a></p>';
     h += '<div class="stickybar">' + (v.done ? '<button class="btn" disabled>다 봤어요 · ' + U.fmtDate(v.doneAt) + '</button>' :
-      '<button class="btn primary" id="lwatched"' + (vid ? ' hidden' : '') + '>다 봤어요</button>') +
+      '<button class="btn primary" id="lwatched"' + (has ? ' hidden' : '') + '>다 봤어요</button>') +
       '<button class="btn" id="lask">이 강의 질문하기</button></div></main>';
     root.innerHTML = h; bindTop();
-    renderNotes();
+    renderNotes(); renderChecks(); renderQuizBox();
     $("#back").onclick = function () { stopPlayer(); tab = "learn"; renderMain(); };
     if ($("#gonext")) $("#gonext").onclick = function (e) { e.preventDefault(); openLecture(nxt.id); };
     if ($("#lwatched")) $("#lwatched").onclick = function () { stopPlayer(); touch("lec", l.id, true).then(function () { U.toast("기록했어요"); renderLecture(); }); };
@@ -363,28 +389,44 @@
     };
     $("#nadd").onclick = addNote;
     $("#ntext").onkeydown = function (e) { if (e.key === "Enter" || e.keyCode === 13) { e.preventDefault(); addNote(); } };
-    if (!vid) return;
-    pstate = { v: v, dirty: false, savedAt: Date.now(), chapters: chapters, curCh: -2, loopA: null, loopB: null };
+    if (!has) return;
+    pstate = { v: v, dirty: false, savedAt: Date.now(), chapters: chapters, curCh: -2, loopA: null, loopB: null, ckOpen: false, shown: {} };
     var savedRate = 1; try { savedRate = +localStorage.getItem("khs-rate") || 1; } catch (e) { /* 무시 */ }
     var resumeAt = startAt != null ? startAt : (v.pos > 15 && (!v.dur || v.pos < v.dur - 20) ? v.pos : 0);
-    PL.load(6000).then(function (ok) {
-      if (!pstate || curLec !== l) return;
-      if (!ok) { // 플레이어 API를 못 불러오면 예전 방식
-        $("#vbox").innerHTML = '<iframe src="' + U.youtubeEmbed(l.videoUrl) + (resumeAt ? "&start=" + resumeAt : "") + '" title="' + esc(l.title) + '" allow="encrypted-media; picture-in-picture" allowfullscreen></iframe>';
-        if ($("#vctl")) $("#vctl").hidden = true;
-        if ($("#lwatched")) $("#lwatched").hidden = false;
-        U.$$("[data-ch]").forEach(function (b) { b.disabled = true; });
-        pstate = null; return;
-      }
-      player = PL.create("yt", vid, {
-        start: resumeAt, rate: savedRate, onTick: onTick,
-        onReady: function () {
-          markRate(savedRate);
-          if (resumeAt && startAt == null) showResume(resumeAt);
-        },
-        onEnded: function () { flushView(true); if (nxt) autoNext(nxt); }
+    if (file) {
+      if (l.firstLock && !v.done && resumeAt > (v.max || 0)) resumeAt = v.max || 0;
+      player = PL.createVideo($("#yt"), file, {
+        start: resumeAt, rate: savedRate, captions: l.captions || "",
+        canSeekTo: function (t) { var vv = pstate && pstate.v; if (!vv || vv.done || !l.firstLock) return t; return Math.min(t, Math.max(vv.max || 0, player ? player.time() : 0) + 3); },
+        onSeekBlocked: function () { if (!pstate) return; pstate.v.blocked = (pstate.v.blocked || 0) + 1; pstate.dirty = true; U.toast("처음 볼 때는 아직 안 본 곳으로 건너뛸 수 없어요"); },
+        onHidden: function () { if (!pstate) return; pstate.v.away = (pstate.v.away || 0) + 1; pstate.dirty = true; pstate.wasAway = true; },
+        onRate: function (r) { markRate(r); },
+        onTick: onTick, onFast: onFast,
+        onReady: function () { markRate(savedRate); if (resumeAt && startAt == null) showResume(resumeAt); },
+        onEnded: function () { flushView(true); if (nxt && !(l.quiz && l.quiz.length)) autoNext(nxt); },
+        onError: function () { $("#vbox").innerHTML = '<div class="ph">영상을 불러오지 못했어요. 인터넷 연결을 확인하고 다시 열어 주세요.</div>'; }
       });
-    });
+      document.addEventListener("visibilitychange", awayNote);
+    } else {
+      PL.load(6000).then(function (ok) {
+        if (!pstate || curLec !== l) return;
+        if (!ok) { // 플레이어 API를 못 불러오면 예전 방식
+          $("#vbox").innerHTML = '<iframe src="' + U.youtubeEmbed(l.videoUrl) + (resumeAt ? "&start=" + resumeAt : "") + '" title="' + esc(l.title) + '" allow="encrypted-media; picture-in-picture" allowfullscreen></iframe>';
+          if ($("#vctl")) $("#vctl").hidden = true;
+          if ($("#lwatched")) $("#lwatched").hidden = false;
+          U.$$("[data-ch]").forEach(function (b) { b.disabled = true; });
+          pstate = null; return;
+        }
+        player = PL.create("yt", vid, {
+          start: resumeAt, rate: savedRate, onTick: function (t, d, p) { onTick(t, d, p); onFast(t, p); },
+          onReady: function () {
+            markRate(savedRate);
+            if (resumeAt && startAt == null) showResume(resumeAt);
+          },
+          onEnded: function () { flushView(true); if (nxt) autoNext(nxt); }
+        });
+      });
+    }
     U.$$("[data-rate]").forEach(function (b) { b.onclick = function () { var r = +b.getAttribute("data-rate"); if (player) player.setRate(r); markRate(r); try { localStorage.setItem("khs-rate", r); } catch (e) { /* 무시 */ } }; });
     U.$$("[data-ch]").forEach(function (b) { b.onclick = function () { if (player) player.seek(chapters[+b.getAttribute("data-ch")].t); }; });
     $("#loopA").onclick = function () { if (!player) return; pstate.loopA = Math.floor(player.time()); pstate.loopB = null; loopInfo(); };
@@ -394,6 +436,98 @@
       pstate.loopB = t; loopInfo(); player.seek(pstate.loopA);
     };
     $("#loopX").onclick = function () { pstate.loopA = pstate.loopB = null; loopInfo(); };
+    $("#stuck").onclick = function () {
+      if (!player || !pstate) return;
+      var t = Math.floor(player.time()), vv = pstate.v;
+      vv.stuck = vv.stuck || [];
+      if (vv.stuck.some(function (x) { return Math.abs(x.t - t) < 10; })) return U.toast("이 근처는 이미 표시했어요");
+      vv.stuck.push({ t: t, at: new Date().toISOString() }); pstate.dirty = true; flushView(true);
+      $("#stuckInfo").textContent = fmtT(t) + " 장면을 표시했어요 · 질문으로 자세히 물어봐도 좋아요";
+    };
+  }
+  function awayNote() {
+    if (!document.hidden && pstate && pstate.wasAway) { pstate.wasAway = false; U.toast("다른 화면으로 가서 영상을 멈췄어요. 재생을 눌러 이어 보세요"); }
+  }
+  // 영상 속 문제: 문항 직전에서 멈추고 답을 고르게 한다. 정답은 해설 장면이 나올 때 알려 준다
+  function onFast(t, playing) {
+    var st = pstate, l = curLec; if (!st || !l || !l.checks || st.ckOpen) return;
+    var v = st.v;
+    for (var i = 0; i < l.checks.length; i++) {
+      var c = l.checks[i], rec = v.checks[c.n];
+      if (!rec && playing && t >= c.t && t < c.t + 8) { openCheck(c); return; }
+      if (rec && !rec.revealed && c.answerAt && t >= c.answerAt && !st.shown[c.n]) {
+        st.shown[c.n] = true; rec.revealed = true; st.dirty = true; renderChecks();
+        U.toast(rec.pick === c.answer ? "내 답 " + rec.pick + "번, 정답이에요" : "내가 고른 답은 " + rec.pick + "번, 정답은 " + c.answer + "번이에요");
+      }
+    }
+  }
+  function openCheck(c) {
+    var st = pstate; if (!st || !player) return;
+    st.ckOpen = true; player.pause(); if (player.exitFull) player.exitFull();
+    var box = $("#vbox"); if (!box) return;
+    var ov = document.createElement("div"); ov.className = "ck-card"; box.className += " ckwait";
+    ov.innerHTML = '<div class="ck-in"><p class="small">영상 속 문제 ' + c.n + ' / ' + curLec.checks.length + ' · ' + esc(c.concept || "") + '</p><b>' + esc(c.stem) + '</b>' +
+      '<div class="ck-ch">' + c.choices.map(function (x, i) { return '<button data-pk="' + (i + 1) + '"><span>' + (i + 1) + '</span>' + esc(x) + '</button>'; }).join("") + '</div>' +
+      '<p class="small muted">먼저 직접 풀고 답을 골라야 설명이 이어져요. 정답은 설명에서 확인해요.</p></div>';
+    box.parentNode.insertBefore(ov, box.nextSibling);
+    U.$$("[data-pk]", ov).forEach(function (b) { b.onclick = function () {
+      var pick = +b.getAttribute("data-pk"), v = st.v;
+      v.checks[c.n] = { pick: pick, ok: pick === c.answer, at: new Date().toISOString() };
+      st.dirty = true; flushView(true);
+      if (ov.parentNode) ov.parentNode.removeChild(ov);
+      box.className = box.className.replace(" ckwait", "");
+      st.ckOpen = false; renderChecks(); player.play();
+    }; });
+    ov.scrollIntoView({ block: "nearest" });
+  }
+  function renderChecks() {
+    var row = $("#ckrow"), l = curLec; if (!row || !l.checks) return;
+    var v = lecView(l);
+    row.innerHTML = '<span class="small muted">영상 속 문제</span>' + l.checks.map(function (c) {
+      var r = v.checks && v.checks[c.n];
+      return '<span class="ckdot' + (r ? (v.done || r.revealed ? (r.ok ? " ok" : " no") : " on") : "") + '" title="' + esc(c.concept || "") + '">' + c.n + '</span>';
+    }).join("") + '<span class="small muted">' + Object.keys(v.checks || {}).length + '/' + l.checks.length + ' 풀이</span>';
+  }
+  // 다 본 뒤 확인 문제, 3일 뒤 틀린 개념 복습
+  function renderQuizBox() {
+    var box = $("#qzbox"), l = curLec; if (!box || !l || !l.quiz) return;
+    var v = lecView(l), q = l.quiz;
+    if (!v.done) { box.innerHTML = '<div class="qz lock"><b>확인 문제 ' + q.length + '개</b><p class="small muted">영상을 끝까지 보면 열려요. 오늘 배운 개념을 새 예로 확인해요.</p></div>'; return; }
+    if (!v.quiz) return quizForm(box, q, "quiz");
+    var res = resultHtml(q, v.quiz, "확인 문제 결과");
+    if (reviewDue(l, v)) return quizForm(box, q.filter(function (k) { return v.quiz.wrong.indexOf(k.id) >= 0; }), "review", res);
+    if (v.review) res += resultHtml(q.filter(function (k) { return v.quiz.wrong.indexOf(k.id) >= 0; }), v.review, "3일 뒤 복습 결과");
+    else if (v.quiz.wrong.length) res += '<p class="small muted" style="margin-top:10px">틀린 개념은 ' + U.fmtDate(new Date(new Date(v.quiz.at).getTime() + 3 * DAY).toISOString()) + '에 복습 퀴즈로 다시 나와요.</p>';
+    box.innerHTML = res; bindQzSeek(box);
+  }
+  function quizForm(box, items, kind, before) {
+    var h = (before || "") + '<div class="qz"><b>' + (kind === "review" ? "복습 퀴즈 · 3일 전에 틀린 개념" : "확인 문제") + '</b><p class="small muted">' + (kind === "review" ? "한 번 더 풀어 보고 오래 기억해요." : "오늘 개념을 새 예로 확인해요. 다 고르고 채점을 누르세요.") + '</p>' +
+      items.map(function (k, i) {
+        return '<div class="qz-it" data-qid="' + k.id + '"><p><span class="tag">' + esc(k.concept) + '</span>' + (i + 1) + '. ' + esc(k.stem) + '</p><div class="qz-ch">' +
+          k.choices.map(function (c, j) { return '<label><input type="radio" name="qz_' + k.id + '" value="' + (j + 1) + '"> <span>' + (j + 1) + '</span> ' + esc(c) + '</label>'; }).join("") + '</div></div>';
+      }).join("") + '<button class="btn primary" id="qzgo">채점하기</button></div>';
+    box.innerHTML = h; bindQzSeek(box);
+    $("#qzgo").onclick = function () {
+      var picks = {}, miss = 0;
+      items.forEach(function (k) { var c = box.querySelector('input[name="qz_' + k.id + '"]:checked'); if (c) picks[k.id] = +c.value; else miss++; });
+      if (miss) return U.toast("아직 안 고른 문제가 " + miss + "개 있어요");
+      var wrong = items.filter(function (k) { return picks[k.id] !== k.answer; }).map(function (k) { return k.id; });
+      var v = lecView(curLec), rec = { picks: picks, score: items.length - wrong.length, wrong: wrong, at: new Date().toISOString() };
+      if (kind === "review") v.review = rec; else v.quiz = rec;
+      S.saveView(v).then(function () { U.toast(rec.score + " / " + items.length + " 맞혔어요"); });
+      renderQuizBox(); box.scrollIntoView({ block: "start" });
+    };
+  }
+  function resultHtml(items, rec, title) {
+    return '<div class="qz"><b>' + title + ' · ' + rec.score + ' / ' + items.length + '</b>' + items.map(function (k, i) {
+      var p = rec.picks[k.id], ok = p === k.answer;
+      return '<div class="qz-it ' + (ok ? "ok" : "no") + '"><p><span class="tag">' + esc(k.concept) + '</span>' + (i + 1) + '. ' + esc(k.stem) + ' <b>' + (ok ? "○" : "✕") + '</b></p>' +
+        '<p class="small">' + (ok ? "" : "내 답 " + p + "번 · ") + '정답 ' + k.answer + '번 ' + esc(k.choices[k.answer - 1]) + '</p>' +
+        '<p class="small muted">' + esc(k.explain || "") + '</p>' + (!ok && k.t != null ? '<button class="chip" data-qzt="' + k.t + '">▶ ' + fmtT(k.t) + ' 설명 다시 보기</button>' : '') + '</div>';
+    }).join("") + '</div>';
+  }
+  function bindQzSeek(box) {
+    U.$$("[data-qzt]", box).forEach(function (b) { b.onclick = function () { if (player) { player.seek(+b.getAttribute("data-qzt")); window.scrollTo(0, 0); } }; });
   }
   function markRate(r) { U.$$("[data-rate]").forEach(function (b) { b.setAttribute("aria-pressed", +b.getAttribute("data-rate") === +r ? "true" : "false"); }); }
   function loopInfo() {

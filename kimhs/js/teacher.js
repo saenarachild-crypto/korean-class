@@ -367,13 +367,23 @@
       if (gap == null && joined >= 3) why.push("들어온 뒤 공부 기록 없음");
       else if (gap != null && gap >= 4) why.push(gap + "일째 쉬는 중");
       if (fs.length >= 3) { var r3 = fs.slice(-3); if (r3[2] < r3[1] && r3[1] < r3[0]) why.push("첫 채점 3번 연속 하락(" + r3.join("→") + ")"); }
+      // 강의 학습: 확인 문제 점수, 안 푼 확인 문제, 건너뛰기·이탈, 영상 속 문제 찍기
+      views.filter(function (v) { return v.uid === st.uid && v.kind === "lec"; }).forEach(function (v) {
+        var l = null; lectures.forEach(function (x) { if (x.id === v.ref) l = x; }); if (!l) return;
+        var short = l.title.split("·")[0].trim(), nq = (l.quiz || []).length;
+        if (v.quiz && nq && v.quiz.score / nq < 0.5) why.push(short + " 확인 문제 " + v.quiz.score + "/" + nq);
+        else if (v.done && nq && !v.quiz && v.doneAt && now - new Date(v.doneAt) > 3 * 86400000) why.push(short + " 확인 문제 안 풂");
+        var ck = Object.keys(v.checks || {}); var ok = ck.filter(function (n) { return v.checks[n].ok; }).length;
+        if (ck.length >= 4 && ok / ck.length < 0.34) why.push(short + " 영상 속 문제 " + ok + "/" + ck.length + "(찍었는지 확인)");
+        if ((v.blocked || 0) + (v.away || 0) >= 8) why.push(short + " 건너뛰기·이탈 " + ((v.blocked || 0) + (v.away || 0)) + "회");
+      });
       if (why.length) out.push({ st: st, why: why, streak: U.streak(days) });
     });
     return out;
   }
   function watchHtml() {
     var w = watchList(); if (!w.length) return "";
-    return '<div class="card watch"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><b>챙길 학생 ' + w.length + '명</b><span class="small muted">4일 넘게 기록이 없거나 점수가 계속 떨어지는 학생</span><span style="flex:1"></span><button class="btn small" id="watchmsg">개별 안부 문구 복사</button></div>' +
+    return '<div class="card watch"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><b>챙길 학생 ' + w.length + '명</b><span class="small muted">4일 넘게 기록이 없거나, 점수가 계속 떨어지거나, 강의를 대충 본 학생</span><span style="flex:1"></span><button class="btn small" id="watchmsg">개별 안부 문구 복사</button></div>' +
       '<div class="watch-list">' + w.map(function (x) { return '<span class="wchip"><b>' + esc(x.st.name) + '</b> ' + esc(x.why.join(" · ")) + '</span>'; }).join("") + '</div></div>';
   }
   function bindWatch() {
@@ -381,7 +391,9 @@
     b.onclick = function () {
       var txt = watchList().map(function (x) {
         var n = U.callName(x.st.name);
-        return "[" + x.st.name + "]\n" + n + ", 요즘 어떻게 지내? " + (x.why[0].indexOf("하락") >= 0 ? "최근 과제 점수가 조금 내려가서 걱정돼서 연락했어. 막히는 부분 있으면 질문 탭에 남겨 줘." : "며칠째 공부 기록이 안 보여서 연락했어. 오늘 과제 하나만 열어 보자!") + "\n" + U.appUrl();
+        return "[" + x.st.name + "]\n" + n + ", 요즘 어떻게 지내? " + (x.why[0].indexOf("하락") >= 0 ? "최근 과제 점수가 조금 내려가서 걱정돼서 연락했어. 막히는 부분 있으면 질문 탭에 남겨 줘." :
+          /확인 문제|영상 속|건너뛰기/.test(x.why[0]) ? "강의 확인 문제 결과를 봤는데, 어려웠던 부분이 있는 것 같아서 연락했어. 틀린 문제의 '설명 다시 보기'로 그 장면만 한 번 더 보고, 그래도 모르겠으면 질문 남겨 줘." :
+          "며칠째 공부 기록이 안 보여서 연락했어. 오늘 과제 하나만 열어 보자!") + "\n" + U.appUrl();
       }).join("\n\n");
       U.share(txt);
     };
@@ -567,7 +579,7 @@
   /* 문제지 표지에 넣을 OMR QR: 찍으면 로그인 후 바로 이 과제 답안 입력 화면 */
   function loadQrLib() {
     if (window.qrcode) return Promise.resolve();
-    return new Promise(function (ok, no) { var sc = document.createElement("script"); sc.src = "js/qrcode.js?v=20261211h"; sc.onload = ok; sc.onerror = function () { no(new Error("QR 도구를 불러오지 못했어요")); }; document.head.appendChild(sc); });
+    return new Promise(function (ok, no) { var sc = document.createElement("script"); sc.src = "js/qrcode.js?v=20261213b"; sc.onload = ok; sc.onerror = function () { no(new Error("QR 도구를 불러오지 못했어요")); }; document.head.appendChild(sc); });
   }
   function showQr(a) {
     var url = U.appUrl("a=" + a.id);
@@ -724,22 +736,68 @@
     var sum = 0; tg.forEach(function (st) { vs.forEach(function (v) { if (v.uid === st.uid) sum += v.pct || (v.done ? 100 : 0); }); });
     return n + "/" + tg.length + (tg.length ? ' <span class="small muted">평균 ' + Math.round(sum / tg.length) + '%</span>' : "");
   }
-  function lecDetail(l) {
+  // 강의 하나의 학생별 학습 기록: 시청 · 영상 속 문제 · 확인 문제 · 복습 · 건너뛰기 · 이탈 · 막힌 곳
+  function lecRows(l) {
     var vs = views.filter(function (v) { return v.kind === "lec" && v.ref === l.id; });
-    return '<tr class="detail-row"><td colspan="5"><div class="vrow">' + lecTargets(l).map(function (st) {
+    return lecTargets(l).map(function (st) {
       var v = null; vs.forEach(function (x) { if (x.uid === st.uid) v = x; });
-      var p = v ? (v.pct != null ? v.pct : v.done ? 100 : 0) : 0;
-      return '<span class="chip' + (p >= 90 ? '" aria-pressed="true' : '') + '">' + esc(st.name) + ' ' + p + '%' + (v && v.notes && v.notes.length ? ' · 메모 ' + v.notes.length : '') + '</span>';
+      return { st: st, v: v };
+    });
+  }
+  function lecConcepts(l, rows) {
+    var c = {};
+    function add(name, ok) { if (!name) return; c[name] = c[name] || { n: 0, ok: 0 }; c[name].n++; if (ok) c[name].ok++; }
+    rows.forEach(function (r) {
+      var v = r.v; if (!v) return;
+      (l.checks || []).forEach(function (k) { var x = v.checks && v.checks[k.n]; if (x) add(k.concept, x.ok); });
+      (l.quiz || []).forEach(function (k) { if (v.quiz && v.quiz.picks[k.id] != null) add(k.concept, v.quiz.picks[k.id] === k.answer); });
+    });
+    return Object.keys(c).map(function (k) { return { name: k, n: c[k].n, rate: Math.round(c[k].ok / c[k].n * 100) }; }).sort(function (x, y) { return x.rate - y.rate; });
+  }
+  function lecDetail(l) {
+    var rows = lecRows(l), rich = !!(l.checks || l.quiz || l.videoFile);
+    if (!rich) return '<tr class="detail-row"><td colspan="5"><div class="vrow">' + rows.map(function (r) {
+      var v = r.v, p = v ? (v.pct != null ? v.pct : v.done ? 100 : 0) : 0;
+      return '<span class="chip' + (p >= 90 ? '" aria-pressed="true' : '') + '">' + esc(r.st.name) + ' ' + p + '%' + (v && v.notes && v.notes.length ? ' · 메모 ' + v.notes.length : '') + '</span>';
     }).join("") + '</div><p class="small muted" style="margin-top:6px">시청률은 영상에서 실제로 재생된 구간 기준이에요. 90%를 넘으면 자동으로 \'다 봄\'이 돼요.</p></td></tr>';
+    var nk = (l.checks || []).length, nq = (l.quiz || []).length, P = KHS.player;
+    var h = '<tr class="detail-row"><td colspan="5">';
+    // 개념별 정답률
+    var cs = lecConcepts(l, rows);
+    if (cs.length) h += '<p class="small" style="margin-bottom:6px"><b>개념별 정답률</b> <span class="muted">영상 속 문제 + 확인 문제</span></p><div class="cbars">' + cs.map(function (c) {
+      return '<div class="cbar"><span>' + esc(c.name) + '</span><i><b style="width:' + c.rate + '%" class="' + (c.rate < 60 ? "lo" : c.rate < 80 ? "mid" : "") + '"></b></i><em>' + c.rate + '%</em></div>'; }).join("") + '</div>';
+    // 문항별 첫 답 정답률
+    if (nk) h += '<p class="small" style="margin:12px 0 6px"><b>영상 속 문제</b> <span class="muted">처음 고른 답 기준</span></p><div class="vrow">' + l.checks.map(function (k) {
+      var n = 0, ok = 0, pick = {}; rows.forEach(function (r) { var x = r.v && r.v.checks && r.v.checks[k.n]; if (x) { n++; if (x.ok) ok++; pick[x.pick] = (pick[x.pick] || 0) + 1; } });
+      var top = Object.keys(pick).filter(function (p) { return +p !== k.answer; }).sort(function (a, b) { return pick[b] - pick[a]; })[0];
+      return '<span class="chip">' + k.n + '번 ' + (n ? Math.round(ok / n * 100) + '%' : '-') + (top ? ' · 많이 고른 오답 ' + top + '번' : '') + '</span>'; }).join("") + '</div>';
+    // 막힌 곳: '이해 안 돼요' 표시를 1분 단위로
+    var stuck = {}; rows.forEach(function (r) { (r.v && r.v.stuck || []).forEach(function (x) { var m = Math.floor(x.t / 60) * 60; stuck[m] = (stuck[m] || 0) + 1; }); });
+    var sk = Object.keys(stuck).sort(function (a, b) { return stuck[b] - stuck[a]; });
+    h += '<p class="small" style="margin:12px 0 6px"><b>이해 안 돼요 표시</b></p>' + (sk.length ? '<div class="vrow">' + sk.slice(0, 6).map(function (m) { return '<span class="chip">' + P.fmtTime(+m) + '~ · ' + stuck[m] + '명</span>'; }).join("") + '</div>' : '<p class="small muted">아직 없어요</p>');
+    // 학생별 표
+    h += '<div class="tw" style="margin-top:12px"><table><thead><tr><th>학생</th><th>시청</th><th>영상 속 문제</th><th>확인 문제</th><th>복습</th><th>건너뛰기 시도</th><th>화면 이탈</th><th>배속</th><th>막힘</th></tr></thead><tbody>' + rows.map(function (r) {
+      var v = r.v;
+      if (!v) return '<tr><td>' + esc(r.st.name) + '</td><td colspan="8" class="muted">안 봄</td></tr>';
+      var ck = Object.keys(v.checks || {}), ckok = ck.filter(function (n) { return v.checks[n].ok; }).length;
+      var warn = function (b) { return b ? ' style="color:#b3261e;font-weight:700"' : ''; };
+      return '<tr><td>' + esc(r.st.name) + '</td><td class="num">' + (v.pct || 0) + '%' + (v.done ? ' ✓' : '') + '</td>' +
+        '<td class="num"' + warn(ck.length >= 3 && ckok / ck.length < 0.5) + '>' + (nk ? ckok + '/' + ck.length + (ck.length < nk ? ' <span class="muted">(' + nk + '개 중)</span>' : '') : '-') + '</td>' +
+        '<td class="num"' + warn(v.quiz && v.quiz.score / nq < 0.6) + '>' + (v.quiz ? v.quiz.score + '/' + nq : v.done && nq ? '<span class="muted">안 풂</span>' : '-') + '</td>' +
+        '<td class="num">' + (v.review ? v.review.score + '/' + v.quiz.wrong.length : v.quiz && v.quiz.wrong.length ? '<span class="muted">예정</span>' : '-') + '</td>' +
+        '<td class="num"' + warn((v.blocked || 0) >= 5) + '>' + (v.blocked || 0) + '</td><td class="num"' + warn((v.away || 0) >= 5) + '>' + (v.away || 0) + '</td>' +
+        '<td class="num">' + (v.rmax && v.rmax > 1 ? v.rmax + '배' : '1배') + '</td><td class="num">' + ((v.stuck || []).length || 0) + '</td></tr>';
+    }).join("") + '</tbody></table></div><p class="small muted" style="margin-top:6px">건너뛰기 시도: 처음 볼 때 안 본 곳으로 넘기려 한 횟수 · 화면 이탈: 재생 중 다른 앱·탭으로 가서 멈춘 횟수</p></td></tr>';
+    return h;
   }
   function renderLearn() {
     if (learnEdit) return renderLearnForm();
     if (bankView === "links") return renderBankLinks();
     var h = '<p style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px"><button class="btn primary" id="nl">강의 올리기</button><button class="btn" id="nm">자료 올리기</button><button class="btn" id="bankL">지난 자료 보관함에서 올리기</button></p>' +
-      '<p class="small muted" style="margin-bottom:16px">영상은 유튜브에 \'일부 공개\'로, 교재·PDF는 구글 드라이브에 올린 뒤 링크를 붙여 넣어요. 링크를 아는 학생만 볼 수 있고, 저장 공간 비용이 들지 않아요.</p>';
+      '<p class="small muted" style="margin-bottom:16px">강의 영상은 영상 파일과 강의 패키지(목차·영상 속 문제·확인 문제)를 함께 등록하면 시청 확인과 이해도 관리가 돼요. 유튜브 링크도 쓸 수 있어요. 교재·PDF는 구글 드라이브 링크를 붙여 넣어요.</p>';
     h += '<h2 class="sec-title">강의 ' + lectures.length + '개</h2><div class="tw"><table><thead><tr><th>시리즈</th><th>강의</th><th>반</th><th>다 본 학생</th><th></th></tr></thead><tbody>' +
       (lectures.map(function (l) {
-        return '<tr><td>' + esc(l.series) + '</td><td style="white-space:normal">' + esc(l.title) + (l.videoUrl ? "" : ' <span class="pill none">영상 없음</span>') + '</td><td>' + esc(l.classIds.map(function (c) { return cls(c).name; }).join(", ")) + '</td>' +
+        return '<tr><td>' + esc(l.series) + '</td><td style="white-space:normal">' + esc(l.title) + (l.videoUrl || l.videoFile ? "" : ' <span class="pill none">영상 없음</span>') + '</td><td>' + esc(l.classIds.map(function (c) { return cls(c).name; }).join(", ")) + '</td>' +
           '<td class="num">' + viewStat("lec", l) + '</td><td style="white-space:nowrap"><button class="btn small" data-ld="' + l.id + '">학생별</button> <button class="btn small" data-lshare="l|' + l.id + '">카톡</button> <button class="btn small" data-le="lec|' + l.id + '">수정</button></td></tr>' +
           (openLec === l.id ? lecDetail(l) : "");
       }).join("") || '<tr><td colspan="5">강의가 없어요</td></tr>') + '</tbody></table></div>';
@@ -776,7 +834,10 @@
       known.concat(isL ? ["개념 강의", "주간과제 해설", "실전 모의고사 해설", "논술 기본 원리"] : ["교재", "양식", "참고 자료", "해설"]).filter(function (v, i, a) { return a.indexOf(v) === i; }).map(function (k) { return '<option value="' + esc(k) + '">'; }).join("") + '</datalist></div>' +
       '<div class="field"><label for="l-order">순서</label><input type="number" id="l-order" value="' + esc(o.order) + '"></div></div>' +
       '<div class="field"><label>반 <span class="req">*</span></label>' + classBoxes(o.classIds) + '</div>';
-    if (isL) h += '<div class="field"><label for="l-url">유튜브 링크</label><span class="hint">유튜브 스튜디오에서 \'일부 공개\'로 올린 영상 주소</span><input type="url" id="l-url" value="' + esc(o.videoUrl) + '"></div>' +
+    if (isL) h += '<div class="field"><label for="l-file">영상 파일 주소</label><span class="hint">영상 저장소에 올린 mp4 주소. 시청 확인·영상 속 문제는 이 방식에서 돼요</span><input type="text" id="l-file" value="' + esc(o.videoFile || "") + '"></div>' +
+      '<div class="field"><label for="l-pkg">강의 패키지</label><span class="hint">강의를 만들 때 함께 나오는 lec.pkg.json 내용을 붙여 넣어요. 목차·자막·영상 속 문제·확인 문제가 한 번에 채워져요</span><textarea id="l-pkg" placeholder="{ ... }">' + (o.checks || o.quiz ? esc(JSON.stringify({ captions: o.captions || "", checks: o.checks || [], quiz: o.quiz || [], firstLock: !!o.firstLock })) : "") + '</textarea>' +
+      ((o.checks || o.quiz) ? '<p class="small muted" style="margin-top:4px">지금: 영상 속 문제 ' + (o.checks || []).length + '개 · 확인 문제 ' + (o.quiz || []).length + '개' + (o.firstLock ? ' · 첫 시청 건너뛰기 제한' : '') + '</p>' : '') + '</div>' +
+      '<div class="field"><label for="l-url">유튜브 링크 (영상 파일이 없을 때)</label><span class="hint">유튜브 스튜디오에서 \'일부 공개\'로 올린 영상 주소</span><input type="url" id="l-url" value="' + esc(o.videoUrl) + '"></div>' +
       '<div class="field"><label for="l-min">길이(분)</label><input type="number" id="l-min" value="' + esc(o.minutes) + '"></div>' +
       '<div class="field"><label for="l-ch">목차</label><span class="hint">한 줄에 하나: 05:30 화자와 정서 — 학생이 눌러서 그 장면으로 이동해요</span><textarea id="l-ch" placeholder="00:00 도입&#10;05:30 화자와 정서&#10;18:20 기출 적용">' + esc(o.chapters || "") + '</textarea></div>' +
       '<div class="field"><label for="l-files">함께 볼 자료</label><span class="hint">한 줄에 하나: 이름 | 주소</span><textarea id="l-files">' + esc((o.files || []).map(function (f) { return f.name + " | " + f.url; }).join("\n")) + '</textarea></div>';
@@ -801,6 +862,16 @@
       if (!n.classIds.length) return U.toast("반을 하나 이상 고르세요");
       if (isL) {
         n.videoUrl = $("#l-url").value.trim(); n.minutes = +$("#l-min").value || 0; n.files = [];
+        n.videoFile = $("#l-file").value.trim();
+        var pk = $("#l-pkg").value.trim();
+        if (pk) {
+          try { pk = JSON.parse(pk); } catch (e) { return U.toast("강의 패키지 형식이 맞지 않아요. 전체를 그대로 붙여 넣어 주세요"); }
+          if (pk.videoFile && !n.videoFile) n.videoFile = pk.videoFile;
+          n.captions = pk.captions || ""; n.checks = pk.checks || []; n.quiz = pk.quiz || []; n.firstLock = pk.firstLock !== false;
+          if (pk.concepts) n.concepts = pk.concepts;
+          if (!$("#l-ch").value.trim() && pk.chapters) $("#l-ch").value = pk.chapters;
+          if (!n.minutes && pk.minutes) n.minutes = pk.minutes;
+        } else { n.captions = ""; n.checks = []; n.quiz = []; n.firstLock = false; }
         n.chapters = $("#l-ch").value.trim();
         var badCh = n.chapters.split("\n").filter(function (x) { return x.trim() && !/^((\d{1,2}:)?\d{1,2}:\d{2})\s*\S/.test(x.trim()); });
         if (badCh.length) return U.toast("목차 줄을 확인해 주세요: " + badCh[0].slice(0, 20));

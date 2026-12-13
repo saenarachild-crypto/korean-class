@@ -98,5 +98,71 @@
     return wrap;
   }
 
-  KHS.player = { load: load, create: create, videoId: videoId, parseTime: parseTime, fmtTime: fmtTime, parseChapters: parseChapters };
+  /* 영상 파일(mp4)을 브라우저 기본 플레이어로 재생한다. create()와 같은 모양의 객체를 돌려준다.
+     opts 추가: captions(vtt 주소), canSeekTo(t) → 허용할 위치(건너뛰기 제한), onSeekBlocked(),
+               onHidden() 탭을 벗어나 멈췄을 때 */
+  function createVideo(box, src, opts) {
+    opts = opts || {};
+    var dead = false, timer = null, lastOk = opts.start || 0;
+    var v = document.createElement("video");
+    v.setAttribute("controls", ""); v.setAttribute("playsinline", ""); v.setAttribute("webkit-playsinline", "");
+    v.setAttribute("preload", "metadata"); v.setAttribute("controlsList", "nodownload");
+    v.oncontextmenu = function (e) { e.preventDefault(); };
+    v.src = src;
+    if (opts.captions) {
+      var tr = document.createElement("track");
+      tr.kind = "subtitles"; tr.srclang = "ko"; tr.label = "한국어 자막"; tr.src = opts.captions; tr["default"] = true;
+      v.appendChild(tr);
+    }
+    box.innerHTML = ""; box.appendChild(v);
+    var wrap = {
+      el: v,
+      time: function () { return v.currentTime || 0; },
+      dur: function () { return isFinite(v.duration) ? v.duration : 0; },
+      seek: function (t, noPlay) { var ok = opts.canSeekTo ? opts.canSeekTo(t) : t; lastOk = ok; v.currentTime = Math.max(0, ok); if (ok < t && opts.onSeekBlocked) opts.onSeekBlocked(); if (!noPlay) wrap.play(); },
+      setRate: function (r) { v.playbackRate = r; },
+      rate: function () { return v.playbackRate || 1; },
+      rates: function () { return [0.75, 1, 1.25, 1.5, 1.75, 2]; },
+      playing: function () { return !v.paused && !v.ended; },
+      play: function () { var p = v.play(); if (p && p["catch"]) p["catch"](function () { /* 자동 재생 막힘: 학생이 누르면 됨 */ }); },
+      pause: function () { v.pause(); },
+      exitFull: function () {
+        try { if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen(); } catch (e) { /* 무시 */ }
+        try { if (document.webkitFullscreenElement && document.webkitExitFullscreen) document.webkitExitFullscreen(); } catch (e) { /* 무시 */ }
+        try { if (v.webkitDisplayingFullscreen && v.webkitExitFullscreen) v.webkitExitFullscreen(); } catch (e) { /* 무시 */ }
+      },
+      destroy: function () { dead = true; if (timer) clearInterval(timer); timer = null; document.removeEventListener("visibilitychange", onVis); try { v.pause(); v.removeAttribute("src"); v.load(); } catch (e) { /* 무시 */ } }
+    };
+    // 건너뛰기 제한: 허용 범위 밖으로 옮기면 되돌린다
+    v.addEventListener("seeking", function () {
+      if (!opts.canSeekTo) return;
+      var want = v.currentTime, ok = opts.canSeekTo(want);
+      if (ok + 0.5 < want) { v.currentTime = ok; if (opts.onSeekBlocked) opts.onSeekBlocked(); }
+    });
+    v.addEventListener("timeupdate", function () { if (!v.seeking) lastOk = v.currentTime; });
+    v.addEventListener("ratechange", function () { if (opts.onRate) opts.onRate(v.playbackRate); });
+    v.addEventListener("ended", function () { if (!dead && opts.onEnded) opts.onEnded(); });
+    v.addEventListener("play", function () { if (opts.onState) opts.onState(1); });
+    v.addEventListener("pause", function () { if (opts.onState) opts.onState(2); });
+    v.addEventListener("error", function () { if (opts.onError) opts.onError(); });
+    function onVis() { if (document.hidden && !v.paused) { v.pause(); if (opts.onHidden) opts.onHidden(); } }
+    document.addEventListener("visibilitychange", onVis);
+    v.addEventListener("loadedmetadata", function () {
+      if (dead) return;
+      if (opts.start) v.currentTime = opts.start;
+      if (opts.rate && opts.rate !== 1) v.playbackRate = opts.rate;
+      if (opts.onReady) opts.onReady(wrap);
+    });
+    // 0.25초마다 확인(확인 문제 지점을 놓치지 않게), 시청 기록은 1초 단위로
+    var acc = 0;
+    timer = setInterval(function () {
+      if (dead) return;
+      var playing = !v.paused && !v.ended;
+      if (opts.onFast) opts.onFast(v.currentTime, playing);
+      acc += 250; if (acc >= 1000) { acc = 0; if (opts.onTick) opts.onTick(v.currentTime, wrap.dur(), playing); }
+    }, 250);
+    return wrap;
+  }
+
+  KHS.player = { load: load, create: create, createVideo: createVideo, videoId: videoId, parseTime: parseTime, fmtTime: fmtTime, parseChapters: parseChapters };
 })();
