@@ -92,7 +92,7 @@
     var d = deep; deep = {};
     if (d.a && assignments.some(function (x) { return x.id === d.a; })) return openTask(d.a);
     if (d.a) U.toast("아직 열리지 않은 과제예요. 선생님이 과제를 내면 이 QR로 바로 열려요");
-    if (d.l && lectures.some(function (x) { return x.id === d.l; })) return openLecture(d.l);
+    if (d.l) { var lm = null; lectures.forEach(function (x) { if (x.id === d.l || x.slug === d.l) lm = x; }); if (lm) return openLecture(lm.id); U.toast("아직 열리지 않은 강의예요. 선생님이 강의를 올리면 이 QR로 바로 열려요"); }
     if (d.m) { tab = "learn"; renderMain(); var el = document.querySelector('[data-mid="' + d.m + '"]'); if (el) { el.scrollIntoView(); el.classList.add("hl"); } return; }
     if (d.n) { var i = -1; notices.forEach(function (x, j) { if (x.id === d.n) i = j; }); if (i >= 0) KHS.notices.play(notices, i, { onSeen: nsMark }); }
   }
@@ -187,7 +187,7 @@
     } else if (tab === "talk") {
       body += renderTalk();
     } else {
-      body += renderRecord(done) + analysis() + wrongNote();
+      body += renderRecord(done) + analysis() + wrongNote() + lecWrongNote();
       body += '<h2 class="sec-title">끝낸 과제</h2>' + (done.length ? '<div class="list">' + done.map(taskCard).join("") + '</div>' : '<div class="empty">아직 끝낸 과제가 없어요.</div>');
     }
     var nt = todo.length + late.length, na = newAnswers(), nm = unreadTalk();
@@ -231,6 +231,7 @@
   function reviewDue(l, v) { return !!(v && v.quiz && v.quiz.wrong && v.quiz.wrong.length && !v.review && Date.now() - new Date(v.quiz.at) >= 3 * DAY); }
   function lecStage(l, v) {
     if (!v) return { k: "none", t: "안 봄" };
+    if (l.pre && !v.pre) return { k: "progress", t: "예습 남음" };
     if (!v.done) return { k: "progress", t: "보는 중" + (v.pct ? " " + v.pct + "%" : "") };
     if (l.quiz && l.quiz.length && !v.quiz) return { k: "quiz", t: "확인 문제 남음" };
     if (reviewDue(l, v)) return { k: "review", t: "복습 퀴즈" };
@@ -352,9 +353,16 @@
     var chapters = PL.parseChapters(l.chapters);
     var nxt = nextLecture(l), checks = l.checks || [];
     v.checks = v.checks || {};
+    var preNeed = !!(l.pre && l.preRequired && !v.pre);
     var h = topbar() + '<main class="wrap narrow"><button class="btn ghost small" id="back" style="margin-top:12px">← 강의실</button>' +
-      '<div class="detail-head"><span class="tag">' + esc(l.series) + '</span><h2>' + esc(l.title) + '</h2><p class="muted small">' + (l.minutes ? l.minutes + "분 · " : "") + U.fmtDate(l.at) + ' 올림</p></div>' +
-      '<div class="video" id="vbox">' + (has ? '<div id="yt"></div>' : '<div class="ph">강의 영상이 아직 등록되지 않았어요.<br>(선생님이 영상을 올리면 여기에서 재생돼요)</div>') + '</div>';
+      '<div class="detail-head"><span class="tag">' + esc(l.series) + '</span><h2>' + esc(l.title) + '</h2><p class="muted small">' + (l.minutes ? l.minutes + "분 · " : "") + U.fmtDate(l.at) + ' 올림</p></div>' + lecSteps(l, v);
+    if (preNeed) {
+      h += preForm(l) + '</main>';
+      root.innerHTML = h; bindTop();
+      $("#back").onclick = function () { tab = "learn"; renderMain(); };
+      bindPre(l, v); return;
+    }
+    h += '<div class="video" id="vbox">' + (has ? '<div id="yt"></div>' : '<div class="ph">강의 영상이 아직 등록되지 않았어요.<br>(선생님이 영상을 올리면 여기에서 재생돼요)</div>') + '</div>';
     if (has) {
       h += '<div class="vctl" id="vctl"><div class="vstat" id="vstat"><span class="pbar"><i style="width:' + (v.pct || 0) + '%"></i></span> 시청률 <b>' + (v.pct || 0) + '%</b>' + (v.done ? ' · 다 봄' : '') + '</div>';
       if (checks.length) h += '<div class="vrow" id="ckrow"></div>';
@@ -368,7 +376,8 @@
     if (l.note) h += '<div class="note">' + esc(l.note) + '</div>';
     var fl = (l.files || []).map(function (f) { return '<a class="btn small" href="' + esc(f.url) + '" target="_blank" rel="noopener">' + esc(f.name) + '</a>'; }).join("");
     if (fl) h += '<div class="files">' + fl + '</div>';
-    if (l.quiz && l.quiz.length) h += '<div id="qzbox"></div>';
+    if (l.pre) h += '<details class="card pv-again"><summary>작품 원문 다시 보기</summary>' + passageHtml(l.pre.passage) + '</details>';
+    if ((l.quiz && l.quiz.length) || l.summary || l.write || l.pre) h += '<div id="qzbox"></div>';
     // 강의 노트
     h += '<h3 class="sub-title">내 노트 <span class="small muted">재생 시점이 함께 저장돼요</span></h3>' +
       '<div class="card" style="padding:14px 16px"><div style="display:flex;gap:8px"><input type="text" id="ntext" placeholder="' + (has ? '지금 장면에 메모 (Enter)' : '메모') + '" style="flex:1"><button class="btn small primary" id="nadd">저장</button></div>' +
@@ -461,6 +470,13 @@
   function onFast(t, playing) {
     var st = pstate, l = curLec; if (!st || !l || !l.checks || st.ckOpen) return;
     var v = st.v;
+    if (l.pre && v.pre) l.pre.items.forEach(function (it) {
+      st.preShown = st.preShown || {};
+      if (!st.preShown[it.n] && playing && t >= it.revealAt && t < it.revealAt + 20) {
+        st.preShown[it.n] = true; var p = v.pre.picks[it.n];
+        U.toast(it.n + "번 · 예습 때 고른 답 " + p + "번" + (p === it.answer ? ", 정답이에요" : " · 정답은 " + it.answer + "번이에요"));
+      }
+    });
     for (var i = 0; i < l.checks.length; i++) {
       var c = l.checks[i], rec = v.checks[c.n];
       if (!rec && playing && t >= c.t && t < c.t + 8) { openCheck(c); return; }
@@ -470,11 +486,31 @@
       }
     }
   }
+  function normAns(x) { return String(x || "").replace(/[\s.,·'"‘’“”()（）\[\]]/g, "").toLowerCase(); }
   function openCheck(c) {
     var st = pstate; if (!st || !player) return;
     st.ckOpen = true; player.pause(); if (player.exitFull) player.exitFull();
     var box = $("#vbox"); if (!box) return;
     var ov = document.createElement("div"); ov.className = "ck-card"; box.className += " ckwait";
+    if (c.type === "blank") {
+      ov.innerHTML = '<div class="ck-in"><p class="small">판서 빈칸 ' + c.n + ' / ' + curLec.checks.length + ' · ' + esc(c.concept || "") + '</p><b>' + esc(c.stem) + '</b>' +
+        '<div class="ck-fill"><span>' + esc(c.frame || "").replace("(　　　)", '<input type="text" id="ckin" autocomplete="off" placeholder="직접 써 보세요">') + '</span></div>' +
+        (/<input/.test(esc(c.frame || "").replace("(　　　)", "<input")) ? '' : '<input type="text" id="ckin" autocomplete="off" placeholder="직접 써 보세요">') +
+        '<div style="display:flex;gap:8px;margin-top:10px"><button class="btn primary small" id="ckgo">확인</button><button class="btn small" id="ckskip">모르겠어요</button></div><p class="small" id="ckres" style="margin-top:8px"></p></div>';
+      box.parentNode.insertBefore(ov, box.nextSibling);
+      var inp = $("#ckin"); setTimeout(function () { try { inp.focus(); } catch (e) { /* 무시 */ } }, 50);
+      var done = function (txt) {
+        var n = normAns(txt), ok = !!n && (c.accept || [c.answer]).some(function (a) { a = normAns(a); return a && (n === a || n.indexOf(a) >= 0); });
+        st.v.checks[c.n] = { text: txt, ok: ok, at: new Date().toISOString(), revealed: true }; st.dirty = true; flushView(true);
+        $("#ckres").innerHTML = (ok ? '<b style="color:#137333">맞았어요!</b> ' : '<b style="color:#b3261e">' + (txt ? '아쉬워요.' : '괜찮아요.') + '</b> ') + '정답: <b>' + esc(c.answer) + '</b>';
+        $("#ckgo").textContent = "계속 보기"; $("#ckskip").hidden = true; inp.disabled = true;
+        $("#ckgo").onclick = function () { if (ov.parentNode) ov.parentNode.removeChild(ov); box.className = box.className.replace(" ckwait", ""); st.ckOpen = false; renderChecks(); player.play(); };
+      };
+      $("#ckgo").onclick = function () { if (!inp.value.trim()) return U.toast("먼저 써 보세요. 모르면 '모르겠어요'를 누르세요"); done(inp.value.trim()); };
+      $("#ckskip").onclick = function () { done(""); };
+      inp.onkeydown = function (e) { if (e.key === "Enter" && !inp.disabled) $("#ckgo").click(); };
+      ov.scrollIntoView({ block: "nearest" }); return;
+    }
     ov.innerHTML = '<div class="ck-in"><p class="small">영상 속 문제 ' + c.n + ' / ' + curLec.checks.length + ' · ' + esc(c.concept || "") + '</p><b>' + esc(c.stem) + '</b>' +
       '<div class="ck-ch">' + c.choices.map(function (x, i) { return '<button data-pk="' + (i + 1) + '"><span>' + (i + 1) + '</span>' + esc(x) + '</button>'; }).join("") + '</div>' +
       '<p class="small muted">먼저 직접 풀고 답을 골라야 설명이 이어져요. 정답은 설명에서 확인해요.</p></div>';
@@ -492,22 +528,89 @@
   function renderChecks() {
     var row = $("#ckrow"), l = curLec; if (!row || !l.checks) return;
     var v = lecView(l);
-    row.innerHTML = '<span class="small muted">영상 속 문제</span>' + l.checks.map(function (c) {
+    row.innerHTML = '<span class="small muted">' + (l.checks.some(function (c) { return c.type === "blank"; }) ? "판서 빈칸" : "영상 속 문제") + '</span>' + l.checks.map(function (c) {
       var r = v.checks && v.checks[c.n];
       return '<span class="ckdot' + (r ? (v.done || r.revealed ? (r.ok ? " ok" : " no") : " on") : "") + '" title="' + esc(c.concept || "") + '">' + c.n + '</span>';
     }).join("") + '<span class="small muted">' + Object.keys(v.checks || {}).length + '/' + l.checks.length + ' 풀이</span>';
   }
   // 다 본 뒤 확인 문제, 3일 뒤 틀린 개념 복습
   function renderQuizBox() {
-    var box = $("#qzbox"), l = curLec; if (!box || !l || !l.quiz) return;
-    var v = lecView(l), q = l.quiz;
-    if (!v.done) { box.innerHTML = '<div class="qz lock"><b>확인 문제 ' + q.length + '개</b><p class="small muted">영상을 끝까지 보면 열려요. 오늘 배운 개념을 새 예로 확인해요.</p></div>'; return; }
-    if (!v.quiz) return quizForm(box, q, "quiz");
-    var res = resultHtml(q, v.quiz, "확인 문제 결과");
-    if (reviewDue(l, v)) return quizForm(box, q.filter(function (k) { return v.quiz.wrong.indexOf(k.id) >= 0; }), "review", res);
+    var box = $("#qzbox"), l = curLec; if (!box || !l) return;
+    var v = lecView(l), q = l.quiz || [];
+    var ls = document.querySelector(".lsteps"); if (ls) ls.outerHTML = lecSteps(l, v);
+    if (!v.done) {
+      var opens = []; if (l.pre) opens.push("예습 채점과 해설"); if (l.summary) opens.push("핵심 정리 카드"); if (l.write) opens.push("한 줄 쓰기"); if (q.length) opens.push("확인 문제 " + q.length + "개");
+      box.innerHTML = '<div class="qz lock"><b>③ 정리·확인</b><p class="small muted">영상을 끝까지 보면 열려요: ' + opens.join(" · ") + '</p></div>'; return;
+    }
+    var before = preResult(l, v) + summaryCards(l) + writeBox(l, v);
+    if (!q.length) { box.innerHTML = before; bindAfter(box, l, v); return; }
+    if (!v.quiz) { quizForm(box, q, "quiz", before); bindAfter(box, l, v); return; }
+    var res = before + resultHtml(q, v.quiz, "확인 문제 결과");
+    if (reviewDue(l, v)) { quizForm(box, q.filter(function (k) { return v.quiz.wrong.indexOf(k.id) >= 0; }), "review", res); bindAfter(box, l, v); return; }
     if (v.review) res += resultHtml(q.filter(function (k) { return v.quiz.wrong.indexOf(k.id) >= 0; }), v.review, "3일 뒤 복습 결과");
     else if (v.quiz.wrong.length) res += '<p class="small muted" style="margin-top:10px">틀린 개념은 ' + U.fmtDate(new Date(new Date(v.quiz.at).getTime() + 3 * DAY).toISOString()) + '에 복습 퀴즈로 다시 나와요.</p>';
-    box.innerHTML = res; bindQzSeek(box);
+    box.innerHTML = res; bindQzSeek(box); bindAfter(box, l, v);
+  }
+  // ---- 단계 표시 · 예습 · 정리 카드 · 한 줄 쓰기 ----
+  function lecSteps(l, v) {
+    if (!l.pre && !l.summary && !l.write) return "";
+    var after = (!l.quiz || !l.quiz.length || v.quiz) && (!l.write || v.write);
+    var st = [["① 예습", l.pre ? (v.pre ? "done" : "now") : "skip"], ["② 영상", v.done ? "done" : (!l.pre || v.pre ? "now" : "")], ["③ 정리·확인", v.done ? (after ? "done" : "now") : ""]];
+    return '<div class="lsteps">' + st.filter(function (x) { return x[1] !== "skip"; }).map(function (x) { return '<span class="' + x[1] + '">' + (x[1] === "done" ? "✓ " : "") + x[0] + '</span>'; }).join('<i></i>') + '</div>';
+  }
+  function passageHtml(ps) {
+    return '<div class="pv">' + (ps || []).map(function (p) { return '<div class="pv-col"><h4>' + esc(p.label) + '</h4><div class="pv-t">' + p.html + '</div></div>'; }).join("") + '</div>';
+  }
+  function preForm(l) {
+    return '<div class="qz"><b>① 예습 · 작품을 읽고 먼저 풀어요</b><p class="small muted">' + l.pre.items.length + '문항이에요. 채점은 영상에서 선생님 설명과 함께 해요. 제출하면 영상이 열려요.</p>' +
+      passageHtml(l.pre.passage) + l.pre.items.map(function (it) {
+        return '<div class="qz-it"><p><span class="tag">' + esc(it.concept) + '</span><b>' + esc(it.n) + '.</b> ' + esc(it.stem) + '</p>' +
+          (it.view ? '<div class="pv-view">' + it.view + '</div>' : '') + '<div class="qz-ch">' +
+          it.choices.map(function (c, j) { return '<label><input type="radio" name="pre_' + it.n + '" value="' + (j + 1) + '"> <span>' + "①②③④⑤".charAt(j) + '</span> ' + esc(c) + '</label>'; }).join("") + '</div></div>';
+      }).join("") + '<button class="btn primary" id="prego">예습 제출하고 영상 보기</button></div>';
+  }
+  function bindPre(l, v) {
+    $("#prego").onclick = function () {
+      var picks = {}, miss = 0;
+      l.pre.items.forEach(function (it) { var c = document.querySelector('input[name="pre_' + it.n + '"]:checked'); if (c) picks[it.n] = +c.value; else miss++; });
+      if (miss) return U.toast("아직 안 고른 문항이 " + miss + "개 있어요");
+      var score = l.pre.items.filter(function (it) { return picks[it.n] === it.answer; }).length;
+      v.pre = { picks: picks, score: score, at: new Date().toISOString() };
+      if (!v.first) v.first = v.pre.at;
+      S.saveView(v).then(function () { U.toast("예습을 제출했어요. 이제 영상을 보며 확인해요"); renderLecture(); window.scrollTo(0, 0); }, function (e) { U.toast("저장 실패: " + e.message); });
+    };
+  }
+  function preResult(l, v) {
+    if (!l.pre || !v.pre) return "";
+    return '<div class="qz"><b>예습 결과 · ' + v.pre.score + ' / ' + l.pre.items.length + '</b>' + l.pre.items.map(function (it) {
+      var p = v.pre.picks[it.n], ok = p === it.answer;
+      return '<div class="qz-it ' + (ok ? "ok" : "no") + '"><p><b>' + esc(it.n) + '번 ' + (ok ? "○" : "✕") + '</b> ' + esc(it.stem) + '</p>' +
+        '<p class="small">' + (ok ? "" : "내 답 " + "①②③④⑤".charAt(p - 1) + " · ") + '정답 ' + "①②③④⑤".charAt(it.answer - 1) + '</p>' +
+        (it.explain ? '<details><summary class="small">선지별 해설</summary><ol class="small muted ex">' + it.explain.map(function (e, j) { return '<li' + (j + 1 === it.answer ? ' class="a"' : '') + '>' + esc(e) + '</li>'; }).join("") + '</ol></details>' : '') +
+        (!ok && it.t != null ? '<button class="chip" data-qzt="' + it.t + '">▶ ' + fmtT(it.t) + ' 설명 다시 보기</button>' : '') + '</div>';
+    }).join("") + '</div>';
+  }
+  function summaryCards(l) {
+    if (!l.summary) return "";
+    return '<div class="sumc">' + l.summary.map(function (c) { return '<div><b>' + esc(c.title) + '</b><p>' + esc(c.body) + '</p></div>'; }).join("") + '</div>';
+  }
+  function writeBox(l, v) {
+    if (!l.write) return "";
+    var w = v.write;
+    if (!w) return '<div class="qz"><b>한 줄 쓰기</b><p style="margin:6px 0 8px">' + esc(l.write.prompt) + '</p><textarea id="wtext" rows="3" placeholder="내 말로 한두 문장"></textarea><button class="btn primary" id="wgo">제출하고 모범 답안 보기</button></div>';
+    var fb = w.fb;
+    return '<div class="qz"><b>한 줄 쓰기</b><p class="small muted" style="margin:6px 0">' + esc(l.write.prompt) + '</p>' +
+      '<div class="wmine"><span class="small muted">내 답</span><p>' + esc(w.text) + '</p></div>' +
+      '<div class="wmodel"><span class="small muted">모범 답안</span><p>' + esc(l.write.model) + '</p>' + (l.write.points ? '<p class="small">들어가야 할 것: ' + l.write.points.map(esc).join(" · ") + '</p>' : '') + '</div>' +
+      (fb ? '<div class="wfb"><span class="small">선생님 ' + (fb.ok ? "✓ 확인" : "다시 써 보자") + '</span>' + (fb.comment ? '<p>' + esc(fb.comment) + '</p>' : '') + '</div>' : '<p class="small muted">선생님이 읽고 한마디를 남기면 여기에 보여요.</p>') + '</div>';
+  }
+  function bindAfter(box, l, v) {
+    bindQzSeek(box);
+    if ($("#wgo")) $("#wgo").onclick = function () {
+      var t = $("#wtext").value.trim(); if (t.length < 8) return U.toast("한 문장 이상 써 주세요");
+      v.write = { text: t, at: new Date().toISOString() };
+      S.saveView(v).then(function () { renderQuizBox(); }, function (e) { U.toast("저장 실패: " + e.message); });
+    };
   }
   function quizForm(box, items, kind, before) {
     var h = (before || "") + '<div class="qz"><b>' + (kind === "review" ? "복습 퀴즈 · 3일 전에 틀린 개념" : "확인 문제") + '</b><p class="small muted">' + (kind === "review" ? "한 번 더 풀어 보고 오래 기억해요." : "오늘 개념을 새 예로 확인해요. 다 고르고 채점을 누르세요.") + '</p>' +
@@ -764,7 +867,42 @@
     if (list.length > 6) h += '<details class="wnmore"><summary class="btn small">' + (list.length - 6) + '개 더 보기</summary><div class="list wnl" style="margin-top:8px">' + list.slice(6, 80).map(card).join("") + '</div></details>';
     return h;
   }
+  // 강의 오답: 예습·확인 문제에서 틀린 것. 설명 장면으로 바로 가고, 복습했으면 표시
+  function lecWrongItems() {
+    var out = [];
+    lectures.forEach(function (l) {
+      var v = views["lec_" + l.id]; if (!v) return;
+      if (l.pre && v.pre) l.pre.items.forEach(function (it) {
+        if (v.pre.picks[it.n] !== it.answer) out.push({ l: l, v: v, key: "p" + it.n, label: it.n + "번 (예습)", stem: it.stem, ans: "①②③④⑤".charAt(it.answer - 1) + " " + it.choices[it.answer - 1], ex: it.explain ? it.explain[it.answer - 1] : "", t: it.t });
+      });
+      if (l.quiz && v.quiz) l.quiz.forEach(function (k) {
+        if (v.quiz.wrong.indexOf(k.id) >= 0) out.push({ l: l, v: v, key: "q" + k.id, label: "확인 문제 · " + k.concept, stem: k.stem, ans: k.answer + "번 " + k.choices[k.answer - 1], ex: k.explain || "", t: k.t });
+      });
+    });
+    return out;
+  }
+  function lecWrongNote() {
+    var all = lecWrongItems(); if (!all.length) return "";
+    var left = all.filter(function (x) { return !(x.v.wd && x.v.wd[x.key]); });
+    return '<h2 class="sec-title">강의 오답 <span class="small muted">예습·확인 문제에서 틀린 것 ' + all.length + '개 · 남은 것 ' + left.length + '개</span></h2><div class="list wnl">' +
+      all.slice(0, 30).map(function (x) {
+        var d = x.v.wd && x.v.wd[x.key];
+        return '<div class="card wn' + (d ? " done" : "") + '"><div class="wn-h"><b>' + esc(x.label) + '</b><span class="small muted">' + esc(x.l.title) + '</span></div>' +
+          '<p class="small" style="margin-top:6px">' + esc(x.stem) + '</p><p class="small" style="margin-top:4px">정답 <b>' + esc(x.ans) + '</b></p>' + (x.ex ? '<p class="small muted">' + esc(x.ex) + '</p>' : '') +
+          '<div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">' + (x.t != null ? '<button class="btn small" data-lwt="' + x.l.id + '|' + x.t + '">▶ 설명 다시 보기</button>' : '') +
+          '<button class="btn small' + (d ? '' : ' primary') + '" data-lwd="' + x.l.id + '|' + x.key + '">' + (d ? '다시 볼래요' : '복습했어요') + '</button></div></div>';
+      }).join("") + '</div>';
+  }
+  function bindLecWrong() {
+    U.$$("[data-lwt]").forEach(function (b) { b.onclick = function () { var p = b.getAttribute("data-lwt").split("|"); openLecture(p[0], +p[1]); }; });
+    U.$$("[data-lwd]").forEach(function (b) { b.onclick = function () {
+      var p = b.getAttribute("data-lwd").split("|"), v = views["lec_" + p[0]]; if (!v) return;
+      v.wd = v.wd || {}; if (v.wd[p[1]]) delete v.wd[p[1]]; else v.wd[p[1]] = new Date().toISOString();
+      S.saveView(v).then(renderMain, function (e) { U.toast("저장 실패: " + e.message); });
+    }; });
+  }
   function bindWrongNote() {
+    bindLecWrong();
     U.$$("[data-wn]").forEach(function (b) { b.onclick = function () { wnFilter = b.getAttribute("data-wn"); renderMain(); }; });
     U.$$("[data-wopen]").forEach(function (b) { b.onclick = function () { openTask(b.getAttribute("data-wopen")); }; });
     U.$$("[data-wsol]").forEach(function (b) { b.onclick = function () { var p = b.getAttribute("data-wsol").split("|"), a = null; assignments.forEach(function (x) { if (x.id === p[0]) a = x; }); if (a) openLecture(a.sol.lid, a.sol.times[+p[1]]); }; });

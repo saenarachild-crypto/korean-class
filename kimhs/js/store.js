@@ -15,7 +15,7 @@
   }
 
   /* ---------------- 데모 모드 ---------------- */
-  var DEMO_KEY = "khs-demo-v10";
+  var DEMO_KEY = "khs-demo-v11";
   var mem = null;
   // 데모 데이터(실제 과제 + 가상 학생)는 데모일 때만 불러온다
   function loadDemoData() {
@@ -115,6 +115,36 @@
           checks: ck, quiz: vq || undefined, review: vr || undefined, rmax: kind === 2 ? 2 : kind === 1 ? 1 : 1.25,
           blocked: kind === 2 ? 9 : kind === 1 ? 2 : 0, away: kind === 2 ? 6 : i % 3,
           stuck: kind === 1 ? [{ t: 362, at: iso(-1, 21) }, { t: 401, at: iso(-1, 21) }, { t: 470, at: iso(-1, 21) }] : kind === 0 ? [{ t: 365, at: iso(-3, 21) }] : i % 4 === 1 ? [{ t: 470, at: iso(-2, 21) }] : [] });
+      });
+    }
+    // 미니4회 고전시가: 예습 → 영상(판서 빈칸) → 정리·한 줄 쓰기·확인 문제. 첫 학생은 직접 체험하도록 비워 둔다
+    var LG2 = window.KHS_DEMO_LEC2;
+    if (LG2) {
+      var m4 = JSON.parse(JSON.stringify(LG2)); m4.id = "lm4"; m4.slug = "mini4-lit2"; m4.classIds = A; m4.at = iso(-2, 18); m4.order = 2;
+      lectures.unshift(m4);
+      var WR = ["귀양객은 외딴섬에서 아는 사람 없이 괄시를 받고, 주인은 관가 때문에 억지로 귀양객을 맡아 신세를 한탄한다.",
+                "귀양객은 외롭고 주인은 귀찮아한다.", "둘 다 불쌍하다.", "귀양객은 고립되어 괴롭고, 주인은 가난한데 손님을 떠맡아 억울해한다."];
+      var stus2 = users.filter(function (u) { return u.role === "student" && u.status === "active" && u.classIds.some(function (c) { return A.indexOf(c) >= 0; }); });
+      stus2.forEach(function (u, i) {
+        if (i === 0 || i % 6 === 5) return;
+        var kind = i % 4, D = 290, picks = {}, ck = {};
+        m4.pre.items.forEach(function (it, j) { var ok = kind === 0 ? true : kind === 1 ? j === 0 : kind === 2 ? j !== 1 : j === 2; picks[it.n] = ok ? it.answer : (it.answer % 5) + 1; });
+        var pscore = m4.pre.items.filter(function (it) { return picks[it.n] === it.answer; }).length;
+        var done = kind !== 3;
+        m4.checks.forEach(function (c, j) { if (!done && j > 1) return; var ok = kind === 0 || (kind === 2 && j !== 2) || (kind === 1 && j === 0); ck[c.n] = { text: ok ? c.answer : "모르겠음", ok: ok, at: iso(-1, 21), revealed: true }; });
+        var vq = null, wr = null;
+        if (done) {
+          var wrong = kind === 0 ? [] : kind === 1 ? ["k1", "k3", "k5"] : ["k5"];
+          var qp = {}; m4.quiz.forEach(function (k) { qp[k.id] = wrong.indexOf(k.id) >= 0 ? (k.answer % 5) + 1 : k.answer; });
+          vq = { picks: qp, score: m4.quiz.length - wrong.length, wrong: wrong, at: iso(-1, 22) };
+          wr = { text: WR[i % WR.length], at: iso(-1, 22) };
+          if (i % 3 === 0) wr.fb = { ok: true, comment: "주인의 처지까지 정확히 썼어!", at: iso(0, 9) };
+        }
+        var dd = {}; dd[iso(-1, 21).slice(0, 10)] = done ? 300 : 120;
+        views.push({ id: "lec_lm4_" + u.uid, kind: "lec", ref: "lm4", uid: u.uid, count: 1, first: iso(-1, 20), last: iso(-1, 22),
+          pre: { picks: picks, score: pscore, at: iso(-1, 20) }, done: done, doneAt: done ? iso(-1, 21) : undefined, pct: done ? 100 : 40, secs: done ? 300 : 120,
+          pos: done ? 0 : 116, dur: D, max: done ? D : 116, days: dd, checks: ck, quiz: vq || undefined, write: wr || undefined,
+          rmax: kind === 1 ? 1.5 : 1, blocked: kind === 1 ? 3 : 0, away: kind === 3 ? 4 : 0, stuck: kind === 1 ? [{ t: 175, at: iso(-1, 21) }] : [] });
       });
     }
     var questions = [
@@ -233,6 +263,7 @@
   demo.saveMaterial = dSave("materials", "id", "m");
   demo.deleteMaterial = dDel("materials");
   demo.saveView = function (v) { v.id = v.kind + "_" + v.ref + "_" + v.uid; return dSave("views", "id", "v")(v); };
+  demo.saveWriteFeedback = function (v, fb) { v.write = v.write || {}; v.write.fb = fb; return demo.saveView(v); };
   demo.listMyViews = function (uid) { return dList("views", byUid(uid)); };
   demo.listAllViews = function () { return dList("views"); };
   demo.saveQuestion = dSave("questions", "id", "q");
@@ -372,6 +403,8 @@
       saveMaterial: function (o) { return saveAuto("materials", o); },
       deleteMaterial: function (id) { return col("materials").doc(id).delete(); },
       saveView: function (v) { v.id = v.kind + "_" + v.ref + "_" + v.uid; return col("views").doc(v.id).set(v).then(function () { return v; }); },
+      // 선생님 한마디만 덧붙인다(학생이 그 사이 저장한 시청 기록을 덮지 않게)
+      saveWriteFeedback: function (v, fb) { v.write = v.write || {}; v.write.fb = fb; return col("views").doc(v.id || (v.kind + "_" + v.ref + "_" + v.uid)).update({ "write.fb": fb }).then(function () { return v; }); },
       listMyViews: function (uid) { return docs(col("views").where("uid", "==", uid)); },
       listAllViews: function () { return docs(col("views")); },
       saveQuestion: function (o) { return saveAuto("questions", o); },

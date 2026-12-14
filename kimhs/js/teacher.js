@@ -579,7 +579,7 @@
   /* 문제지 표지에 넣을 OMR QR: 찍으면 로그인 후 바로 이 과제 답안 입력 화면 */
   function loadQrLib() {
     if (window.qrcode) return Promise.resolve();
-    return new Promise(function (ok, no) { var sc = document.createElement("script"); sc.src = "js/qrcode.js?v=20261214b"; sc.onload = ok; sc.onerror = function () { no(new Error("QR 도구를 불러오지 못했어요")); }; document.head.appendChild(sc); });
+    return new Promise(function (ok, no) { var sc = document.createElement("script"); sc.src = "js/qrcode.js?v=20261214c"; sc.onload = ok; sc.onerror = function () { no(new Error("QR 도구를 불러오지 못했어요")); }; document.head.appendChild(sc); });
   }
   function showQr(a) {
     var url = U.appUrl("a=" + a.id);
@@ -751,11 +751,12 @@
       var v = r.v; if (!v) return;
       (l.checks || []).forEach(function (k) { var x = v.checks && v.checks[k.n]; if (x) add(k.concept, x.ok); });
       (l.quiz || []).forEach(function (k) { if (v.quiz && v.quiz.picks[k.id] != null) add(k.concept, v.quiz.picks[k.id] === k.answer); });
+      if (l.pre && v.pre) l.pre.items.forEach(function (it) { if (v.pre.picks[it.n] != null) add(it.concept, v.pre.picks[it.n] === it.answer); });
     });
     return Object.keys(c).map(function (k) { return { name: k, n: c[k].n, rate: Math.round(c[k].ok / c[k].n * 100) }; }).sort(function (x, y) { return x.rate - y.rate; });
   }
   function lecDetail(l) {
-    var rows = lecRows(l), rich = !!(l.checks || l.quiz || l.videoFile);
+    var rows = lecRows(l), rich = !!(l.checks || l.quiz || l.videoFile || l.pre || l.write);
     if (!rich) return '<tr class="detail-row"><td colspan="5"><div class="vrow">' + rows.map(function (r) {
       var v = r.v, p = v ? (v.pct != null ? v.pct : v.done ? 100 : 0) : 0;
       return '<span class="chip' + (p >= 90 ? '" aria-pressed="true' : '') + '">' + esc(r.st.name) + ' ' + p + '%' + (v && v.notes && v.notes.length ? ' · 메모 ' + v.notes.length : '') + '</span>';
@@ -767,27 +768,42 @@
     if (cs.length) h += '<p class="small" style="margin-bottom:6px"><b>개념별 정답률</b> <span class="muted">영상 속 문제 + 확인 문제</span></p><div class="cbars">' + cs.map(function (c) {
       return '<div class="cbar"><span>' + esc(c.name) + '</span><i><b style="width:' + c.rate + '%" class="' + (c.rate < 60 ? "lo" : c.rate < 80 ? "mid" : "") + '"></b></i><em>' + c.rate + '%</em></div>'; }).join("") + '</div>';
     // 문항별 첫 답 정답률
-    if (nk) h += '<p class="small" style="margin:12px 0 6px"><b>영상 속 문제</b> <span class="muted">처음 고른 답 기준</span></p><div class="vrow">' + l.checks.map(function (k) {
-      var n = 0, ok = 0, pick = {}; rows.forEach(function (r) { var x = r.v && r.v.checks && r.v.checks[k.n]; if (x) { n++; if (x.ok) ok++; pick[x.pick] = (pick[x.pick] || 0) + 1; } });
-      var top = Object.keys(pick).filter(function (p) { return +p !== k.answer; }).sort(function (a, b) { return pick[b] - pick[a]; })[0];
-      return '<span class="chip">' + k.n + '번 ' + (n ? Math.round(ok / n * 100) + '%' : '-') + (top ? ' · 많이 고른 오답 ' + top + '번' : '') + '</span>'; }).join("") + '</div>';
+    if (l.pre) h += '<p class="small" style="margin:12px 0 6px"><b>예습 (영상 보기 전 첫 답)</b></p><div class="vrow">' + l.pre.items.map(function (it) {
+      var n = 0, ok = 0, pick = {}; rows.forEach(function (r) { var p = r.v && r.v.pre && r.v.pre.picks[it.n]; if (p) { n++; if (p === it.answer) ok++; else pick[p] = (pick[p] || 0) + 1; } });
+      var top = Object.keys(pick).sort(function (a, b) { return pick[b] - pick[a]; })[0];
+      return '<span class="chip">' + esc(it.n) + '번 ' + (n ? Math.round(ok / n * 100) + '%' : '-') + (top ? ' · 많이 고른 오답 ' + top + '번' : '') + '</span>'; }).join("") + '</div>';
+    if (nk) h += '<p class="small" style="margin:12px 0 6px"><b>' + (l.checks.some(function (k) { return k.type === "blank"; }) ? "판서 빈칸" : "영상 속 문제") + '</b> <span class="muted">처음 답 기준</span></p><div class="vrow">' + l.checks.map(function (k) {
+      var n = 0, ok = 0, pick = {}; rows.forEach(function (r) { var x = r.v && r.v.checks && r.v.checks[k.n]; if (x) { n++; if (x.ok) ok++; else if (x.pick) pick[x.pick] = (pick[x.pick] || 0) + 1; } });
+      var top = Object.keys(pick).sort(function (a, b) { return pick[b] - pick[a]; })[0];
+      return '<span class="chip" title="' + esc(k.stem) + '">' + k.n + (k.type === "blank" ? ' ' + esc(k.answer) : '번') + ' ' + (n ? Math.round(ok / n * 100) + '%' : '-') + (top ? ' · 많이 고른 오답 ' + top + '번' : '') + '</span>'; }).join("") + '</div>';
     // 막힌 곳: '이해 안 돼요' 표시를 1분 단위로
     var stuck = {}; rows.forEach(function (r) { (r.v && r.v.stuck || []).forEach(function (x) { var m = Math.floor(x.t / 60) * 60; stuck[m] = (stuck[m] || 0) + 1; }); });
     var sk = Object.keys(stuck).sort(function (a, b) { return stuck[b] - stuck[a]; });
     h += '<p class="small" style="margin:12px 0 6px"><b>이해 안 돼요 표시</b></p>' + (sk.length ? '<div class="vrow">' + sk.slice(0, 6).map(function (m) { return '<span class="chip">' + P.fmtTime(+m) + '~ · ' + stuck[m] + '명</span>'; }).join("") + '</div>' : '<p class="small muted">아직 없어요</p>');
     // 학생별 표
-    h += '<div class="tw" style="margin-top:12px"><table><thead><tr><th>학생</th><th>시청</th><th>영상 속 문제</th><th>확인 문제</th><th>복습</th><th>건너뛰기 시도</th><th>화면 이탈</th><th>배속</th><th>막힘</th></tr></thead><tbody>' + rows.map(function (r) {
+    h += '<div class="tw" style="margin-top:12px"><table><thead><tr><th>학생</th><th>예습</th><th>시청</th><th>영상 속</th><th>확인 문제</th><th>복습</th><th>건너뛰기 시도</th><th>화면 이탈</th><th>배속</th><th>막힘</th></tr></thead><tbody>' + rows.map(function (r) {
       var v = r.v;
-      if (!v) return '<tr><td>' + esc(r.st.name) + '</td><td colspan="8" class="muted">안 봄</td></tr>';
+      if (!v) return '<tr><td>' + esc(r.st.name) + '</td><td colspan="9" class="muted">안 봄</td></tr>';
       var ck = Object.keys(v.checks || {}), ckok = ck.filter(function (n) { return v.checks[n].ok; }).length;
       var warn = function (b) { return b ? ' style="color:#b3261e;font-weight:700"' : ''; };
-      return '<tr><td>' + esc(r.st.name) + '</td><td class="num">' + (v.pct || 0) + '%' + (v.done ? ' ✓' : '') + '</td>' +
+      return '<tr><td>' + esc(r.st.name) + '</td><td class="num">' + (l.pre ? (v.pre ? v.pre.score + '/' + l.pre.items.length : '<span class="muted">안 함</span>') : '-') + '</td><td class="num">' + (v.pct || 0) + '%' + (v.done ? ' ✓' : '') + '</td>' +
         '<td class="num"' + warn(ck.length >= 3 && ckok / ck.length < 0.5) + '>' + (nk ? ckok + '/' + ck.length + (ck.length < nk ? ' <span class="muted">(' + nk + '개 중)</span>' : '') : '-') + '</td>' +
         '<td class="num"' + warn(v.quiz && v.quiz.score / nq < 0.6) + '>' + (v.quiz ? v.quiz.score + '/' + nq : v.done && nq ? '<span class="muted">안 풂</span>' : '-') + '</td>' +
         '<td class="num">' + (v.review ? v.review.score + '/' + v.quiz.wrong.length : v.quiz && v.quiz.wrong.length ? '<span class="muted">예정</span>' : '-') + '</td>' +
         '<td class="num"' + warn((v.blocked || 0) >= 5) + '>' + (v.blocked || 0) + '</td><td class="num"' + warn((v.away || 0) >= 5) + '>' + (v.away || 0) + '</td>' +
         '<td class="num">' + (v.rmax && v.rmax > 1 ? v.rmax + '배' : '1배') + '</td><td class="num">' + ((v.stuck || []).length || 0) + '</td></tr>';
-    }).join("") + '</tbody></table></div><p class="small muted" style="margin-top:6px">건너뛰기 시도: 처음 볼 때 안 본 곳으로 넘기려 한 횟수 · 화면 이탈: 재생 중 다른 앱·탭으로 가서 멈춘 횟수</p></td></tr>';
+    }).join("") + '</tbody></table></div><p class="small muted" style="margin-top:6px">건너뛰기 시도: 처음 볼 때 안 본 곳으로 넘기려 한 횟수 · 화면 이탈: 재생 중 다른 앱·탭으로 가서 멈춘 횟수</p>';
+    if (l.write) {
+      var ws = rows.filter(function (r) { return r.v && r.v.write; });
+      h += '<p class="small" style="margin:14px 0 6px"><b>한 줄 쓰기</b> <span class="muted">' + esc(l.write.prompt) + ' · ' + ws.length + '명 제출</span></p>' +
+        (ws.length ? ws.map(function (r) {
+          var w = r.v.write, fb = w.fb || {};
+          return '<div class="wrow"><div><b>' + esc(r.st.name) + '</b> <span class="small muted">' + U.fmtDate(w.at) + '</span><p>' + esc(w.text) + '</p></div>' +
+            '<div class="wact"><input type="text" placeholder="한마디 (선택)" value="' + esc(fb.comment || "") + '" data-wc="' + r.v.id + '">' +
+            '<button class="btn small' + (fb.ok ? ' primary' : '') + '" data-wok="' + r.v.id + '">✓ 확인</button><button class="btn small" data-wre="' + r.v.id + '">다시 써 보자</button></div></div>';
+        }).join("") : '<p class="small muted">아직 없어요</p>') + '<p class="small muted" style="margin-top:4px">모범 답안: ' + esc(l.write.model) + '</p>';
+    }
+    h += '</td></tr>';
     return h;
   }
   function renderLearn() {
@@ -812,6 +828,13 @@
     $("#bankL").onclick = function () { bankView = "links"; render(); };
     U.$$("[data-le]").forEach(function (b) { b.onclick = function () { var p = b.getAttribute("data-le").split("|"); learnEdit = { kind: p[0], id: p[1] }; render(); }; });
     U.$$("[data-ld]").forEach(function (b) { b.onclick = function () { var id = b.getAttribute("data-ld"); openLec = openLec === id ? null : id; renderLearn(); }; });
+    var wfb = function (id, ok) {
+      var v = null; views.forEach(function (x) { if (x.id === id) v = x; }); if (!v) return;
+      var inp = document.querySelector('[data-wc="' + id + '"]');
+      S.saveWriteFeedback(v, { ok: ok, comment: inp ? inp.value.trim() : "", at: new Date().toISOString() }).then(function () { U.toast(ok ? "확인 표시를 남겼어요" : "다시 써 보라고 남겼어요"); renderLearn(); }, function (e) { U.toast("저장 실패: " + e.message); });
+    };
+    U.$$("[data-wok]").forEach(function (b) { b.onclick = function () { wfb(b.getAttribute("data-wok"), true); }; });
+    U.$$("[data-wre]").forEach(function (b) { b.onclick = function () { wfb(b.getAttribute("data-wre"), false); }; });
     U.$$("[data-lshare]").forEach(function (b) {
       b.onclick = function () {
         var p = b.getAttribute("data-lshare").split("|"), o = null;
@@ -838,7 +861,7 @@
       '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><label class="btn small" for="l-up">영상 파일 올리기</label><input type="file" id="l-up" accept="video/mp4" hidden>' +
       '<input type="text" id="l-file" value="' + esc(o.videoFile || "") + '" placeholder="lectures/…mp4" style="flex:1;min-width:200px"></div><p class="small muted" id="l-upmsg" style="margin-top:4px"></p></div>' +
       '<div class="field"><label for="l-pkg">강의 패키지</label><span class="hint">강의 영상과 함께 받은 …pkg.json 파일을 고르면 목차·자막·영상 속 문제·확인 문제가 한 번에 채워져요</span>' +
-      '<div style="margin-bottom:6px"><label class="btn small" for="l-pkgf">패키지 파일 고르기</label><input type="file" id="l-pkgf" accept=".json,application/json" hidden></div><textarea id="l-pkg" placeholder="{ ... }">' + (o.checks || o.quiz ? esc(JSON.stringify({ captions: o.captions || "", captionsText: o.captionsText || "", checks: o.checks || [], quiz: o.quiz || [], firstLock: !!o.firstLock, concepts: o.concepts || [] })) : "") + '</textarea>' +
+      '<div style="margin-bottom:6px"><label class="btn small" for="l-pkgf">패키지 파일 고르기</label><input type="file" id="l-pkgf" accept=".json,application/json" hidden></div><textarea id="l-pkg" placeholder="{ ... }">' + (o.checks || o.quiz ? esc(JSON.stringify({ captions: o.captions || "", captionsText: o.captionsText || "", checks: o.checks || [], quiz: o.quiz || [], firstLock: !!o.firstLock, concepts: o.concepts || [], pre: o.pre || null, preRequired: !!o.preRequired, summary: o.summary || null, write: o.write || null })) : "") + '</textarea>' +
       ((o.checks || o.quiz) ? '<p class="small muted" style="margin-top:4px">지금: 영상 속 문제 ' + (o.checks || []).length + '개 · 확인 문제 ' + (o.quiz || []).length + '개' + (o.firstLock ? ' · 첫 시청 건너뛰기 제한' : '') + '</p>' : '') + '</div>' +
       '<div class="field"><label for="l-url">유튜브 링크 (영상 파일이 없을 때)</label><span class="hint">유튜브 스튜디오에서 \'일부 공개\'로 올린 영상 주소</span><input type="url" id="l-url" value="' + esc(o.videoUrl) + '"></div>' +
       '<div class="field"><label for="l-min">길이(분)</label><input type="number" id="l-min" value="' + esc(o.minutes) + '"></div>' +
@@ -896,9 +919,11 @@
           if (pk.videoFile && !n.videoFile && !/^lectures\//.test(pk.videoFile)) n.videoFile = pk.videoFile;
           n.captions = pk.captions || ""; n.captionsText = pk.captionsText || ""; n.checks = pk.checks || []; n.quiz = pk.quiz || []; n.firstLock = pk.firstLock !== false;
           if (pk.concepts) n.concepts = pk.concepts;
+          if (pk.slug) n.slug = pk.slug;
+          n.pre = pk.pre || null; n.preRequired = !!pk.preRequired; n.summary = pk.summary || null; n.write = pk.write || null;
           if (!$("#l-ch").value.trim() && pk.chapters) $("#l-ch").value = pk.chapters;
           if (!n.minutes && pk.minutes) n.minutes = pk.minutes;
-        } else { n.captions = ""; n.captionsText = ""; n.checks = []; n.quiz = []; n.firstLock = false; }
+        } else { n.pre = null; n.summary = null; n.write = null; n.captions = ""; n.captionsText = ""; n.checks = []; n.quiz = []; n.firstLock = false; }
         n.chapters = $("#l-ch").value.trim();
         var badCh = n.chapters.split("\n").filter(function (x) { return x.trim() && !/^((\d{1,2}:)?\d{1,2}:\d{2})\s*\S/.test(x.trim()); });
         if (badCh.length) return U.toast("목차 줄을 확인해 주세요: " + badCh[0].slice(0, 20));
