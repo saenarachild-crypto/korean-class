@@ -1425,7 +1425,14 @@
         if (u.role === "teacher") {
           if (/[?&]preview=1/.test(location.search)) return startPreview(u);
           if (S.mode === "demo") return renderLogin();
-          location.href = "teacher.html"; return;
+          // 선생님 계정으로 학생 페이지에 왔을 때: 바로 넘기지 않고 고르게 한다
+          root.innerHTML = '<div class="login">' + U.compo() + '<h1>선생님 계정이에요</h1><p class="lead">' + esc(u.email || "") + ' 로 로그인돼 있어요.</p>' +
+            '<div class="card" style="margin-top:16px;display:grid;gap:10px"><a class="btn primary" style="width:100%" href="teacher.html">선생님 화면으로</a>' +
+            '<a class="btn" style="width:100%" href="app.html?preview=1">학생 화면 미리보기</a>' +
+            '<button class="btn" style="width:100%" id="other">로그아웃하고 학생 계정으로 로그인</button>' +
+            '<p class="small muted">학생 계정으로 직접 써 보려면 크롬 시크릿 창(⌘+Shift+N)이나 다른 크롬 프로필에서 여는 게 편해요. 선생님 로그인이 그대로 유지돼요.</p></div></div>';
+          $("#other").onclick = function () { S.signOut(); };
+          return;
         }
         if (u.status === "pending") return renderJoin();
         if (u.status !== "active") { root.innerHTML = '<div class="login">' + U.compo() + '<h1>수강이 끝난 계정이에요</h1><p class="lead">다시 들으려면 선생님께 말씀해 주세요.</p><p style="text-align:center;margin-top:16px"><button class="btn" id="out">로그아웃</button></p></div>'; $("#out").onclick = function () { S.signOut(); }; return; }
