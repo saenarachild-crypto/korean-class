@@ -1,0 +1,21 @@
+rules_version = '2';
+// 김현석 국어 강의 영상 저장소 (Firebase 콘솔에 게시됨, 2026-12-14)
+// - lectures/ : 승인된 수강생과 선생님만 볼 수 있다. 올리기·지우기는 선생님만.
+// - 그 밖의 경로는 모두 막는다.
+service firebase.storage {
+  match /b/{bucket}/o {
+    function signedIn() { return request.auth != null; }
+    function me() { return firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data; }
+    function isTeacher() { return signedIn() && me().role == 'teacher'; }
+    function isActive() { return signedIn() && me().status == 'active'; }
+
+    match /lectures/{allPaths=**} {
+      allow read: if isTeacher() || isActive();
+      allow write: if isTeacher() && request.resource.size < 500 * 1024 * 1024;
+      allow delete: if isTeacher();
+    }
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

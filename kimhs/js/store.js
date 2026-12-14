@@ -178,6 +178,7 @@
   var demo = {
     init: function () { return loadDemoData().then(load); },
     initPublic: function () { return loadDemoData().then(load); },
+    mediaUrl: function (path) { return Promise.resolve(path); },
     onAuth: function (cb) { demoListeners.push(cb); var d = load(); cb(d.session ? clone(find(d.users, "uid", d.session)) : null); },
     demoLogin: function (uid) { var d = load(); d.session = uid; persist(); var u = clone(find(d.users, "uid", uid)); demoListeners.forEach(function (f) { f(u); }); return Promise.resolve(u); },
     signIn: function () { return Promise.reject(new Error("데모 모드에서는 아래에서 학생을 골라 들어가세요.")); },
@@ -273,6 +274,13 @@
     function saveAuto(name, o) { var ref = o.id ? col(name).doc(o.id) : col(name).doc(); o.id = ref.id; return ref.set(o).then(function () { return o; }); }
     function docs(q) { return q.get().then(function (snap) { var out = []; snap.forEach(function (d) { var o = d.data(); o.id = o.id || d.id; out.push(o); }); return out; }); }
     return {
+      // 강의 영상: 저장소 경로(lectures/…)면 로그인한 수강생 권한으로 재생 주소를 받아 온다. 이미 주소면 그대로.
+      mediaUrl: function (path) {
+        if (!path || /^(https?:|data:|blob:)/.test(path) || !/^(lectures\/|gs:\/\/)/.test(path)) return Promise.resolve(path);
+        var base = "https://www.gstatic.com/firebasejs/" + V + "/";
+        return (firebase.storage ? Promise.resolve() : loadScript(base + "firebase-storage-compat.js"))
+          .then(function () { var st = firebase.storage(); return (/^gs:/.test(path) ? st.refFromURL(path) : st.ref(path)).getDownloadURL(); });
+      },
       initPublic: function () { // 홈페이지: 로그인 없이 공개 공지만 읽는다
         var base = "https://www.gstatic.com/firebasejs/" + V + "/";
         return loadScript(base + "firebase-app-compat.js")

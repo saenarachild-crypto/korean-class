@@ -395,8 +395,16 @@
     var resumeAt = startAt != null ? startAt : (v.pos > 15 && (!v.dur || v.pos < v.dur - 20) ? v.pos : 0);
     if (file) {
       if (l.firstLock && !v.done && resumeAt > (v.max || 0)) resumeAt = v.max || 0;
-      player = PL.createVideo($("#yt"), file, {
-        start: resumeAt, rate: savedRate, captions: l.captions || "",
+      $("#yt").innerHTML = '<div class="ph">영상을 불러오는 중…</div>';
+      // 자막: 패키지에 들어 있는 글(captionsText)이 있으면 그걸 쓴다(저장소 주소는 브라우저가 자막으로 못 읽을 수 있음)
+      var capUrl = l.captions || "";
+      if (l.captionsText) { try { capUrl = URL.createObjectURL(new Blob([l.captionsText], { type: "text/vtt" })); } catch (e) { /* 무시 */ } }
+      S.mediaUrl(file).then(function (src) { if (!pstate || curLec !== l) return; startFile(src); }, function () {
+        $("#vbox").innerHTML = '<div class="ph">영상을 볼 권한이 없거나 불러오지 못했어요.<br>수강 승인이 끝났는지 확인하고 다시 열어 주세요.</div>';
+      });
+      function startFile(src) {
+      player = PL.createVideo($("#yt"), src, {
+        start: resumeAt, rate: savedRate, captions: capUrl,
         canSeekTo: function (t) { var vv = pstate && pstate.v; if (!vv || vv.done || !l.firstLock) return t; return Math.min(t, Math.max(vv.max || 0, player ? player.time() : 0) + 3); },
         onSeekBlocked: function () { if (!pstate) return; pstate.v.blocked = (pstate.v.blocked || 0) + 1; pstate.dirty = true; U.toast("처음 볼 때는 아직 안 본 곳으로 건너뛸 수 없어요"); },
         onHidden: function () { if (!pstate) return; pstate.v.away = (pstate.v.away || 0) + 1; pstate.dirty = true; pstate.wasAway = true; },
@@ -406,6 +414,7 @@
         onEnded: function () { flushView(true); if (nxt && !(l.quiz && l.quiz.length)) autoNext(nxt); },
         onError: function () { $("#vbox").innerHTML = '<div class="ph">영상을 불러오지 못했어요. 인터넷 연결을 확인하고 다시 열어 주세요.</div>'; }
       });
+      }
       document.addEventListener("visibilitychange", awayNote);
     } else {
       PL.load(6000).then(function (ok) {

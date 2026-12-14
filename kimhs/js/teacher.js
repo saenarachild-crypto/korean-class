@@ -579,7 +579,7 @@
   /* 문제지 표지에 넣을 OMR QR: 찍으면 로그인 후 바로 이 과제 답안 입력 화면 */
   function loadQrLib() {
     if (window.qrcode) return Promise.resolve();
-    return new Promise(function (ok, no) { var sc = document.createElement("script"); sc.src = "js/qrcode.js?v=20261213b"; sc.onload = ok; sc.onerror = function () { no(new Error("QR 도구를 불러오지 못했어요")); }; document.head.appendChild(sc); });
+    return new Promise(function (ok, no) { var sc = document.createElement("script"); sc.src = "js/qrcode.js?v=20261214a"; sc.onload = ok; sc.onerror = function () { no(new Error("QR 도구를 불러오지 못했어요")); }; document.head.appendChild(sc); });
   }
   function showQr(a) {
     var url = U.appUrl("a=" + a.id);
@@ -835,7 +835,7 @@
       '<div class="field"><label for="l-order">순서</label><input type="number" id="l-order" value="' + esc(o.order) + '"></div></div>' +
       '<div class="field"><label>반 <span class="req">*</span></label>' + classBoxes(o.classIds) + '</div>';
     if (isL) h += '<div class="field"><label for="l-file">영상 파일 주소</label><span class="hint">영상 저장소에 올린 mp4 주소. 시청 확인·영상 속 문제는 이 방식에서 돼요</span><input type="text" id="l-file" value="' + esc(o.videoFile || "") + '"></div>' +
-      '<div class="field"><label for="l-pkg">강의 패키지</label><span class="hint">강의를 만들 때 함께 나오는 lec.pkg.json 내용을 붙여 넣어요. 목차·자막·영상 속 문제·확인 문제가 한 번에 채워져요</span><textarea id="l-pkg" placeholder="{ ... }">' + (o.checks || o.quiz ? esc(JSON.stringify({ captions: o.captions || "", checks: o.checks || [], quiz: o.quiz || [], firstLock: !!o.firstLock })) : "") + '</textarea>' +
+      '<div class="field"><label for="l-pkg">강의 패키지</label><span class="hint">강의를 만들 때 함께 나오는 lec.pkg.json 내용을 붙여 넣어요. 목차·자막·영상 속 문제·확인 문제가 한 번에 채워져요</span><textarea id="l-pkg" placeholder="{ ... }">' + (o.checks || o.quiz ? esc(JSON.stringify({ captions: o.captions || "", captionsText: o.captionsText || "", checks: o.checks || [], quiz: o.quiz || [], firstLock: !!o.firstLock, concepts: o.concepts || [] })) : "") + '</textarea>' +
       ((o.checks || o.quiz) ? '<p class="small muted" style="margin-top:4px">지금: 영상 속 문제 ' + (o.checks || []).length + '개 · 확인 문제 ' + (o.quiz || []).length + '개' + (o.firstLock ? ' · 첫 시청 건너뛰기 제한' : '') + '</p>' : '') + '</div>' +
       '<div class="field"><label for="l-url">유튜브 링크 (영상 파일이 없을 때)</label><span class="hint">유튜브 스튜디오에서 \'일부 공개\'로 올린 영상 주소</span><input type="url" id="l-url" value="' + esc(o.videoUrl) + '"></div>' +
       '<div class="field"><label for="l-min">길이(분)</label><input type="number" id="l-min" value="' + esc(o.minutes) + '"></div>' +
@@ -867,11 +867,11 @@
         if (pk) {
           try { pk = JSON.parse(pk); } catch (e) { return U.toast("강의 패키지 형식이 맞지 않아요. 전체를 그대로 붙여 넣어 주세요"); }
           if (pk.videoFile && !n.videoFile) n.videoFile = pk.videoFile;
-          n.captions = pk.captions || ""; n.checks = pk.checks || []; n.quiz = pk.quiz || []; n.firstLock = pk.firstLock !== false;
+          n.captions = pk.captions || ""; n.captionsText = pk.captionsText || ""; n.checks = pk.checks || []; n.quiz = pk.quiz || []; n.firstLock = pk.firstLock !== false;
           if (pk.concepts) n.concepts = pk.concepts;
           if (!$("#l-ch").value.trim() && pk.chapters) $("#l-ch").value = pk.chapters;
           if (!n.minutes && pk.minutes) n.minutes = pk.minutes;
-        } else { n.captions = ""; n.checks = []; n.quiz = []; n.firstLock = false; }
+        } else { n.captions = ""; n.captionsText = ""; n.checks = []; n.quiz = []; n.firstLock = false; }
         n.chapters = $("#l-ch").value.trim();
         var badCh = n.chapters.split("\n").filter(function (x) { return x.trim() && !/^((\d{1,2}:)?\d{1,2}:\d{2})\s*\S/.test(x.trim()); });
         if (badCh.length) return U.toast("목차 줄을 확인해 주세요: " + badCh[0].slice(0, 20));
