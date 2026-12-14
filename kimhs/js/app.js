@@ -116,7 +116,9 @@
       notices = KHS.notices.active(r[9]);
       assignments = r[0].sort(function (a, b) { return new Date(a.due) - new Date(b.due); });
       subs = {}; r[1].forEach(function (s) { subs[s.aid] = s; });
-      lectures = r[2].sort(function (a, b) { return a.series === b.series ? (a.order || 0) - (b.order || 0) : (a.series < b.series ? -1 : 1); });
+      var nowMs = Date.now();
+      lectures = r[2].filter(function (l) { return !l.openAt || new Date(l.openAt).getTime() <= nowMs; })
+        .sort(function (a, b) { return a.series === b.series ? (a.order || 0) - (b.order || 0) : (a.series < b.series ? -1 : 1); });
       materials = r[3].sort(function (a, b) { return a.kind === b.kind ? (a.order || 0) - (b.order || 0) : (a.kind < b.kind ? -1 : 1); });
       views = {}; r[4].forEach(function (v) { views[v.kind + "_" + v.ref] = v; });
       myQs = r[5].sort(byAtDesc); faq = r[6].sort(byAtDesc);
@@ -174,10 +176,15 @@
       if (false && cont) { var cv = views["lec_" + cont.id];
         body = '<button class="task cont" data-lid="' + cont.id + '"><span class="small muted">이어서 보기</span><h3>' + esc(cont.title) + '</h3>' +
           '<div class="meta"><span class="pbar"><i style="width:' + (cv.pct || 0) + '%"></i></span> ' + (cv.pct || 0) + '% · ' + KHS.player.fmtTime(cv.pos) + '부터</div></button>' + body; }
+      // 오늘의 강의: 오늘 열린 강의(요일별 공개). 다 보면 '다 봄'으로 남는다
+      var td0 = new Date(); td0.setHours(0, 0, 0, 0);
+      var todayLec = lectures.filter(function (l) { return l.openAt && new Date(l.openAt) >= td0; });
+      if (todayLec.length) body = '<h2 class="sec-title">오늘의 강의 ' + todayLec.filter(function (l) { var v = views["lec_" + l.id]; return v && v.done; }).length + ' / ' + todayLec.length + '</h2>' +
+        '<p class="small muted" style="margin:-4px 0 10px">' + (todayLec[0].dueAt ? U.fmtDate(todayLec[0].dueAt, true) + '까지 보면 돼요' : '오늘 안에 보면 돼요') + '</p><div class="list">' + todayLec.map(lecCard).join("") + '</div>' + body;
       if (notices.length) body = '<div id="nsrings"></div>' + body;
-      var lecTodo = lectures.filter(function (l) { var k = lecStage(l, views["lec_" + l.id]).k; return k === "progress" || k === "quiz" || k === "review"; });
+      var lecTodo = lectures.filter(function (l) { if (todayLec.indexOf(l) >= 0) return false; var k = lecStage(l, views["lec_" + l.id]).k; return k === "progress" || k === "quiz" || k === "review" || (k === "none" && l.dueAt && new Date(l.dueAt) < now); });
       if (lecTodo.length) body += '<h2 class="sec-title">강의 할 일</h2><div class="list">' + lecTodo.map(lecCard).join("") + '</div>';
-      var fresh = lectures.filter(function (l) { return !views["lec_" + l.id] && (now - new Date(l.at)) < 7 * 86400000; });
+      var fresh = lectures.filter(function (l) { return todayLec.indexOf(l) < 0 && lecTodo.indexOf(l) < 0 && !views["lec_" + l.id] && (now - new Date(l.openAt || l.at)) < 7 * 86400000; });
       if (fresh.length) body += '<h2 class="sec-title">새로 올라온 강의</h2><div class="list">' + fresh.map(lecCard).join("") + '</div>';
       if (before.length) body += '<details style="margin-top:24px"><summary class="small muted" style="cursor:pointer">들어오기 전에 나간 과제 ' + before.length + '개 · 원하면 풀어 볼 수 있어요</summary><div class="list" style="margin-top:10px">' + before.map(taskCard).join("") + '</div></details>';
     } else if (tab === "learn") {
@@ -241,9 +248,10 @@
   }
   function lecCard(l) {
     var v = views["lec_" + l.id], st = lecStage(l, v);
+    if (st.k === "none" && l.dueAt && new Date(l.dueAt) < new Date()) st = { k: "late", t: "마감 지남 · 안 봄" };
     var cls = st.k === "done" ? "done" : st.k === "none" ? "none" : st.k === "progress" ? "progress" : "late";
     return '<button class="task" data-lid="' + l.id + '"><h3><span class="tag">' + esc(l.series) + '</span>' + esc(l.title) + '</h3>' +
-      '<div class="meta">' + (l.minutes ? l.minutes + "분 · " : "") + U.fmtDate(l.at) + ' 올림' + (l.checks && l.checks.length ? ' · 영상 속 문제 ' + l.checks.length + '개' : '') + '</div><div class="state"><span class="pill ' + cls + '">' + st.t + '</span></div></button>';
+      '<div class="meta">' + (l.minutes ? l.minutes + "분 · " : "") + U.fmtDate(l.openAt || l.at) + (l.openAt ? ' 열림' : ' 올림') + (l.checks && l.checks.length ? ' · 영상 속 문제 ' + l.checks.length + '개' : '') + '</div><div class="state"><span class="pill ' + cls + '">' + st.t + '</span></div></button>';
   }
   function renderLearn() {
     var h = '<h2 class="sec-title">강의실</h2>';

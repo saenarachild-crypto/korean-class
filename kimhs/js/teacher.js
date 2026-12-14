@@ -374,6 +374,9 @@
         grs.push({ v: v, l: l, short: l.title.split("·")[0].trim(), gr: KHS.lecGrade.grade(l, v, now) });
       });
       KHS.lecGrade.escalate(grs).forEach(function (w) { why.push(w); });
+      var miss = lectures.filter(function (l) { return l.dueAt && new Date(l.dueAt) < now && now - new Date(l.dueAt) < 7 * 86400000 && l.classIds.some(function (c) { return st.classIds.indexOf(c) >= 0; }) &&
+        !views.some(function (v) { return v.uid === st.uid && v.kind === "lec" && v.ref === l.id && v.done; }); });
+      if (miss.length) why.push("마감 지난 강의 " + miss.length + "편 안 봄");
       if (why.length) out.push({ st: st, why: why, streak: U.streak(days) });
     });
     return out;
@@ -819,14 +822,108 @@
     h += '</td></tr>';
     return h;
   }
+
+  /* ---------- 이번 주 한꺼번에 올리기 ----------
+     Claude가 만든 주간 묶음 파일(…_주간묶음.json) 하나와 강의 영상 파일들을 고르면
+     과제·강의(요일별 공개)·공지·자료를 한 번에 올린다. */
+  var wk = null;
+  function addDays(d, n) { var x = new Date(d.getTime()); x.setDate(x.getDate() + n); return x; }
+  function ymdLocal(d) { return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2); }
+  function renderWeek() {
+    var b = wk && wk.bundle, files = (wk && wk.files) || {};
+    var h = '<p><button class="btn ghost small" id="wback">← 강의·자료</button></p><h2 class="sec-title">이번 주 한꺼번에 올리기</h2>' +
+      '<p class="small muted">Claude가 만든 <b>주간 묶음 파일</b>(…_주간묶음.json)과 강의 영상(mp4)을 고르면 과제·강의·공지·자료가 한 번에 올라가요. 강의는 요일마다 0시에 열리고 다음 날 아침 7시가 볼 마감이에요.</p>' +
+      '<div class="card" style="padding:16px;margin-top:12px"><div class="field"><label>① 주간 묶음 파일</label><label class="btn small" for="wkf">묶음 파일 고르기</label><input type="file" id="wkf" accept=".json,application/json" hidden> <span class="small muted" id="wkfn">' + (b ? esc(b.week || "") : "") + '</span></div>';
+    if (b) {
+      var first = wk.start || b.start || "";
+      h += '<div class="field"><label for="wks">② 첫날(1일차)</label><span class="hint">1일차 강의가 열리는 날이에요. 보통 화요일</span><input type="date" id="wks" value="' + esc(first) + '"></div>' +
+        '<div class="field"><label>③ 반</label>' + lecClassBoxes(wk.classIds || []) + '</div>' +
+        '<div class="field"><label>④ 강의 영상 ' + (b.lectures || []).length + '개</label><label class="btn small" for="wkv">영상 파일 고르기 (여러 개)</label><input type="file" id="wkv" accept="video/*" multiple hidden></div>';
+      var start = first ? new Date(first + "T00:00:00") : null;
+      h += '<div class="tw"><table><thead><tr><th>일차</th><th>열리는 날</th><th>강의</th><th>영상</th></tr></thead><tbody>' + (b.lectures || []).map(function (l) {
+        var f = files[l.video];
+        return '<tr><td class="num">' + l.day + '</td><td>' + (start ? U.fmtDate(addDays(start, l.day - 1).toISOString()) : "-") + '</td><td style="white-space:normal">' + esc(l.title) + '</td><td>' + (l.videoFile && /^lectures\//.test(l.videoFile) ? '<span class="pill done">올라가 있음</span>' : f ? '<span class="pill done">' + esc(f.name) + '</span>' : '<span class="pill none">' + esc(l.video || "") + ' 필요</span>') + '</td></tr>';
+      }).join("") + '</tbody></table></div>';
+      h += '<p class="small" style="margin-top:10px">과제: ' + (b.assignment ? '<b>' + esc(b.assignment.title) + '</b> · ' + (b.assignment.items || []).length + '문항 · 마감 ' + (start && b.assignment.dueDay ? U.fmtDate(addDays(start, b.assignment.dueDay - 1).toISOString()) + ' 23:00' : '묶음 기준') : '없음') +
+        ' · 공지 ' + (b.notices || []).length + '개 · 자료 ' + (b.materials || []).length + '개</p>' +
+        '<button class="btn primary" id="wkgo" style="margin-top:12px">올리기</button><p class="small" id="wkmsg" style="margin-top:8px"></p>';
+    }
+    h += '</div>';
+    frame(h);
+    $("#wback").onclick = function () { bankView = null; render(); };
+    $("#wkf").onchange = function (e) {
+      var f = e.target.files[0]; if (!f) return;
+      var r = new FileReader(); r.onload = function () {
+        try { var d = JSON.parse(r.result); if (d.kind !== "khs-week" || !d.lectures) throw 0; wk = { bundle: d, files: {}, start: d.start || "", classIds: d.classIds || [] }; render(); }
+        catch (x) { U.toast("주간 묶음 파일이 아니에요. …_주간묶음.json 파일을 골라 주세요"); }
+      }; r.readAsText(f);
+    };
+    if (!b) return;
+    $("#wks").onchange = function () { wk.start = this.value; render(); };
+    U.$$(".l-cls").forEach(function (c) { c.onchange = function () { wk.classIds = U.$$(".l-cls").filter(function (x) { return x.checked; }).map(function (x) { return x.value; }); }; });
+    $("#wkv").onchange = function (e) {
+      [].forEach.call(e.target.files, function (f) { wk.files[f.name] = f; });
+      var miss = b.lectures.filter(function (l) { return !(l.videoFile && /^lectures\//.test(l.videoFile)) && !wk.files[l.video]; });
+      U.toast(miss.length ? "아직 " + miss.length + "개 영상이 비어 있어요" : "영상이 모두 골라졌어요");
+      render();
+    };
+    $("#wkgo").onclick = function () {
+      var btn = this, msg = $("#wkmsg");
+      if (!wk.start) return U.toast("첫날을 골라 주세요");
+      if (!wk.classIds.length) return U.toast("반을 하나 이상 고르세요");
+      var miss = b.lectures.filter(function (l) { return !(l.videoFile && /^lectures\//.test(l.videoFile)) && !wk.files[l.video]; });
+      if (miss.length) return U.toast("영상이 빠졌어요: " + miss.map(function (l) { return l.video; }).join(", "));
+      btn.disabled = true;
+      var start = new Date(wk.start + "T00:00:00"), done = 0, total = b.lectures.length;
+      var chain = Promise.resolve();
+      wk.saved = wk.saved || {};
+      b.lectures.forEach(function (l, idx) {
+        var lid = l.id || ((b.id || "wk") + "-" + (idx + 1));
+        chain = chain.then(function () {
+          if (wk.saved[lid]) { done++; return; }
+          var up = l.videoFile && /^lectures\//.test(l.videoFile) ? Promise.resolve(l.videoFile) :
+            S.uploadMedia(wk.files[l.video], function (p) { msg.textContent = "영상 올리는 중 " + (done + 1) + "/" + total + " · " + p + "%"; });
+          return up.then(function (path) {
+            var n = JSON.parse(JSON.stringify(l)); delete n.video; delete n.day; n.id = lid;
+            n.videoFile = path; n.classIds = wk.classIds.slice(); n.at = new Date().toISOString();
+            n.openAt = addDays(start, l.day - 1).toISOString();
+            var due = addDays(start, l.day); due.setHours(7, 0, 0, 0); n.dueAt = due.toISOString();
+            if (n.firstLock !== false) n.firstLock = true;
+            done++; msg.textContent = "강의 저장 " + done + "/" + total;
+            return S.saveLecture(n).then(function () { wk.saved[lid] = path; });
+          });
+        });
+      });
+      chain = chain.then(function () {
+        if (!b.assignment) return;
+        var a = JSON.parse(JSON.stringify(b.assignment)); if (!a.id) a.id = (b.id || "wk") + "-omr"; a.classIds = wk.classIds.slice();
+        var dd = addDays(start, (a.dueDay || 5) - 1); dd.setHours(23, 0, 0, 0); a.due = dd.toISOString(); delete a.dueDay;
+        msg.textContent = "과제 저장"; return S.saveAssignment(a);
+      }).then(function () {
+        return Promise.all((b.notices || []).map(function (n0) {
+          var n = JSON.parse(JSON.stringify(n0)); if (!n.id) n.id = (b.id || "wk") + "-n" + (b.notices.indexOf(n0) + 1); n.classIds = wk.classIds.slice(); n.at = new Date().toISOString();
+          n.start = n.start || ymdLocal(addDays(start, -1)); n.end = n.end || ymdLocal(addDays(start, 5));
+          return S.saveNotice(n);
+        }));
+      }).then(function () {
+        return Promise.all((b.materials || []).map(function (m0) { var m = JSON.parse(JSON.stringify(m0)); if (!m.id) m.id = (b.id || "wk") + "-m" + (b.materials.indexOf(m0) + 1); m.classIds = wk.classIds.slice(); m.at = new Date().toISOString(); return S.saveMaterial(m); }));
+      }).then(function () {
+        U.toast("이번 주 자료를 모두 올렸어요"); bankView = null; wk = null; return loadAll();
+      }).then(render, function (err) { btn.disabled = false; msg.textContent = "중간에 멈췄어요: " + ((err && err.message) || "연결을 확인해 주세요") + " · 다시 누르면 이어서 올려요"; });
+    };
+  }
+  function lecClassBoxes(sel) {
+    return '<div class="checks">' + classes.map(function (c) { return '<label><input type="checkbox" class="l-cls" value="' + c.id + '"' + (sel.indexOf(c.id) >= 0 ? " checked" : "") + '> ' + esc(c.name) + '</label>'; }).join("") + '</div>';
+  }
   function renderLearn() {
     if (learnEdit) return renderLearnForm();
     if (bankView === "links") return renderBankLinks();
-    var h = '<p style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px"><button class="btn primary" id="nl">강의 올리기</button><button class="btn" id="nm">자료 올리기</button></p>' +
+    if (bankView === "week") return renderWeek();
+    var h = '<p style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px"><button class="btn primary" id="nw">이번 주 한꺼번에 올리기</button><button class="btn" id="nl">강의 올리기</button><button class="btn" id="nm">자료 올리기</button></p>' +
       '<p class="small muted" style="margin-bottom:16px">강의 영상은 영상 파일과 강의 패키지(목차·영상 속 문제·확인 문제)를 함께 등록하면 시청 확인과 이해도 관리가 돼요. 유튜브 링크도 쓸 수 있어요. 교재·PDF는 구글 드라이브 링크를 붙여 넣어요.</p>';
     h += '<h2 class="sec-title">강의 ' + lectures.length + '개</h2><div class="tw"><table><thead><tr><th>시리즈</th><th>강의</th><th>반</th><th>다 본 학생</th><th></th></tr></thead><tbody>' +
       (lectures.map(function (l) {
-        return '<tr><td>' + esc(l.series) + '</td><td style="white-space:normal">' + esc(l.title) + (l.videoUrl || l.videoFile ? "" : ' <span class="pill none">영상 없음</span>') + '</td><td>' + esc(l.classIds.map(function (c) { return cls(c).name; }).join(", ")) + '</td>' +
+        return '<tr><td>' + esc(l.series) + '</td><td style="white-space:normal">' + esc(l.title) + (l.videoUrl || l.videoFile ? "" : ' <span class="pill none">영상 없음</span>') + (l.openAt && new Date(l.openAt) > new Date() ? ' <span class="pill progress">' + U.fmtDate(l.openAt, true) + ' 열림</span>' : '') + '</td><td>' + esc(l.classIds.map(function (c) { return cls(c).name; }).join(", ")) + '</td>' +
           '<td class="num">' + viewStat("lec", l) + '</td><td style="white-space:nowrap"><button class="btn small" data-ld="' + l.id + '">학생별</button> <button class="btn small" data-lshare="l|' + l.id + '">카톡</button> <button class="btn small" data-le="lec|' + l.id + '">수정</button></td></tr>' +
           (openLec === l.id ? lecDetail(l) : "");
       }).join("") || '<tr><td colspan="5">강의가 없어요</td></tr>') + '</tbody></table></div>';
@@ -836,6 +933,7 @@
           '<td class="num">' + viewStat("mat", m) + '</td><td style="white-space:nowrap"><button class="btn small" data-lshare="m|' + m.id + '">카톡</button> <button class="btn small" data-le="mat|' + m.id + '">수정</button></td></tr>';
       }).join("") || '<tr><td colspan="5">자료가 없어요</td></tr>') + '</tbody></table></div>';
     frame(h);
+    $("#nw").onclick = function () { bankView = "week"; wk = null; render(); };
     $("#nl").onclick = function () { learnEdit = { kind: "lec", id: "" }; render(); };
     $("#nm").onclick = function () { learnEdit = { kind: "mat", id: "" }; render(); };
     if ($("#bankL")) $("#bankL").onclick = function () { bankView = "links"; render(); };
@@ -878,6 +976,8 @@
       ((o.checks || o.quiz) ? '<p class="small muted" style="margin-top:4px">지금: 영상 속 문제 ' + (o.checks || []).length + '개 · 확인 문제 ' + (o.quiz || []).length + '개' + (o.firstLock ? ' · 첫 시청 건너뛰기 제한' : '') + '</p>' : '') + '</div>' +
       '<div class="field"><label for="l-url">유튜브 링크 (영상 파일이 없을 때)</label><span class="hint">유튜브 스튜디오에서 \'일부 공개\'로 올린 영상 주소</span><input type="url" id="l-url" value="' + esc(o.videoUrl) + '"></div>' +
       '<div class="field"><label for="l-min">길이(분)</label><input type="number" id="l-min" value="' + esc(o.minutes) + '"></div>' +
+      '<div class="field"><label for="l-open">학생에게 열리는 때 (비우면 바로)</label><span class="hint">요일별 강의: 화요일 강의는 화요일 0시로 두면 그날 홈의 「오늘의 강의」에 떠요</span><input type="datetime-local" id="l-open" value="' + toLocalInput(o.openAt) + '"></div>' +
+      '<div class="field"><label for="l-due">볼 마감 (선택)</label><input type="datetime-local" id="l-due" value="' + toLocalInput(o.dueAt) + '"></div>' +
       '<div class="field"><label for="l-ch">목차</label><span class="hint">한 줄에 하나: 05:30 화자와 정서 — 학생이 눌러서 그 장면으로 이동해요</span><textarea id="l-ch" placeholder="00:00 도입&#10;05:30 화자와 정서&#10;18:20 기출 적용">' + esc(o.chapters || "") + '</textarea></div>' +
       '<div class="field"><label for="l-files">함께 볼 자료</label><span class="hint">한 줄에 하나: 이름 | 주소</span><textarea id="l-files">' + esc((o.files || []).map(function (f) { return f.name + " | " + f.url; }).join("\n")) + '</textarea></div>';
     else h += '<div class="field"><label for="l-url">파일 링크 <span class="req">*</span></label><span class="hint">구글 드라이브 파일 → 공유 → \'링크가 있는 모든 사용자\' 보기 권한 → 링크 복사</span><input type="url" id="l-url" value="' + esc(o.url) + '"></div>' +
@@ -925,6 +1025,8 @@
       if (!n.classIds.length) return U.toast("반을 하나 이상 고르세요");
       if (isL) {
         n.videoUrl = $("#l-url").value.trim(); n.minutes = +$("#l-min").value || 0; n.files = [];
+        n.openAt = $("#l-open").value ? new Date($("#l-open").value).toISOString() : null;
+        n.dueAt = $("#l-due").value ? new Date($("#l-due").value).toISOString() : null;
         n.videoFile = $("#l-file").value.trim();
         var pk = $("#l-pkg").value.trim();
         if (pk) {
