@@ -18,12 +18,47 @@
 .steps>div::before{content:counter(s);position:absolute;left:18px;top:17px;width:26px;height:26px;border-radius:50%;background:radial-gradient(circle at 34% 28%,#fff 0,#e6e6e6 14%,#9a9a9a 40%,#2a2a2a 72%,#000 100%);color:#fff;font:400 italic 16px/26px 'Instrument Serif',serif;text-align:center}
 .steps h3{font-size:16px}
 .steps p{color:var(--ink-2);margin-top:4px}
+
+/* 따라 하기 애니메이션 */
+.tour{margin:8px 0 28px}
+.tour-ch{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin-bottom:14px}
+.tour-ch button{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:7px 13px;font:inherit;font-size:14px;cursor:pointer;color:var(--ink-2)}
+.tour-ch button[aria-pressed="true"]{background:#111;color:#fff;border-color:#111;font-weight:700}
+.tour-stage{display:flex;flex-direction:column;align-items:center}
+.phone{position:relative;width:min(300px,78vw);aspect-ratio:390/780;border-radius:38px;background:#111;padding:10px;box-shadow:0 20px 50px rgba(0,0,0,.25)}
+.phone .scr{position:relative;width:100%;height:100%;border-radius:29px;overflow:hidden;background:#f5f5f7}
+.phone img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .45s}
+.phone img.on{opacity:1}
+.finger{position:absolute;width:15%;aspect-ratio:1;border-radius:50%;margin:-7.5% 0 0 -7.5%;background:rgba(0,113,227,.28);border:3px solid rgba(0,113,227,.9);box-shadow:0 4px 14px rgba(0,0,0,.25);transition:left .7s cubic-bezier(.4,0,.2,1),top .7s cubic-bezier(.4,0,.2,1),opacity .3s,transform .15s;pointer-events:none;z-index:3;opacity:0}
+.finger.show{opacity:1}
+.finger.press{transform:scale(.72)}
+.finger.press::after{content:"";position:absolute;inset:-3px;border-radius:50%;border:3px solid rgba(0,113,227,.8);animation:rip .6s ease-out forwards}
+@keyframes rip{from{transform:scale(1);opacity:1}to{transform:scale(2.2);opacity:0}}
+.tour-cap{min-height:3.2em;margin:16px auto 0;max-width:420px;text-align:center;font-size:18px;font-weight:700;letter-spacing:-.02em;line-height:1.45}
+.tour-cap small{display:block;font-size:13px;font-weight:500;color:var(--ink-2);margin-bottom:2px}
+.tour-ctl{display:flex;gap:8px;align-items:center;justify-content:center;margin-top:12px}
+.tour-ctl button{width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:var(--surface);font-size:16px;cursor:pointer}
+.tour-ctl button#tplay{width:56px;height:56px;background:#111;color:#fff;border-color:#111;font-size:18px}
+.tour-bar{width:min(300px,78vw);height:4px;border-radius:4px;background:var(--line);margin:14px auto 0;overflow:hidden}
+.tour-bar i{display:block;height:100%;width:0;background:#0071e3;transition:width .3s}
+@media (prefers-reduced-motion:reduce){.finger,.phone img{transition:none}}
 </style>
 </head>
 <body>
 <header class="topbar"><div class="wrap"><a class="brand" href="index.html">김현석 국어<small>사용 안내</small></a><span class="sp"></span><a class="btn small primary" href="app.html">로그인</a></div></header>
 <main class="wrap narrow" style="padding-bottom:80px">
-  <div class="detail-head"><span class="tag">수강생용</span><h2>처음 쓰는 법</h2><p class="muted">처음 한 번, 1분이면 끝나요.</p></div>
+  <div class="detail-head"><span class="tag">수강생용</span><h2>처음 쓰는 법</h2><p class="muted">아래 화면을 보며 그대로 따라 하세요. 화면을 누르면 멈춰요.</p></div>
+  <section class="tour" id="tour" aria-label="따라 하기 애니메이션">
+    <div class="tour-ch" id="tch"></div>
+    <div class="tour-stage">
+      <div class="phone"><div class="scr" id="tscr"><span class="finger" id="tfin"></span></div></div>
+      <p class="tour-cap" id="tcap" aria-live="polite"></p>
+      <div class="tour-ctl"><button type="button" id="tprev" aria-label="이전">◀</button><button type="button" id="tplay" aria-label="재생">▶</button><button type="button" id="tnext" aria-label="다음">▶▶</button></div>
+      <div class="tour-bar"><i id="tbar"></i></div>
+    </div>
+  </section>
+
+  <h2 class="sec-title">글로 보기</h2>
 
   <div class="steps">
     <div><h3>초대 링크 열고 로그인</h3><p>선생님이 보낸 링크를 사파리나 크롬에서 열고 '구글 계정으로 로그인'을 누르세요. 카카오톡 안에서 열면 구글이 로그인을 막아요. 오른쪽 아래 ⋯ → '다른 브라우저로 열기'를 누르면 돼요.</p></div>
@@ -34,7 +69,7 @@
   <h2 class="sec-title">탭별로 할 일</h2>
   <div class="tw"><table><tbody>
     <tr><td><b>할 일</b></td><td style="white-space:normal">이번 주 과제와 마감이 지난 과제. 새로 올라온 강의도 여기 떠요.</td></tr>
-    <tr><td><b>강의·자료</b></td><td style="white-space:normal">강의를 끝까지 보고 '다 봤어요'를 누르세요. 교재와 양식은 자료실에서 열어요.</td></tr>
+    <tr><td><b>강의·자료</b></td><td style="white-space:normal">강의는 ① 예습 → ② 영상(중간에 멈추면 직접 풀기) → ③ 정리·확인 문제 순서예요. 점검이 '하'로 나오면 보충 학습까지 하면 끝나요. 교재와 양식은 자료실에서 열어요.</td></tr>
     <tr><td><b>질문</b></td><td style="white-space:normal">과제 문항이나 강의마다 질문을 올려요. 어디까지 생각했는지 같이 쓰면 답이 정확해져요.</td></tr>
     <tr><td><b>상담</b></td><td style="white-space:normal">마감 조정, 공부 방법, 입시 고민을 선생님께 바로 보내요. '상담 신청'에 체크하면 시간을 잡아 드려요.</td></tr>
     <tr><td><b>내 기록</b></td><td style="white-space:normal">끝낸 과제, 다 본 강의, 첫 채점 점수 변화.</td></tr>
@@ -51,5 +86,43 @@
   <p class="muted">화면이 이상하면 새로 고침하세요. 그래도 안 되면 빨간 줄에 뜬 문구를 캡처해서 상담 탭으로 보내 주세요.</p>
   <p style="margin-top:24px"><a class="btn primary" href="app.html">로그인하러 가기</a></p>
 </main>
+<script>
+(function () {
+  var CH = ["", "① 가입하기", "② 과제 내기", "③ 강의 듣기", "④ 질문·상담", "⑤ 홈 화면에 추가"];
+  var S = [{"c": 1, "img": "img/help/kakao.jpg", "tap": [188, 216], "t": "선생님이 보낸 카톡의 링크를 눌러요"}, {"c": 1, "img": "img/help/kbrowser.jpg", "tap": [337, 752], "t": "카톡 안에서는 구글 로그인이 안 돼요. 오른쪽 아래 ⋯ 을 눌러요"}, {"c": 1, "img": "img/help/kmenu.jpg", "tap": [265, 636], "t": "'다른 브라우저로 열기'를 눌러요 (사파리·크롬)"}, {"c": 1, "img": "img/help/login.jpg", "tap": [195, 245], "t": "'구글 계정으로 로그인'을 눌러요"}, {"c": 1, "img": "img/help/google.jpg", "tap": [195, 253], "t": "내 구글 계정을 골라요"}, {"c": 1, "img": "img/help/join1.jpg", "tap": [195, 391], "t": "초대 코드는 이미 채워져 있어요. 이름(실명)을 써요"}, {"c": 1, "img": "img/help/join2.jpg", "tap": [61, 562], "t": "개인정보 동의에 체크해요"}, {"c": 1, "img": "img/help/join3.jpg", "tap": [195, 637], "t": "'시작하기'를 누르면 가입 끝!"}, {"c": 2, "img": "img/help/home.jpg", "tap": [195, 419], "t": "홈의 '다음 할 일'을 눌러 과제를 열어요"}, {"c": 2, "img": "img/help/omr1.jpg", "tap": [231, 390], "t": "문제지를 풀고 답을 마킹해요. ○ 확실 · △ 애매 · ✕ 모름도 표시해요"}, {"c": 2, "img": "img/help/omr3.jpg", "tap": [195, 593], "t": "다 마킹했으면 '채점하기'"}, {"c": 2, "img": "img/help/omr4.jpg", "tap": null, "t": "틀린 개수만 알려 줘요. 10분 동안 다시 풀고 고쳐서 또 채점해요 (최대 3번)"}, {"c": 3, "img": "img/help/learn.jpg", "tap": [195, 618], "t": "'강의·자료' 탭에서 강의를 열어요"}, {"c": 3, "img": "img/help/pre2.jpg", "tap": [56, 390], "t": "① 예습: 작품을 읽고 문제를 먼저 풀어요"}, {"c": 3, "img": "img/help/pre3.jpg", "tap": [127, 638], "t": "다 고르면 '예습 제출하고 영상 보기'"}, {"c": 3, "img": "img/help/ck1.jpg", "tap": [197, 649], "t": "② 영상이 멈추면 문제를 직접 풀어요"}, {"c": 3, "img": "img/help/ck2.jpg", "tap": [197, 718], "t": "틀리면 힌트가 나와요. 두 번 틀리면 설명 장면을 다시 보고 와요"}, {"c": 3, "img": "img/help/ck3.jpg", "tap": [79, 390], "t": "맞히면 해설을 보고 '계속 보기'. 끝까지 보면 ③ 정리·확인 문제가 열려요"}, {"c": 4, "img": "img/help/qna.jpg", "tap": [195, 749], "t": "모르는 건 '질문' 탭에. 어디까지 생각했는지 같이 쓰면 답이 정확해져요"}, {"c": 4, "img": "img/help/talk.jpg", "tap": [271, 749], "t": "마감 조정·공부 고민은 '상담' 탭으로 선생님께 바로 보내요"}, {"c": 5, "img": "img/help/share1.jpg", "tap": [352, 743], "t": "아이폰: 사파리 아래 공유 버튼을 눌러요"}, {"c": 5, "img": "img/help/share2.jpg", "tap": [195, 668], "t": "'홈 화면에 추가'를 눌러요"}, {"c": 5, "img": "img/help/homescreen.jpg", "tap": [328, 224], "t": "이제 앱처럼 바로 열려요. 안드로이드는 크롬 ⋮ → 홈 화면에 추가"}];
+  var scr = document.getElementById("tscr"), fin = document.getElementById("tfin"), cap = document.getElementById("tcap"),
+      bar = document.getElementById("tbar"), play = document.getElementById("tplay"), ch = document.getElementById("tch");
+  var imgs = S.map(function (s, i) { var im = new Image(); im.alt = s.t; im.decoding = "async"; if (i < 3) im.src = s.img; scr.appendChild(im); return im; });
+  var cur = -1, timer = null, playing = false, started = false;
+  ch.innerHTML = CH.slice(1).map(function (c, i) { return '<button type="button" data-c="' + (i + 1) + '">' + c + '</button>'; }).join("");
+  function pos(t) { return t ? [(t[0] / 390 * 100) + "%", (t[1] / 780 * 100) + "%"] : null; }
+  function show(i) {
+    clearTimeout(timer); cur = (i + S.length) % S.length; var s = S[cur];
+    for (var k = cur; k < Math.min(S.length, cur + 3); k++) if (!imgs[k].src) imgs[k].src = S[k].img;
+    imgs.forEach(function (im, k) { im.className = k === cur ? "on" : ""; });
+    cap.innerHTML = '<small>' + CH[s.c] + ' · ' + (cur + 1) + ' / ' + S.length + '</small>' + s.t;
+    bar.style.width = ((cur + 1) / S.length * 100) + "%";
+    [].forEach.call(ch.children, function (b) { b.setAttribute("aria-pressed", +b.getAttribute("data-c") === s.c ? "true" : "false"); });
+    fin.classList.remove("press");
+    var p = pos(s.tap);
+    if (p) { fin.classList.add("show"); fin.style.left = p[0]; fin.style.top = p[1]; } else fin.classList.remove("show");
+    if (playing) {
+      timer = setTimeout(function () {
+        if (p) { fin.classList.add("press"); timer = setTimeout(function () { fin.classList.remove("press"); next(); }, 650); } else next();
+      }, Math.max(2600, s.t.length * 95));
+    }
+  }
+  function next() { if (cur >= S.length - 1) { setPlay(false); return; } show(cur + 1); }
+  function setPlay(on) { playing = on; play.textContent = on ? "❚❚" : "▶"; play.setAttribute("aria-label", on ? "멈춤" : "재생"); if (on) { if (cur >= S.length - 1) cur = -1; show(cur < 0 ? 0 : cur); } else clearTimeout(timer); }
+  play.onclick = function () { setPlay(!playing); };
+  document.getElementById("tprev").onclick = function () { show(cur - 1); };
+  document.getElementById("tnext").onclick = function () { show(cur + 1); };
+  ch.onclick = function (e) { var b = e.target.closest("[data-c]"); if (!b) return; var c = +b.getAttribute("data-c"); for (var i = 0; i < S.length; i++) if (S[i].c === c) { show(i); break; } };
+  scr.onclick = function () { setPlay(!playing); };
+  show(0);
+  var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (!reduce && "IntersectionObserver" in window) new IntersectionObserver(function (es) { es.forEach(function (e) { if (e.isIntersecting && !started) { started = true; setPlay(true); } }); }, { threshold: .5 }).observe(scr);
+})();
+</script>
 </body>
 </html>
