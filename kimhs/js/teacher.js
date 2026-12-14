@@ -579,7 +579,7 @@
   /* 문제지 표지에 넣을 OMR QR: 찍으면 로그인 후 바로 이 과제 답안 입력 화면 */
   function loadQrLib() {
     if (window.qrcode) return Promise.resolve();
-    return new Promise(function (ok, no) { var sc = document.createElement("script"); sc.src = "js/qrcode.js?v=20261214a"; sc.onload = ok; sc.onerror = function () { no(new Error("QR 도구를 불러오지 못했어요")); }; document.head.appendChild(sc); });
+    return new Promise(function (ok, no) { var sc = document.createElement("script"); sc.src = "js/qrcode.js?v=20261214b"; sc.onload = ok; sc.onerror = function () { no(new Error("QR 도구를 불러오지 못했어요")); }; document.head.appendChild(sc); });
   }
   function showQr(a) {
     var url = U.appUrl("a=" + a.id);
@@ -834,8 +834,11 @@
       known.concat(isL ? ["개념 강의", "주간과제 해설", "실전 모의고사 해설", "논술 기본 원리"] : ["교재", "양식", "참고 자료", "해설"]).filter(function (v, i, a) { return a.indexOf(v) === i; }).map(function (k) { return '<option value="' + esc(k) + '">'; }).join("") + '</datalist></div>' +
       '<div class="field"><label for="l-order">순서</label><input type="number" id="l-order" value="' + esc(o.order) + '"></div></div>' +
       '<div class="field"><label>반 <span class="req">*</span></label>' + classBoxes(o.classIds) + '</div>';
-    if (isL) h += '<div class="field"><label for="l-file">영상 파일 주소</label><span class="hint">영상 저장소에 올린 mp4 주소. 시청 확인·영상 속 문제는 이 방식에서 돼요</span><input type="text" id="l-file" value="' + esc(o.videoFile || "") + '"></div>' +
-      '<div class="field"><label for="l-pkg">강의 패키지</label><span class="hint">강의를 만들 때 함께 나오는 lec.pkg.json 내용을 붙여 넣어요. 목차·자막·영상 속 문제·확인 문제가 한 번에 채워져요</span><textarea id="l-pkg" placeholder="{ ... }">' + (o.checks || o.quiz ? esc(JSON.stringify({ captions: o.captions || "", captionsText: o.captionsText || "", checks: o.checks || [], quiz: o.quiz || [], firstLock: !!o.firstLock, concepts: o.concepts || [] })) : "") + '</textarea>' +
+    if (isL) h += '<div class="field"><label>강의 영상</label><span class="hint">완성된 mp4 파일을 고르면 수강생만 볼 수 있는 영상 저장소에 올라가요</span>' +
+      '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><label class="btn small" for="l-up">영상 파일 올리기</label><input type="file" id="l-up" accept="video/mp4" hidden>' +
+      '<input type="text" id="l-file" value="' + esc(o.videoFile || "") + '" placeholder="lectures/…mp4" style="flex:1;min-width:200px"></div><p class="small muted" id="l-upmsg" style="margin-top:4px"></p></div>' +
+      '<div class="field"><label for="l-pkg">강의 패키지</label><span class="hint">강의 영상과 함께 받은 …pkg.json 파일을 고르면 목차·자막·영상 속 문제·확인 문제가 한 번에 채워져요</span>' +
+      '<div style="margin-bottom:6px"><label class="btn small" for="l-pkgf">패키지 파일 고르기</label><input type="file" id="l-pkgf" accept=".json,application/json" hidden></div><textarea id="l-pkg" placeholder="{ ... }">' + (o.checks || o.quiz ? esc(JSON.stringify({ captions: o.captions || "", captionsText: o.captionsText || "", checks: o.checks || [], quiz: o.quiz || [], firstLock: !!o.firstLock, concepts: o.concepts || [] })) : "") + '</textarea>' +
       ((o.checks || o.quiz) ? '<p class="small muted" style="margin-top:4px">지금: 영상 속 문제 ' + (o.checks || []).length + '개 · 확인 문제 ' + (o.quiz || []).length + '개' + (o.firstLock ? ' · 첫 시청 건너뛰기 제한' : '') + '</p>' : '') + '</div>' +
       '<div class="field"><label for="l-url">유튜브 링크 (영상 파일이 없을 때)</label><span class="hint">유튜브 스튜디오에서 \'일부 공개\'로 올린 영상 주소</span><input type="url" id="l-url" value="' + esc(o.videoUrl) + '"></div>' +
       '<div class="field"><label for="l-min">길이(분)</label><input type="number" id="l-min" value="' + esc(o.minutes) + '"></div>' +
@@ -853,6 +856,30 @@
       if (!b.getAttribute("data-armed")) { b.setAttribute("data-armed", "1"); b.textContent = "한 번 더 누르면 삭제"; return; }
       (isL ? S.deleteLecture(o.id) : S.deleteMaterial(o.id)).then(function () { learnEdit = null; return loadAll(); }).then(render);
     };
+    if ($("#l-up")) $("#l-up").onchange = function (e) {
+      var f = e.target.files[0]; if (!f) return;
+      if (!/\.mp4$/i.test(f.name)) return U.toast("mp4 파일만 올릴 수 있어요");
+      var msg = $("#l-upmsg"), save = $("#l-save"); save.disabled = true;
+      msg.textContent = "올리는 중… 0%";
+      S.uploadMedia(f, function (p) { msg.textContent = "올리는 중… " + p + "%"; }).then(function (path) {
+        $("#l-file").value = path; msg.textContent = "올렸어요 (" + Math.round(f.size / 1048576) + "MB). 저장을 눌러 마무리하세요."; save.disabled = false;
+      }, function (err) { msg.textContent = "올리지 못했어요: " + ((err && err.message) || "연결을 확인해 주세요"); save.disabled = false; });
+    };
+    if ($("#l-pkgf")) $("#l-pkgf").onchange = function (e) {
+      var f = e.target.files[0]; if (!f) return;
+      var r = new FileReader();
+      r.onload = function () {
+        try { var pk = JSON.parse(r.result); } catch (x) { return U.toast("강의 패키지 파일이 아니에요"); }
+        $("#l-pkg").value = r.result;
+        if (pk.title && !$("#l-title").value.trim()) $("#l-title").value = pk.title;
+        if (pk.series && $("#l-group") && !$("#l-group").value.trim()) $("#l-group").value = pk.series;
+        if (pk.chapters && !$("#l-ch").value.trim()) $("#l-ch").value = pk.chapters;
+        if (pk.minutes && !$("#l-min").value) $("#l-min").value = pk.minutes;
+        if (pk.videoFile && !$("#l-file").value.trim() && !/^lectures\//.test(pk.videoFile)) $("#l-file").value = pk.videoFile;
+        U.toast("패키지를 읽었어요: 영상 속 문제 " + (pk.checks || []).length + "개 · 확인 문제 " + (pk.quiz || []).length + "개");
+      };
+      r.readAsText(f, "utf-8");
+    };
     $("#l-save").onclick = function () {
       var n = { title: $("#l-title").value.trim(), order: +$("#l-order").value || 0, note: $("#l-note").value.trim(), at: o.at || new Date().toISOString(),
         classIds: U.$$(".l-cls").filter(function (c) { return c.checked; }).map(function (c) { return c.value; }) };
@@ -866,7 +893,7 @@
         var pk = $("#l-pkg").value.trim();
         if (pk) {
           try { pk = JSON.parse(pk); } catch (e) { return U.toast("강의 패키지 형식이 맞지 않아요. 전체를 그대로 붙여 넣어 주세요"); }
-          if (pk.videoFile && !n.videoFile) n.videoFile = pk.videoFile;
+          if (pk.videoFile && !n.videoFile && !/^lectures\//.test(pk.videoFile)) n.videoFile = pk.videoFile;
           n.captions = pk.captions || ""; n.captionsText = pk.captionsText || ""; n.checks = pk.checks || []; n.quiz = pk.quiz || []; n.firstLock = pk.firstLock !== false;
           if (pk.concepts) n.concepts = pk.concepts;
           if (!$("#l-ch").value.trim() && pk.chapters) $("#l-ch").value = pk.chapters;

@@ -179,6 +179,7 @@
     init: function () { return loadDemoData().then(load); },
     initPublic: function () { return loadDemoData().then(load); },
     mediaUrl: function (path) { return Promise.resolve(path); },
+    uploadMedia: function (file, onProg) { if (onProg) onProg(100); return Promise.resolve(URL.createObjectURL(file)); },
     onAuth: function (cb) { demoListeners.push(cb); var d = load(); cb(d.session ? clone(find(d.users, "uid", d.session)) : null); },
     demoLogin: function (uid) { var d = load(); d.session = uid; persist(); var u = clone(find(d.users, "uid", uid)); demoListeners.forEach(function (f) { f(u); }); return Promise.resolve(u); },
     signIn: function () { return Promise.reject(new Error("데모 모드에서는 아래에서 학생을 골라 들어가세요.")); },
@@ -280,6 +281,19 @@
         var base = "https://www.gstatic.com/firebasejs/" + V + "/";
         return (firebase.storage ? Promise.resolve() : loadScript(base + "firebase-storage-compat.js"))
           .then(function () { var st = firebase.storage(); return (/^gs:/.test(path) ? st.refFromURL(path) : st.ref(path)).getDownloadURL(); });
+      },
+      // 선생님이 강의 영상을 저장소(lectures/)에 올린다. 진행률(0~100)을 알려 주고, 저장소 경로를 돌려준다
+      uploadMedia: function (file, onProg) {
+        var base = "https://www.gstatic.com/firebasejs/" + V + "/";
+        return (firebase.storage ? Promise.resolve() : loadScript(base + "firebase-storage-compat.js")).then(function () {
+          var d = new Date(), stamp = d.getFullYear() + ("0" + (d.getMonth() + 1)).slice(-2) + ("0" + d.getDate()).slice(-2) + "-" + ("0" + d.getHours()).slice(-2) + ("0" + d.getMinutes()).slice(-2);
+          var name = file.name.replace(/[^0-9A-Za-z가-힣._-]+/g, "_");
+          var path = "lectures/" + stamp + "-" + name;
+          return new Promise(function (res, rej) {
+            var task = firebase.storage().ref(path).put(file, { contentType: "video/mp4", cacheControl: "private, max-age=86400" });
+            task.on("state_changed", function (s) { if (onProg && s.totalBytes) onProg(Math.floor(s.bytesTransferred / s.totalBytes * 100)); }, rej, function () { res(path); });
+          });
+        });
       },
       initPublic: function () { // 홈페이지: 로그인 없이 공개 공지만 읽는다
         var base = "https://www.gstatic.com/firebasejs/" + V + "/";
