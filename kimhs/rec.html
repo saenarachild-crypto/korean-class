@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>강의 촬영 · 김현석 국어</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",Pretendard,sans-serif;background:#111;color:#f5f5f7;word-break:keep-all;letter-spacing:-.01em;overflow:hidden}
+#prompt{position:fixed;left:0;right:0;top:0;padding:28px 6vw 0;text-align:center}
+#meta{font-size:15px;color:#9a9aa0;margin-bottom:14px;display:flex;justify-content:center;gap:16px;align-items:center}
+#meta b{color:#f5f5f7}
+#rec{display:none;align-items:center;gap:6px;color:#ff453a;font-weight:700}
+#rec i{width:10px;height:10px;border-radius:50%;background:#ff453a;animation:bl 1s infinite}
+@keyframes bl{50%{opacity:.25}}
+#line{font-size:clamp(28px,3.3vw,46px);line-height:1.5;font-weight:600;min-height:3em}
+#line.retake{color:#ffd60a}
+#next{margin-top:18px;font-size:clamp(17px,1.6vw,22px);line-height:1.5;color:#6e6e73}
+#bottom{position:fixed;left:0;right:0;bottom:0;padding:18px 3vw 22px;display:flex;gap:22px;align-items:flex-end;justify-content:space-between}
+#cam{width:280px;aspect-ratio:16/9;background:#222;border-radius:12px;overflow:hidden;position:relative;flex:none}
+#cam video{width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
+#cam span{position:absolute;left:8px;bottom:6px;font-size:12px;color:#ddd;text-shadow:0 1px 2px #000}
+#ctl{flex:1;display:flex;flex-direction:column;gap:10px;align-items:flex-end}
+.keys{display:flex;gap:14px;flex-wrap:wrap;justify-content:flex-end;font-size:14px;color:#aeaeb2}
+.keys kbd{display:inline-block;min-width:26px;padding:2px 8px;margin-right:5px;border-radius:6px;background:#2c2c2e;border:1px solid #48484a;color:#fff;font:600 13px/1.6 inherit;text-align:center}
+.row{display:flex;gap:10px;flex-wrap:wrap;justify-content:flex-end;align-items:center}
+button,select,label.btn{font:inherit;font-size:15px;border-radius:999px;border:1px solid #48484a;background:#2c2c2e;color:#f5f5f7;padding:9px 18px;cursor:pointer}
+button.primary{background:#0a84ff;border-color:#0a84ff;font-weight:700}
+button.stop{background:#ff453a;border-color:#ff453a;font-weight:700}
+button:disabled{opacity:.4;cursor:default}
+select{max-width:260px}
+#msg{font-size:14px;color:#aeaeb2;min-height:20px;text-align:right}
+#count{position:fixed;inset:0;display:none;align-items:center;justify-content:center;font-size:160px;font-weight:800;background:rgba(0,0,0,.6)}
+#setup{position:fixed;inset:0;background:#111;display:flex;align-items:center;justify-content:center;padding:24px}
+#setup .box{max-width:620px;line-height:1.7;font-size:16px}
+#setup h1{font-size:30px;margin-bottom:14px}
+#setup ol{margin:12px 0 18px 22px;color:#d1d1d6}
+#setup .row{justify-content:flex-start;margin-top:10px}
+input[type=file]{display:none}
+#bar{position:fixed;left:0;top:0;height:3px;background:#0a84ff;width:0}
+</style></head>
+<body>
+<div id="bar"></div>
+<div id="setup"><div class="box">
+  <h1>강의 촬영</h1>
+  <p>대본을 한 줄씩 보여 주면서 얼굴과 목소리를 녹화해요. 다 찍으면 영상과 '줄 시각' 파일이 다운로드 폴더에 저장돼요.</p>
+  <ol>
+    <li>아이폰을 맥 카메라로 연결하고, 메뉴 막대의 초록색 카메라 아이콘 → <b>배경</b>을 켜 두세요(초록 배경).</li>
+    <li>아래에서 <b>촬영 대본 파일</b>(…_촬영대본.json)을 고르세요.</li>
+    <li>카메라와 마이크 사용을 묻는 창이 뜨면 <b>허용</b>을 누르세요.</li>
+  </ol>
+  <div class="row"><label class="btn" for="file">촬영 대본 파일 고르기</label><input type="file" id="file" accept=".json,application/json"><span id="fname" style="color:#9a9aa0"></span></div>
+  <p id="smsg" style="margin-top:14px;color:#ffd60a"></p>
+</div></div>
+
+<div id="prompt">
+  <div id="meta"><span id="rec"><i></i><span id="clock">0:00</span></span><span id="pos"></span><span id="grp"></span></div>
+  <div id="line"></div>
+  <div id="next"></div>
+</div>
+
+<div id="bottom">
+  <div id="cam"><video id="v" autoplay muted playsinline></video><span id="camname"></span></div>
+  <div id="ctl">
+    <div class="keys"><span><kbd>Space</kbd>다음 줄</span><span><kbd>R</kbd>이 줄 다시</span><span><kbd>⌫</kbd>앞 줄로 돌아가 다시</span><span><kbd>Esc</kbd>멈추고 저장</span></div>
+    <div class="row">
+      <select id="camsel" title="카메라"></select><select id="micsel" title="마이크"></select>
+      <select id="jump" title="시작할 줄"></select>
+      <button class="primary" id="start">녹화 시작</button><button class="stop" id="stop" disabled>멈추고 저장</button>
+    </div>
+    <div id="msg"></div>
+  </div>
+</div>
+<div id="count"></div>
+
+<script>
+(function () {
+  var $ = function (s) { return document.querySelector(s); };
+  var S = null;            // 대본 {id,title,lines:[{id,text,group}]}
+  var cur = 0;             // 지금 읽는 줄
+  var stream = null, rec = null, chunks = [], t0 = 0, takes = [], open = null, part = 1, timer = null, mime = "";
+  function msg(t) { $("#msg").textContent = t; }
+  function fmt(s) { s = Math.floor(s); return Math.floor(s / 60) + ":" + ("0" + s % 60).slice(-2); }
+  function now() { return (performance.now() - t0) / 1000; }
+
+  // ---------- 대본 ----------
+  $("#file").onchange = function (e) {
+    var f = e.target.files[0]; if (!f) return;
+    var r = new FileReader();
+    r.onload = function () {
+      try { S = JSON.parse(r.result); if (!S.lines || !S.lines.length) throw 0; }
+      catch (x) { $("#smsg").textContent = "촬영 대본 파일이 아니에요. …_촬영대본.json 파일을 골라 주세요."; return; }
+      try { localStorage.setItem("khs-rec-script", r.result); } catch (x) { /* 무시 */ }
+      ready();
+    };
+    r.readAsText(f, "utf-8");
+  };
+  try { var saved = localStorage.getItem("khs-rec-script"); if (saved) { S = JSON.parse(saved); $("#fname").textContent = "지난번 대본: " + S.title; } } catch (x) { S = null; }
+  if (S) { var b = document.createElement("button"); b.className = "primary"; b.textContent = "지난번 대본으로 계속"; b.onclick = ready; $("#setup .row").appendChild(b); }
+
+  function ready() {
+    $("#setup").style.display = "none";
+    var done = 0; try { done = +(localStorage.getItem("khs-rec-pos-" + S.id) || 0); } catch (x) { /* 무시 */ }
+    $("#jump").innerHTML = S.lines.map(function (l, i) { return '<option value="' + i + '">' + (i + 1) + '줄부터 · ' + (l.group || "") + '</option>'; }).join("");
+    cur = done && done < S.lines.length ? done : 0; $("#jump").value = cur;
+    show(); startCam();
+    msg(done && done < S.lines.length ? "지난번에 " + done + "줄까지 찍었어요. " + (done + 1) + "줄부터 이어서 찍을 수 있어요." : "준비되면 '녹화 시작'을 누르세요.");
+  }
+  $("#jump").onchange = function () { if (!rec) { cur = +$("#jump").value; show(); } };
+  function show(retake) {
+    var l = S.lines[cur];
+    $("#line").textContent = l ? l.text : "다 찍었어요. Esc나 '멈추고 저장'을 누르세요.";
+    $("#line").className = retake ? "retake" : "";
+    $("#next").textContent = S.lines[cur + 1] ? "다음: " + S.lines[cur + 1].text : "";
+    $("#pos").innerHTML = "<b>" + Math.min(cur + 1, S.lines.length) + "</b> / " + S.lines.length + "줄";
+    $("#grp").textContent = l ? (l.group || "") : "";
+    $("#bar").style.width = (cur / S.lines.length * 100) + "%";
+  }
+
+  // ---------- 카메라 ----------
+  function listDevices() {
+    return navigator.mediaDevices.enumerateDevices().then(function (ds) {
+      var cams = ds.filter(function (d) { return d.kind === "videoinput"; }), mics = ds.filter(function (d) { return d.kind === "audioinput"; });
+      var pick = function (arr, sel, want) {
+        var cv = sel.value;
+        sel.innerHTML = arr.map(function (d, i) { return '<option value="' + d.deviceId + '">' + (d.label || (want + " " + (i + 1))) + '</option>'; }).join("");
+        if (cv) sel.value = cv;
+        else { var ip = arr.filter(function (d) { return /iphone/i.test(d.label); })[0]; if (ip) sel.value = ip.deviceId; }
+      };
+      pick(cams, $("#camsel"), "카메라"); pick(mics, $("#micsel"), "마이크");
+    });
+  }
+  function startCam() {
+    if (stream) stream.getTracks().forEach(function (t) { t.stop(); });
+    var cv = $("#camsel").value, mv = $("#micsel").value;
+    var c = { video: { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } },
+              audio: { echoCancellation: false, noiseSuppression: true, autoGainControl: true } };
+    if (cv) c.video.deviceId = { exact: cv };
+    if (mv) c.audio.deviceId = { exact: mv };
+    return navigator.mediaDevices.getUserMedia(c).then(function (s) {
+      stream = s; $("#v").srcObject = s;
+      var vt = s.getVideoTracks()[0]; $("#camname").textContent = vt ? vt.label : "";
+      return listDevices();
+    }).catch(function (e) { msg("카메라나 마이크를 열지 못했어요: " + (e.message || e.name) + " · 주소창 왼쪽에서 카메라·마이크를 허용해 주세요."); });
+  }
+  $("#camsel").onchange = startCam; $("#micsel").onchange = startCam;
+
+  // ---------- 녹화 ----------
+  function pickMime() {
+    var c = ["video/mp4;codecs=avc1,mp4a", "video/mp4", "video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"];
+    for (var i = 0; i < c.length; i++) if (window.MediaRecorder && MediaRecorder.isTypeSupported(c[i])) return c[i];
+    return "";
+  }
+  $("#start").onclick = function () {
+    if (!stream) return startCam();
+    if (cur >= S.lines.length) return msg("이미 마지막 줄까지 찍었어요.");
+    var n = 3; $("#count").style.display = "flex"; $("#count").textContent = n;
+    var iv = setInterval(function () {
+      n--; if (n > 0) { $("#count").textContent = n; return; }
+      clearInterval(iv); $("#count").style.display = "none"; begin();
+    }, 800);
+  };
+  function begin() {
+    mime = pickMime(); chunks = []; takes = [];
+    try { rec = new MediaRecorder(stream, mime ? { mimeType: mime, videoBitsPerSecond: 2500000, audioBitsPerSecond: 160000 } : {}); }
+    catch (e) { msg("이 브라우저는 녹화를 지원하지 않아요. Chrome이나 Safari 최신판으로 열어 주세요."); return; }
+    rec.ondataavailable = function (e) { if (e.data && e.data.size) chunks.push(e.data); };
+    rec.onstop = save;
+    rec.start(1000); t0 = performance.now();
+    $("#rec").style.display = "flex"; $("#start").disabled = true; $("#stop").disabled = false; $("#jump").disabled = true;
+    timer = setInterval(function () { $("#clock").textContent = fmt(now()); }, 500);
+    openLine(false);
+    msg("읽고 나서 Space. 틀리면 R.");
+  }
+  function openLine(retake) { open = { i: cur, id: S.lines[cur].id, start: now() }; show(retake); }
+  function closeLine() { if (!open) return; open.end = now(); takes.push(open); open = null; }
+  function next() {
+    if (!rec || !open) return;
+    closeLine(); cur++;
+    try { localStorage.setItem("khs-rec-pos-" + S.id, cur); } catch (x) { /* 무시 */ }
+    if (cur >= S.lines.length) { show(); stop(); return; }
+    openLine(false);
+  }
+  function retakeThis() { if (!rec || !open) return; open = null; openLine(true); msg((cur + 1) + "줄을 다시 읽어 주세요."); }
+  function back() {
+    if (!rec || cur === 0) return;
+    open = null; cur--; openLine(true); msg((cur + 1) + "줄로 돌아왔어요. 다시 읽어 주세요.");
+  }
+  function stop() {
+    if (!rec) return;
+    if (open) open = null; // 끝내지 않은 줄은 버린다(다음에 그 줄부터 다시)
+    clearInterval(timer); $("#rec").style.display = "none";
+    try { rec.stop(); } catch (e) { save(); }
+  }
+  $("#stop").onclick = stop;
+  function save() {
+    var ext = /mp4/.test(mime) ? "mp4" : "webm";
+    var stamp = new Date(); var tag = S.id + "_part" + part + "_" + stamp.getHours() + ("0" + stamp.getMinutes()).slice(-2);
+    // 같은 줄을 여러 번 찍었으면 마지막 것만 쓴다
+    var last = {}; takes.forEach(function (t) { last[t.i] = t; });
+    var used = Object.keys(last).map(function (k) { return last[k]; }).sort(function (a, b) { return a.i - b.i; });
+    var meta = { script: S.id, title: S.title, part: part, file: tag + "." + ext, mime: mime, recordedAt: stamp.toISOString(),
+                 camera: $("#camname").textContent, lines: used.map(function (t) { return { i: t.i, id: t.id, start: +t.start.toFixed(2), end: +t.end.toFixed(2) }; }),
+                 allTakes: takes.length };
+    if (!used.length) { msg("저장할 줄이 없어서 파일을 만들지 않았어요."); reset(); return; }
+    download(new Blob(chunks, { type: mime || "video/webm" }), tag + "." + ext);
+    setTimeout(function () { download(new Blob([JSON.stringify(meta, null, 1)], { type: "application/json" }), tag + "_줄시각.json"); }, 600);
+    msg("저장했어요: " + tag + "." + ext + " (" + used.length + "줄). " + (cur < S.lines.length ? "이어서 찍으려면 '녹화 시작'을 누르세요." : "모두 찍었어요!"));
+    part++; reset();
+  }
+  function reset() { rec = null; chunks = []; $("#start").disabled = false; $("#stop").disabled = true; $("#jump").disabled = false; $("#jump").value = Math.min(cur, S.lines.length - 1); }
+  function download(blob, name) {
+    var a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
+  }
+  document.addEventListener("keydown", function (e) {
+    if (!S || $("#setup").style.display !== "none") return;
+    if (e.target.tagName === "SELECT") return;
+    if (e.code === "Space") { e.preventDefault(); next(); }
+    else if (e.key === "r" || e.key === "R" || e.key === "ㄱ") { e.preventDefault(); retakeThis(); }
+    else if (e.key === "Backspace") { e.preventDefault(); back(); }
+    else if (e.key === "Escape") { e.preventDefault(); stop(); }
+  });
+  window.addEventListener("beforeunload", function (e) { if (rec) { e.preventDefault(); e.returnValue = ""; } });
+})();
+</script>
+</body></html>
