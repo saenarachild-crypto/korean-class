@@ -551,3 +551,18 @@ ol.ex{margin:6px 0 4px 20px}ol.ex li{margin:2px 0}ol.ex li.a{color:#137333;font-
 .qz.fix{border:2px solid #0071e3}
 .autobox{padding:10px 12px;border-radius:12px;background:#f5f8ff;margin-bottom:12px}
 .wdet summary{cursor:pointer;list-style:revert}
+/* 단순화: 선생님 오늘·더보기, 학생 하위 전환 */
+.more-chips{display:flex;flex-wrap:wrap;gap:6px;margin:-8px 0 20px}
+.more-chips button,.subnav button{border:1px solid var(--line);background:#fff;border-radius:999px;padding:6px 12px;font-size:13px;font-weight:600;color:var(--ink-2)}
+.more-chips button[aria-pressed="true"],.subnav button[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:#fff}
+.more-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px}
+.more-card{border:1px solid var(--line);background:#fff;border-radius:14px;padding:18px 16px;text-align:left;font-size:15px}
+.more-card:hover{border-color:var(--ink)}
+.up-card{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:8px}
+.todo-row{display:flex;align-items:center;gap:12px;width:100%;border:1px solid var(--line);background:#fff;border-radius:14px;padding:14px 16px;text-align:left;font-size:15px}
+.todo-row span:first-child{flex:1}
+.todo-row b{font-size:16px}
+.todo-row .go{font-size:13px;color:var(--primary);font-weight:600;white-space:nowrap}
+.todo-row:hover{border-color:var(--ink)}
+.subnav{display:flex;gap:6px;margin:0 0 18px}
+@media (max-width:720px){.subnav{margin-top:18px}}

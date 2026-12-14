@@ -315,9 +315,18 @@
     if (!U.inApp()) return "";
     var url = location.href, kakao = /KAKAOTALK/i.test(navigator.userAgent);
     var ext = kakao ? "kakaotalk://web/openExternal?url=" + encodeURIComponent(url) : "";
-    return '<div class="card" style="margin-top:16px;border-color:var(--tertiary)"><b>앱 안 브라우저에서는 구글 로그인이 안 돼요</b>' +
-      '<p class="small muted" style="margin-top:6px">사파리나 크롬으로 열어 주세요. 카카오톡이면 오른쪽 아래 ⋯ 메뉴 → \'다른 브라우저로 열기\'를 누르면 돼요.</p>' +
+    return '<div class="card" style="margin-top:16px;border-color:var(--tertiary)"><b>사파리·크롬에서 열어야 로그인돼요</b>' +
+      '<p class="small muted" style="margin-top:6px">' + (kakao ? '아래 버튼을 누르세요. 안 되면 오른쪽 아래 ⋯ → \'다른 브라우저로 열기\'.' : '오른쪽 위나 아래의 ⋯ 메뉴에서 \'브라우저로 열기\'를 누르세요.') + '</p>' +
       (ext ? '<a class="btn primary" style="width:100%;margin-top:10px" href="' + ext + '">사파리·크롬으로 열기</a>' : "") + '</div>';
+  };
+  // 카톡·인스타 같은 앱 안 브라우저면 사파리·크롬으로 바로 넘긴다 (한 번만 시도)
+  U.escapeInApp = function () {
+    if (!U.inApp()) return false;
+    try { if (sessionStorage.getItem("khs-esc")) return false; sessionStorage.setItem("khs-esc", "1"); } catch (e) { /* 무시 */ }
+    var ua = navigator.userAgent || "", url = location.href;
+    if (/KAKAOTALK/i.test(ua)) { location.href = "kakaotalk://web/openExternal?url=" + encodeURIComponent(url); return true; }
+    if (/Android/i.test(ua)) { location.href = "intent://" + url.replace(/^https?:\/\//, "") + "#Intent;scheme=https;package=com.android.chrome;end"; return true; }
+    return false;
   };
   window.onerror = function (msg) {
     var b = document.getElementById("errbar");

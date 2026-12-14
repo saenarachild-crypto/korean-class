@@ -2,7 +2,7 @@
 (function () {
   var S = KHS.store, U = KHS.u, $ = U.$, esc = U.esc;
   var me = null, classes = [], students = [], assignments = [], allSubs = [];
-  var tab = "status", selAid = null, editId = null, repClass = null, repWeek = null;
+  var tab = "today", selAid = null, editId = null, repClass = null, repWeek = null;
   var lectures = [], materials = [], views = [], questions = [], faq = [], messages = [], threads = [];
   var learnEdit = null, qFilter = "open", talkUid = null, openLec = null, notices = [], nEdit = null;
   var REMIND_DEFAULT = "(이름), (과제명) 미제출이다. 얼른 해서 내라. 밀리면 끝이 없다.";
@@ -53,14 +53,51 @@
     var pend = students.filter(function (s) { return s.status === "pending"; }).length;
     root.innerHTML = '<header class="topbar"><div class="wrap"><a class="brand" href="index.html">' + U.mark() + '김현석 국어<small>선생님</small></a><span class="sp"></span>' +
       '<a class="btn small" href="' + (S.mode === "firebase" ? "app.html?preview=1" : "app.html") + '">학생 화면' + (S.mode === "firebase" ? " 미리보기" : "") + '</a><button class="btn small" id="out">로그아웃</button></div></header>' +
-      '<main class="wrap"><div class="tabs" role="tablist">' + tb("status", "제출 현황") + tb("assign", "과제") + tb("learn", "강의·자료") + tb("news", "공지") + tb("qna", "질문" + (openQ() ? " " + openQ() : "")) +
-      tb("talk", "상담" + (unreadThreads().length ? " " + unreadThreads().length : "")) + tb("students", "학생" + (pend ? " · 승인 대기 " + pend : "")) + tb("attend", "출결") + tb("lessons", "오프라인 수업") + tb("report", "학부모 리포트") + tb("data", "데이터") + '</div>' + body + '</main>';
+      '<main class="wrap"><div class="tabs" role="tablist">' + tb("today", "오늘" + (todayCount() ? " " + todayCount() : "")) + tb("status", "과제 현황") + tb("students", "학생" + (pend ? " " + pend : "")) +
+      '<button role="tab" data-t="more" aria-selected="' + (tab === "more" || isMore(tab)) + '">더보기</button></div>' + (isMore(tab) ? moreChips() : "") + body + '</main>';
     $("#out").onclick = function () { S.signOut(); };
-    U.$$(".tabs button").forEach(function (b) { b.onclick = function () { tab = b.getAttribute("data-t"); editId = null; learnEdit = null; nEdit = null; lesEdit = null; offEdit = null; bankView = null; render(); }; });
+    U.$$(".tabs button, .more-chips button").forEach(function (b) { b.onclick = function () { tab = b.getAttribute("data-t"); editId = null; learnEdit = null; nEdit = null; lesEdit = null; offEdit = null; bankView = null; render(); }; });
   }
   function openQ() { return questions.filter(function (q) { return q.status === "open"; }).length; }
   function unreadThreads() { return threads.filter(function (t) { return t.lastFrom === "student" && (!t.teacherReadAt || t.teacherReadAt < t.lastAt); }); }
   function stu(uid) { for (var i = 0; i < students.length; i++) if (students[i].uid === uid) return students[i]; return { uid: uid, name: "(알 수 없음)", classIds: [] }; }
+  // 자주 안 쓰는 화면은 '더보기'로 접는다
+  var MORE = [["assign", "과제 만들기"], ["learn", "강의·자료"], ["news", "공지"], ["qna", "질문"], ["talk", "상담"], ["attend", "출결"], ["lessons", "오프라인 수업"], ["report", "학부모 리포트"], ["data", "데이터"]];
+  function isMore(t) { for (var i = 0; i < MORE.length; i++) if (MORE[i][0] === t) return true; return false; }
+  function moreLabel(t) {
+    if (t === "qna" && openQ()) return "질문 " + openQ();
+    if (t === "talk" && unreadThreads().length) return "상담 " + unreadThreads().length;
+    for (var i = 0; i < MORE.length; i++) if (MORE[i][0] === t) return MORE[i][1];
+    return t;
+  }
+  function moreChips() { return '<div class="more-chips">' + MORE.map(function (m) { return '<button data-t="' + m[0] + '" aria-pressed="' + (tab === m[0]) + '">' + esc(moreLabel(m[0])) + '</button>'; }).join("") + '</div>'; }
+  function todayCount() { return students.filter(function (s) { return s.status === "pending"; }).length + openQ() + unreadThreads().length; }
+  function renderMore() {
+    frame('<p class="small muted" style="margin-bottom:14px">자주 쓰지 않는 화면이에요. 평소에는 「오늘」만 보면 돼요.</p><div class="more-grid">' + MORE.map(function (m) {
+      return '<button class="more-card" data-t="' + m[0] + '"><b>' + esc(moreLabel(m[0])) + '</b></button>'; }).join("") + '</div>');
+    U.$$(".more-card").forEach(function (b) { b.onclick = function () { tab = b.getAttribute("data-t"); render(); window.scrollTo(0, 0); }; });
+  }
+  /* ---------- 오늘: 선생님이 할 일만 ---------- */
+  function renderToday() {
+    var pend = students.filter(function (s) { return s.status === "pending"; }).length, oq = openQ(), ut = unreadThreads().length;
+    var now = new Date(), cur = null;
+    assignments.forEach(function (a) { var d = new Date(a.due); if (d >= new Date(now - 2 * 86400000) && (!cur || d < new Date(cur.due))) cur = a; });
+    var tg = cur ? targets(cur) : [], late = cur ? tg.filter(function (st) { return U.subState(cur, sub(cur.id, st.uid)) !== "done"; }) : [];
+    function row(label, val, go, btn) { return '<button class="todo-row" data-go="' + go + '"><span>' + esc(label) + '</span><b>' + esc(val) + '</b><span class="go">' + (btn || "열기") + ' ›</span></button>'; }
+    var rows = "";
+    if (pend) rows += row("가입을 기다리는 학생", pend + "명", "students", "승인하기");
+    if (oq) rows += row("답할 질문", oq + "개", "qna", "답하기");
+    if (ut) rows += row("읽을 상담", ut + "건", "talk", "읽기");
+    if (cur && late.length) rows += row(cur.title + " 안 낸 학생", late.length + " / " + tg.length + "명", "status", "카톡 문구");
+    var h = '<div class="card up-card"><div style="flex:1"><b style="font-size:1.05rem">이번 주 자료 올리기</b><p class="small muted" style="margin-top:4px">월요일 녹음이 끝나면 묶음 파일과 영상만 고르면 돼요. 강의·과제·공지가 한 번에 올라가요.</p></div>' +
+      '<button class="btn primary" id="goWeek">올리기</button></div>';
+    h += '<h2 class="sec-title">오늘 챙길 일</h2>' + (rows ? '<div class="list">' + rows + '</div>' : '<div class="empty">지금 챙길 일이 없어요. 학생들은 자동 점검과 보충으로 관리되고 있어요.</div>');
+    h += watchHtml();
+    frame(h);
+    bindWatch();
+    $("#goWeek").onclick = function () { tab = "learn"; bankView = "week"; render(); window.scrollTo(0, 0); };
+    U.$$("[data-go]").forEach(function (b) { b.onclick = function () { tab = b.getAttribute("data-go"); if (tab === "status" && cur) selAid = cur.id; render(); window.scrollTo(0, 0); }; });
+  }
   function tb(t, l) { return '<button role="tab" data-t="' + t + '" aria-selected="' + (tab === t) + '">' + l + '</button>'; }
   // 초대 코드 → 반 연결표(joins). 학생은 코드를 알아야만 반을 찾을 수 있다
   var joinsDone = false;
@@ -86,6 +123,8 @@
       $("#mkc").onclick = function () { Promise.all(DEFAULT_CLASSES.map(function (c) { return S.saveClass(c); })).then(loadAll).then(render); };
       return;
     }
+    if (tab === "today") return renderToday();
+    if (tab === "more") return renderMore();
     if (tab === "status") return renderStatus();
     if (tab === "assign") return renderAssign();
     if (tab === "students") return renderStudents();
@@ -552,7 +591,7 @@
     if (editId !== null) return renderForm();
     var rows = assignments.map(function (a) {
       var tg = targets(a), done = tg.filter(function (st) { return U.subState(a, sub(a.id, st.uid)) === "done"; }).length;
-      return '<tr><td><span class="tag">' + U.typeLabel[a.type] + '</span>' + esc(a.title) + '</td><td>' + esc(a.classIds.map(function (c) { return cls(c).name; }).join(", ")) + '</td><td>' + U.fmtDate(a.due, true) + '</td><td class="num">' + done + '/' + tg.length + '</td>' +
+      return '<tr><td><span class="tag">' + U.typeLabel[a.type] + '</span>' + esc(a.title) + (a.openAt && new Date(a.openAt) > new Date() ? ' <span class="pill progress">' + U.fmtDate(a.openAt, true) + ' 열림</span>' : '') + '</td><td>' + esc(a.classIds.map(function (c) { return cls(c).name; }).join(", ")) + '</td><td>' + U.fmtDate(a.due, true) + '</td><td class="num">' + done + '/' + tg.length + '</td>' +
         '<td style="white-space:nowrap">' + (a.type === "omr" || a.type === "yaksul" ? '<button class="btn small" data-qr="' + a.id + '">QR</button> ' : '') + '<button class="btn small" data-ashare="' + a.id + '">카톡</button> <button class="btn small" data-edit="' + a.id + '">수정</button></td></tr>';
     }).join("");
     if (bankView === "omr") return renderBankOmr();
@@ -629,7 +668,8 @@
       '<div class="field"><label>반 <span class="req">*</span></label><div class="checks">' + classes.map(function (c) {
         return '<label><input type="checkbox" class="f-cls" value="' + c.id + '"' + (a.classIds.indexOf(c.id) >= 0 ? " checked" : "") + '> ' + esc(c.name) + '</label>';
       }).join("") + '</div></div>' +
-      '<div class="field"><label for="f-due">마감</label><input type="datetime-local" id="f-due" value="' + toLocalInput(a.due) + '"></div>' +
+      '<div class="grid2"><div class="field"><label for="f-open">학생에게 열리는 때 (비우면 바로)</label><input type="datetime-local" id="f-open" value="' + toLocalInput(a.openAt) + '"></div>' +
+      '<div class="field"><label for="f-due">마감</label><input type="datetime-local" id="f-due" value="' + toLocalInput(a.due) + '"></div></div>' +
       '<div id="omr-fields"><div class="field"><label for="f-key">정답 <span class="req">*</span></label><span class="hint">번호 순서대로 1~5를 띄어 쓰거나 붙여 쓰세요. 예: 3142523145</span>' +
       '<input type="text" id="f-key" value="' + esc(a.items.map(function (i) { return i.answer; }).join("")) + '"></div>' +
       '<div class="field"><label for="f-area">영역 구분</label><span class="hint">예: 독서:1-17, 문학:18-34 (비우면 구분 없음)</span><input type="text" id="f-area" value="' + esc(a.items.length ? areasText(a.items) : "") + '"></div>' +
@@ -692,6 +732,7 @@
         if (a.selfPlan) na.selfPlan = a.selfPlan;
         na.maxAttempts = +$("#f-max").value || 3; na.cooldownMin = +$("#f-cool").value || 0; na.selfRequired = $("#f-self").checked;
         na.timeLimit = +$("#f-time").value || 0;
+        na.openAt = $("#f-open") && $("#f-open").value ? new Date($("#f-open").value).toISOString() : null;
         na.readings = $("#f-read").value.split("\n").map(function (line) { var p = line.split("|"); return p.length > 1 ? { qRange: p[0].trim(), title: p.slice(1).join("|").trim() } : (line.trim() ? { qRange: "", title: line.trim() } : null); }).filter(Boolean);
         var o1 = $("#f-opt1").value.replace(/[^1-5]/g, ""), o2 = $("#f-opt2").value.replace(/[^1-5]/g, "");
         if (o1 || o2) {
@@ -828,6 +869,8 @@
      과제·강의(요일별 공개)·공지·자료를 한 번에 올린다. */
   var wk = null;
   function addDays(d, n) { var x = new Date(d.getTime()); x.setDate(x.getDate() + n); return x; }
+  function wkAssigns(b) { return (b.assignments || []).concat(b.assignment ? [b.assignment] : []); }
+  function atDay(start, day, hm) { var d = addDays(start, day - 1), p = String(hm || "00:00").split(":"); d.setHours(+p[0] || 0, +p[1] || 0, 0, 0); return d; }
   function ymdLocal(d) { return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2); }
   function renderWeek() {
     var b = wk && wk.bundle, files = (wk && wk.files) || {};
@@ -844,8 +887,12 @@
         var f = files[l.video];
         return '<tr><td class="num">' + l.day + '</td><td>' + (start ? U.fmtDate(addDays(start, l.day - 1).toISOString()) : "-") + '</td><td style="white-space:normal">' + esc(l.title) + '</td><td>' + (l.videoFile && /^lectures\//.test(l.videoFile) ? '<span class="pill done">올라가 있음</span>' : f ? '<span class="pill done">' + esc(f.name) + '</span>' : '<span class="pill none">' + esc(l.video || "") + ' 필요</span>') + '</td></tr>';
       }).join("") + '</tbody></table></div>';
-      h += '<p class="small" style="margin-top:10px">과제: ' + (b.assignment ? '<b>' + esc(b.assignment.title) + '</b> · ' + (b.assignment.items || []).length + '문항 · 마감 ' + (start && b.assignment.dueDay ? U.fmtDate(addDays(start, b.assignment.dueDay - 1).toISOString()) + ' 23:00' : '묶음 기준') : '없음') +
-        ' · 공지 ' + (b.notices || []).length + '개 · 자료 ' + (b.materials || []).length + '개</p>' +
+      var sched = wkAssigns(b).map(function (a) { return { k: "과제", t: a.title, o: a.openDay ? atDay(start || new Date(), a.openDay, a.openTime || "00:00") : null, d: atDay(start || new Date(), a.dueDay || 5, a.dueTime || "23:00") }; })
+        .concat((b.materials || []).map(function (m) { return { k: "자료", t: m.title, o: m.openDay ? atDay(start || new Date(), m.openDay, m.openTime || "00:00") : null, d: null }; }));
+      h += '<h3 style="margin-top:16px;font-size:1rem">과제·자료</h3><div class="tw"><table><thead><tr><th>종류</th><th>이름</th><th>열리는 때</th><th>마감</th></tr></thead><tbody>' + sched.map(function (x) {
+        return '<tr><td>' + x.k + '</td><td style="white-space:normal">' + esc(x.t) + '</td><td>' + (start ? (x.o ? U.fmtDate(x.o.toISOString(), true) : "바로") : "-") + '</td><td>' + (start && x.d ? U.fmtDate(x.d.toISOString(), true) : "") + '</td></tr>'; }).join("") +
+        '</tbody></table></div><p class="small muted">공지 ' + (b.notices || []).length + '개도 함께 올라가요.</p>';
+      h +=
         '<button class="btn primary" id="wkgo" style="margin-top:12px">올리기</button><p class="small" id="wkmsg" style="margin-top:8px"></p>';
     }
     h += '</div>';
@@ -895,10 +942,14 @@
         });
       });
       chain = chain.then(function () {
-        if (!b.assignment) return;
-        var a = JSON.parse(JSON.stringify(b.assignment)); if (!a.id) a.id = (b.id || "wk") + "-omr"; a.classIds = wk.classIds.slice();
-        var dd = addDays(start, (a.dueDay || 5) - 1); dd.setHours(23, 0, 0, 0); a.due = dd.toISOString(); delete a.dueDay;
-        msg.textContent = "과제 저장"; return S.saveAssignment(a);
+        var list = wkAssigns(b);
+        return Promise.all(list.map(function (a0, i) {
+          var a = JSON.parse(JSON.stringify(a0)); if (!a.id) a.id = (b.id || "wk") + (i ? "-a" + (i + 1) : "-omr"); a.classIds = wk.classIds.slice();
+          a.due = atDay(start, a.dueDay || 5, a.dueTime || "23:00").toISOString();
+          a.openAt = a.openDay ? atDay(start, a.openDay, a.openTime || "00:00").toISOString() : null;
+          ["dueDay", "dueTime", "openDay", "openTime"].forEach(function (k) { delete a[k]; });
+          msg.textContent = "과제 저장"; return S.saveAssignment(a);
+        }));
       }).then(function () {
         return Promise.all((b.notices || []).map(function (n0) {
           var n = JSON.parse(JSON.stringify(n0)); if (!n.id) n.id = (b.id || "wk") + "-n" + (b.notices.indexOf(n0) + 1); n.classIds = wk.classIds.slice(); n.at = new Date().toISOString();
@@ -906,7 +957,8 @@
           return S.saveNotice(n);
         }));
       }).then(function () {
-        return Promise.all((b.materials || []).map(function (m0) { var m = JSON.parse(JSON.stringify(m0)); if (!m.id) m.id = (b.id || "wk") + "-m" + (b.materials.indexOf(m0) + 1); m.classIds = wk.classIds.slice(); m.at = new Date().toISOString(); return S.saveMaterial(m); }));
+        return Promise.all((b.materials || []).map(function (m0) { var m = JSON.parse(JSON.stringify(m0)); if (!m.id) m.id = (b.id || "wk") + "-m" + (b.materials.indexOf(m0) + 1); m.classIds = wk.classIds.slice(); m.at = new Date().toISOString();
+          m.openAt = m.openDay ? atDay(start, m.openDay, m.openTime || "00:00").toISOString() : (m.openAt || null); delete m.openDay; delete m.openTime; return S.saveMaterial(m); }));
       }).then(function () {
         U.toast("이번 주 자료를 모두 올렸어요"); bankView = null; wk = null; return loadAll();
       }).then(render, function (err) { btn.disabled = false; msg.textContent = "중간에 멈췄어요: " + ((err && err.message) || "연결을 확인해 주세요") + " · 다시 누르면 이어서 올려요"; });
@@ -981,6 +1033,7 @@
       '<div class="field"><label for="l-ch">목차</label><span class="hint">한 줄에 하나: 05:30 화자와 정서 — 학생이 눌러서 그 장면으로 이동해요</span><textarea id="l-ch" placeholder="00:00 도입&#10;05:30 화자와 정서&#10;18:20 기출 적용">' + esc(o.chapters || "") + '</textarea></div>' +
       '<div class="field"><label for="l-files">함께 볼 자료</label><span class="hint">한 줄에 하나: 이름 | 주소</span><textarea id="l-files">' + esc((o.files || []).map(function (f) { return f.name + " | " + f.url; }).join("\n")) + '</textarea></div>';
     else h += '<div class="field"><label for="l-url">파일 링크 <span class="req">*</span></label><span class="hint">구글 드라이브 파일 → 공유 → \'링크가 있는 모든 사용자\' 보기 권한 → 링크 복사</span><input type="url" id="l-url" value="' + esc(o.url) + '"></div>' +
+      '<div class="field"><label for="m-open">학생에게 열리는 때 (비우면 바로)</label><span class="hint">수업 교재는 보통 수업 전날로</span><input type="datetime-local" id="m-open" value="' + toLocalInput(o.openAt) + '"></div>' +
       '<div class="checks"><label><input type="checkbox" id="l-pub"' + (o.public ? " checked" : "") + '> 홈페이지 자료실에도 공개 (로그인 안 한 사람도 봐요)</label></div>';
     h += '<div class="field"><label for="l-note">학생에게 보일 안내</label><textarea id="l-note">' + esc(o.note || "") + '</textarea></div>' +
       '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button class="btn primary" id="l-save">저장</button><button class="btn" id="l-cancel">취소</button>' +
@@ -1048,6 +1101,7 @@
         n.url = $("#l-url").value.trim(); if (!n.url) return U.toast("파일 링크를 붙여 넣어 주세요");
         n.public = $("#l-pub").checked;
       }
+      if (!isL) n.openAt = $("#m-open").value ? new Date($("#m-open").value).toISOString() : null;
       (isL ? S.saveLecture(n) : S.saveMaterial(n)).then(function () { U.toast("저장했어요"); learnEdit = null; return loadAll(); }).then(render);
     };
   }
@@ -1395,7 +1449,7 @@
     }
     function byUid(uid) { for (var i = 0; i < students.length; i++) if (students[i].uid === uid) return students[i]; return null; }
     function inviteText(c) {
-      return "[김현석 국어] " + c.name + " 초대\n\n아래 링크를 사파리나 크롬에서 열고 구글 계정으로 로그인하세요.\n" + base + "app.html?code=" + (c.code || "") + "\n\n초대 코드: " + (c.code || "") + " (자동으로 채워져요)\n이름 쓰고 동의하면 바로 과제와 강의가 열려요.\n\n카톡에서 열면 로그인이 안 돼요. ⋯ 메뉴 → 다른 브라우저로 열기\n처음 쓰는 법: " + base + "help.html";
+      return "[김현석 국어] " + c.name + " 초대\n\n아래 링크를 누르고 '구글로 시작하기' → 이름 확인 → 끝!\n" + base + "app.html?code=" + (c.code || "") + "\n\n카톡에서 누르면 사파리·크롬으로 넘어가요. 안 넘어가면 ⋯ → 다른 브라우저로 열기\n(초대 코드: " + (c.code || "") + ")";
     }
     U.$$("[data-inv]").forEach(function (el) {
       var c = cls(el.getAttribute("data-inv"));
@@ -1533,7 +1587,7 @@
 
   /* ---------- 시작 ---------- */
   function renderLogin() {
-    var h = '<div class="login">' + U.compo() + '<h1>선생님 화면</h1><p class="lead">제출 현황 · 과제 · 강의·자료 · 질문 · 상담 · 데이터</p><div class="card">';
+    var h = '<div class="login">' + U.compo() + '<h1>선생님 화면</h1><p class="lead">오늘 챙길 일 · 과제 현황 · 학생</p><div class="card">';
     h += S.mode === "firebase" ? '<button class="btn primary" style="width:100%" id="g">구글 계정으로 로그인</button>' + U.inAppNotice() :
       '<p><b>데모 모드</b> · 예시 데이터로 선생님 화면을 봅니다.</p><button class="btn primary" style="width:100%;margin-top:10px" id="d">선생님으로 들어가기</button>';
     h += '</div></div>';

@@ -1,9 +1,10 @@
 /* 학생 화면 */
 (function () {
   var S = KHS.store, U = KHS.u, $ = U.$, esc = U.esc;
-  var me = null, classes = [], assignments = [], subs = {}, tab = "todo";
+  var me = null, classes = [], assignments = [], upcoming = [], subs = {}, tab = "todo";
   var lectures = [], materials = [], views = {}, myQs = [], faq = [], msgs = [], thread = null, notices = [], nsAuto = false;
   var root = $("#root");
+  if (S.mode === "firebase") U.escapeInApp();
 
   function classNames(ids) {
     return (ids || []).map(function (id) { for (var i = 0; i < classes.length; i++) if (classes[i].id === id) return classes[i].name; return id; }).join(", ");
@@ -11,10 +12,11 @@
 
   /* ---------- 로그인 ---------- */
   function renderLogin() {
-    var h = '<div class="login">' + U.compo() + '<h1>김현석 국어</h1><p class="lead">과제 제출 · 채점 · 강의 · 자료</p>';
+    var invited = !!savedCode();
+    var h = '<div class="login">' + U.compo() + '<h1>' + (invited ? '초대받았어요' : '김현석 국어') + '</h1><p class="lead">' + (invited ? '구글 계정으로 시작하면 바로 수업에 들어가요.' : '과제 · 강의 · 질문') + '</p>';
     if (S.mode === "firebase") {
-      h += U.inAppNotice() + '<div class="card" style="margin-top:16px"><button class="btn primary" style="width:100%" id="g">구글 계정으로 로그인</button>' +
-        '<p class="small muted" style="margin-top:10px">처음이면 로그인한 뒤 초대 코드를 넣으면 바로 시작해요.</p></div>';
+      h += U.inAppNotice() + '<div class="card" style="margin-top:16px"><button class="btn primary" style="width:100%;min-height:52px;font-size:17px" id="g">구글로 시작하기</button>' +
+        (invited ? '' : '<p class="small muted" style="margin-top:10px">처음이면 선생님이 보낸 초대 링크로 들어오세요.</p>') + '</div>';
     } else {
       h += '<div class="card demo-box"><p class="small muted">데모 · 예시 데이터로 둘러봐요</p><div id="demo-list" style="margin-top:14px"></div>' +
         '<div class="demo-links"><button type="button" class="alink" id="demo-new">새 학생으로 가입해 보기</button><a class="alink" href="teacher.html">선생님 화면 보기</a></div></div>';
@@ -37,20 +39,21 @@
   }
   var CONSENT = "학습 관리를 위해 이름, 구글 계정 이메일, 학부모 연락처(선택), 과제·채점·시청·질문·상담 기록을 모아 씁니다. " +
     "이 기록은 김현석 국어 수업 운영과 학습 분석에만 쓰고 다른 곳에 주지 않습니다. 수강을 그만두고 요청하면 지웁니다.";
+  function consentNote() {
+    return '<p class="small muted" style="margin-top:14px">아래 버튼을 누르면 학습 관리를 위한 개인정보 수집·이용에 동의하게 돼요.</p>' +
+      '<details style="margin-top:4px"><summary class="small muted" style="cursor:pointer">무엇을 모으나요?</summary><p class="small muted" style="margin-top:6px">' + CONSENT + ' <a href="privacy.html" target="_blank">처리방침 전문</a></p></details>';
+  }
   function consentHtml() {
-    return '<div class="card" id="cbox" style="margin-top:16px"><h3 style="font-size:1.05rem">개인정보 수집·이용 동의</h3><p class="small muted" style="margin-top:8px">' + CONSENT + ' <a href="privacy.html" target="_blank">처리방침 전문</a></p>' +
-      '<div class="field"><label for="rn">이름 (실명) <span class="req">*</span></label><input type="text" id="rn" value="' + esc(me.name || "") + '"></div>' +
-      '<div class="field"><label for="pp">학부모 연락처 (선택)</label><span class="hint">주간 학습 리포트를 받을 번호예요.</span><input type="tel" id="pp" value="' + esc(me.parentPhone || "") + '" placeholder="010-0000-0000"></div>' +
-      '<div class="checks"><label><input type="checkbox" id="agree"> 위 내용에 동의합니다</label></div>' +
-      '<button class="btn primary" id="cok" style="width:100%;margin-top:14px">동의하고 계속</button></div>';
+    return '<div class="card" id="cbox" style="margin-top:16px">' +
+      '<div class="field"><label for="rn">이름 (실명)</label><input type="text" id="rn" value="' + esc(me.name || "") + '" autocomplete="name"></div>' + consentNote() +
+      '<button class="btn primary" id="cok" style="width:100%;min-height:52px;font-size:17px;margin-top:14px">동의하고 계속</button></div>';
   }
   function bindConsent(next) {
     $("#cok").onclick = function () {
       var rn = $("#rn").value.trim();
       if (rn.length < 2) return U.toast("실명을 써 주세요");
-      if (!$("#agree").checked) return U.toast("동의에 체크해 주세요");
-      var f = { consentAt: new Date().toISOString(), parentPhone: $("#pp").value.trim(), name: rn };
-      S.updateMe(me.uid, f).then(function () { me.consentAt = f.consentAt; me.parentPhone = f.parentPhone; me.name = rn; next(); }, function (e) { U.toast("저장 실패: " + e.message); });
+      var f = { consentAt: new Date().toISOString(), name: rn };
+      S.updateMe(me.uid, f).then(function () { me.consentAt = f.consentAt; me.name = rn; next(); }, function (e) { U.toast("저장 실패: " + e.message); });
     };
   }
   // 초대 링크(app.html?code=XXXX)로 들어오면 코드를 기억해 두었다가 채워 준다
@@ -58,28 +61,27 @@
   (function () { var m = /[?&]code=([A-Za-z0-9]{4,8})/.exec(location.search); if (m) try { localStorage.setItem("khs-join-code", m[1].toUpperCase()); } catch (e) { /* 무시 */ } })();
   /* 처음 가입: 코드·이름·동의를 한 화면에서 → 맞으면 바로 시작 */
   function renderJoin() {
-    var h = '<div class="login">' + U.compo() + '<h1>처음 오셨네요</h1><p class="lead">선생님께 받은 초대 코드를 넣으면 바로 시작해요.</p>' +
+    var code = savedCode();
+    var codeField = '<div class="field"><label for="icode">초대 코드</label><input type="text" id="icode" maxlength="8" autocapitalize="characters" autocomplete="off" placeholder="예: KA27" value="' + esc(code) + '" style="text-transform:uppercase;letter-spacing:.25em;font-size:1.3rem;font-weight:700"></div>';
+    var h = '<div class="login">' + U.compo() + '<h1>' + (code ? '거의 다 됐어요' : '처음 오셨네요') + '</h1><p class="lead">' + (code ? '이름만 확인하면 시작해요.' : '선생님께 받은 초대 코드를 넣어 주세요.') + '</p>' +
       '<div class="card" style="margin-top:16px">' +
-      '<div class="field"><label for="icode">초대 코드 <span class="req">*</span></label><input type="text" id="icode" maxlength="8" autocapitalize="characters" autocomplete="off" placeholder="예: KA27" value="' + esc(savedCode()) + '" style="text-transform:uppercase;letter-spacing:.25em;font-size:1.3rem;font-weight:700"></div>' +
-      '<div class="field"><label for="rn">이름 (실명) <span class="req">*</span></label><input type="text" id="rn" value="' + esc(me.name || "") + '"></div>' +
-      '<div class="field"><label for="pp">학부모 연락처 (선택)</label><span class="hint">주간 학습 리포트를 받을 번호예요.</span><input type="tel" id="pp" value="' + esc(me.parentPhone || "") + '" placeholder="010-0000-0000"></div>' +
-      '<div class="checks"><label><input type="checkbox" id="agree"> 개인정보 수집·이용에 동의합니다</label></div>' +
-      '<details style="margin-top:6px"><summary class="small muted" style="cursor:pointer">무엇을 모으나요?</summary><p class="small muted" style="margin-top:6px">' + CONSENT + ' <a href="privacy.html" target="_blank">처리방침 전문</a></p></details>' +
-      '<button class="btn primary" id="jok" style="width:100%;margin-top:14px">시작하기</button></div>' +
-      '<p class="small muted" style="text-align:center;margin-top:14px">' + esc(me.email || "") + ' 로 로그인됨 · <a href="#" id="out">다른 계정으로</a></p></div>';
+      (code ? '<p class="small muted" id="codeline" style="margin-bottom:12px">초대 코드 <b>' + esc(code) + '</b> 확인됨 · <a href="#" id="chcode">다른 코드</a></p><input type="hidden" id="icode" value="' + esc(code) + '">' : codeField) +
+      '<div class="field"><label for="rn">이름 (실명)</label><input type="text" id="rn" value="' + esc(me.name || "") + '" autocomplete="name"></div>' + consentNote() +
+      '<button class="btn primary" id="jok" style="width:100%;min-height:52px;font-size:17px;margin-top:14px">동의하고 시작하기</button></div>' +
+      '<p class="small muted" style="text-align:center;margin-top:14px">' + esc(me.email || "") + ' · <a href="#" id="out">다른 계정으로</a></p></div>';
     root.innerHTML = h;
     $("#out").onclick = function (e) { e.preventDefault(); S.signOut(); };
+    if ($("#chcode")) $("#chcode").onclick = function (e) { e.preventDefault(); var hid = $("#icode"); hid.parentNode.removeChild(hid); $("#codeline").outerHTML = codeField; $("#icode").value = ""; $("#icode").focus(); };
     $("#jok").onclick = function () {
       var btn = this, v = $("#icode").value.replace(/\s/g, "").toUpperCase(), rn = $("#rn").value.trim();
       if (v.length < 4) return U.toast("초대 코드를 넣어 주세요");
       if (rn.length < 2) return U.toast("실명을 써 주세요");
-      if (!$("#agree").checked) return U.toast("개인정보 동의에 체크해 주세요");
       btn.disabled = true; btn.textContent = "확인 중…";
       S.getJoin(v).then(function (j) {
         if (!j) throw new Error("코드가 맞지 않아요. 선생님께 받은 코드를 다시 확인해 주세요");
-        var f = { name: rn, parentPhone: $("#pp").value.trim(), consentAt: new Date().toISOString(), status: "active", classIds: [j.classId], joinCode: v, joinedAt: new Date().toISOString() };
+        var f = { name: rn, consentAt: new Date().toISOString(), status: "active", classIds: [j.classId], joinCode: v, joinedAt: new Date().toISOString() };
         return S.updateMe(me.uid, f).then(function () { for (var k in f) me[k] = f[k]; try { localStorage.removeItem("khs-join-code"); } catch (e) { /* 무시 */ } U.toast(j.name + "에 들어왔어요"); enter(); });
-      }).catch(function (e) { btn.disabled = false; btn.textContent = "시작하기"; U.toast(e.message.indexOf("permission") >= 0 ? "저장하지 못했어요. 잠시 뒤 다시 눌러 주세요" : e.message); });
+      }).catch(function (e) { btn.disabled = false; btn.textContent = "동의하고 시작하기"; U.toast(e.message.indexOf("permission") >= 0 ? "저장하지 못했어요. 잠시 뒤 다시 눌러 주세요" : e.message); });
     };
   }
   function renderConsentGate(next) {
@@ -91,7 +93,7 @@
   function openDeep() {
     var d = deep; deep = {};
     if (d.a && assignments.some(function (x) { return x.id === d.a; })) return openTask(d.a);
-    if (d.a) U.toast("아직 열리지 않은 과제예요. 선생님이 과제를 내면 이 QR로 바로 열려요");
+    if (d.a) { var up = upcoming.filter(function (x) { return x.id === d.a; })[0]; U.toast(up ? U.fmtDate(up.openAt, true) + "에 열려요" : "아직 열리지 않은 과제예요. 선생님이 과제를 내면 이 QR로 바로 열려요"); }
     if (d.l) { var lm = null; lectures.forEach(function (x) { if (x.id === d.l || x.slug === d.l) lm = x; }); if (lm) return openLecture(lm.id); U.toast("아직 열리지 않은 강의예요. 선생님이 강의를 올리면 이 QR로 바로 열려요"); }
     if (d.m) { tab = "learn"; renderMain(); var el = document.querySelector('[data-mid="' + d.m + '"]'); if (el) { el.scrollIntoView(); el.classList.add("hl"); } return; }
     if (d.n) { var i = -1; notices.forEach(function (x, j) { if (x.id === d.n) i = j; }); if (i >= 0) KHS.notices.play(notices, i, { onSeen: nsMark }); }
@@ -114,7 +116,11 @@
       S.listMyViews(me.uid), S.listMyQuestions(me.uid), S.listFaq(me.classIds), S.listMessages(me.uid), S.getThread(me.uid),
       S.listNotices(me.classIds).catch(function () { return []; })]).then(function (r) {
       notices = KHS.notices.active(r[9]);
-      assignments = r[0].sort(function (a, b) { return new Date(a.due) - new Date(b.due); });
+      var nowT = Date.now();
+      // 미리 올려 둔 과제·자료는 열리는 때가 되면 보인다
+      upcoming = r[0].filter(function (a) { return a.openAt && new Date(a.openAt).getTime() > nowT; }).sort(function (a, b) { return new Date(a.openAt) - new Date(b.openAt); });
+      assignments = r[0].filter(function (a) { return !a.openAt || new Date(a.openAt).getTime() <= nowT; }).sort(function (a, b) { return new Date(a.due) - new Date(b.due); });
+      r[3] = r[3].filter(function (m) { return !m.openAt || new Date(m.openAt).getTime() <= nowT; });
       subs = {}; r[1].forEach(function (s) { subs[s.aid] = s; });
       var nowMs = Date.now();
       lectures = r[2].filter(function (l) { return !l.openAt || new Date(l.openAt).getTime() <= nowMs; })
@@ -184,8 +190,10 @@
       if (notices.length) body = '<div id="nsrings"></div>' + body;
       var lecTodo = lectures.filter(function (l) { if (todayLec.indexOf(l) >= 0) return false; var k = lecStage(l, views["lec_" + l.id]).k; return k === "progress" || k === "quiz" || k === "review" || (k === "none" && l.dueAt && new Date(l.dueAt) < now); });
       if (lecTodo.length) body += '<h2 class="sec-title">강의 할 일</h2><div class="list">' + lecTodo.map(lecCard).join("") + '</div>';
+      var soon = upcoming.filter(function (a) { return new Date(a.openAt) - now < 7 * 86400000; });
+      if (soon.length) body += '<h2 class="sec-title">곧 열려요</h2><div class="list">' + soon.map(function (a) {
+        return '<div class="task" style="opacity:.75;cursor:default"><h3><span class="tag">' + U.typeLabel[a.type] + '</span>' + esc(a.title) + '</h3><div class="meta">' + U.fmtDate(a.openAt, true) + ' 열림 · 마감 ' + U.fmtDate(a.due, true) + (a.timeLimit ? ' · ' + a.timeLimit + '분' : '') + '</div></div>'; }).join("") + '</div>';
       var fresh = lectures.filter(function (l) { return todayLec.indexOf(l) < 0 && lecTodo.indexOf(l) < 0 && !views["lec_" + l.id] && (now - new Date(l.openAt || l.at)) < 7 * 86400000; });
-      if (fresh.length) body += '<h2 class="sec-title">새로 올라온 강의</h2><div class="list">' + fresh.map(lecCard).join("") + '</div>';
       if (before.length) body += '<details style="margin-top:24px"><summary class="small muted" style="cursor:pointer">들어오기 전에 나간 과제 ' + before.length + '개 · 원하면 풀어 볼 수 있어요</summary><div class="list" style="margin-top:10px">' + before.map(taskCard).join("") + '</div></details>';
     } else if (tab === "learn") {
       body += renderLearn();
@@ -196,14 +204,14 @@
     } else {
       body += renderRecord(done) + analysis() + wrongNote() + lecWrongNote();
       body += '<h2 class="sec-title">끝낸 과제</h2>' + (done.length ? '<div class="list">' + done.map(taskCard).join("") + '</div>' : '<div class="empty">아직 끝낸 과제가 없어요.</div>');
+      if (!me.preview) body += '<div class="card" style="margin-top:24px"><b>학부모 연락처</b> <span class="small muted">선택 · 주간 학습 리포트를 받을 번호</span><div style="display:flex;gap:8px;margin-top:10px"><input type="tel" id="pp" value="' + esc(me.parentPhone || "") + '" placeholder="010-0000-0000" style="flex:1"><button class="btn small" id="ppsave">저장</button></div></div>';
     }
     var nt = todo.length + late.length, na = newAnswers(), nm = unreadTalk();
     root.innerHTML = topbar() + '<main class="wrap narrow"><div class="tabs" role="tablist">' +
-      tabBtn("todo", "할 일" + (nt ? " " + nt : "")) + tabBtn("learn", "강의·자료") + tabBtn("qna", "질문" + (na ? ' <i class="dot"></i>' : "")) +
-      tabBtn("talk", "상담" + (nm ? ' <i class="dot"></i>' : "")) + tabBtn("rec", "내 기록") +
-      '</div>' + body + '</main>';
+      tabBtn("todo", "오늘" + (nt ? " " + nt : "")) + tabBtn("learn", "공부함", tab === "learn" || tab === "rec") + tabBtn("qna", "선생님께" + (na || nm ? ' <i class="dot"></i>' : ""), tab === "qna" || tab === "talk") +
+      '</div>' + seg() + body + '</main>';
     bindTop();
-    U.$$(".tabs button").forEach(function (b) { b.onclick = function () { tab = b.getAttribute("data-t"); renderMain(); window.scrollTo(0, 0); }; });
+    U.$$(".tabs button, .subnav button").forEach(function (b) { b.onclick = function () { tab = b.getAttribute("data-t"); if (b.parentNode.classList.contains("tabs")) { if (tab === "learn" && lastSub.learn) tab = lastSub.learn; if (tab === "qna" && lastSub.qna) tab = lastSub.qna; } renderMain(); window.scrollTo(0, 0); }; });
     U.$$(".task[data-aid], .hc-next[data-aid]").forEach(function (b) { b.onclick = function () { openTask(b.getAttribute("data-aid")); }; });
     U.$$(".hc-next[data-lid]").forEach(function (b) { b.onclick = function () { openLecture(b.getAttribute("data-lid")); }; });
     bindWrongNote();
@@ -212,6 +220,7 @@
     if (tab === "learn") bindLearn();
     if (tab === "qna") bindQna();
     if (tab === "talk") bindTalk();
+    if ($("#ppsave")) $("#ppsave").onclick = function () { var v = $("#pp").value.trim(); S.updateMe(me.uid, { parentPhone: v }).then(function () { me.parentPhone = v; U.toast("저장했어요"); }, function (e) { U.toast("저장 실패: " + e.message); }); };
   }
 
   /* ---------- 이번 주 소식 ---------- */
@@ -868,7 +877,15 @@
     talk: '<path d="M4 5h16v10H9l-5 4z"/>',
     rec: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>'
   };
-  function tabBtn(t, label) { return '<button role="tab" data-t="' + t + '" aria-selected="' + (tab === t) + '"><svg viewBox="0 0 24 24" aria-hidden="true">' + ICON[t] + '</svg><span>' + label + '</span></button>'; }
+  // 탭은 셋(오늘·공부함·선생님께). 공부함 안에 강의·자료/내 기록, 선생님께 안에 질문/상담
+  var lastSub = {};
+  function seg() {
+    var g = tab === "learn" || tab === "rec" ? [["learn", "강의·자료"], ["rec", "내 기록"]] : tab === "qna" || tab === "talk" ? [["qna", "질문" + (newAnswers() ? " ●" : "")], ["talk", "상담" + (unreadTalk() ? " ●" : "")]] : null;
+    if (!g) return "";
+    lastSub[g[0][0]] = tab;
+    return '<div class="subnav">' + g.map(function (x) { return '<button data-t="' + x[0] + '" aria-pressed="' + (tab === x[0]) + '">' + x[1] + '</button>'; }).join("") + '</div>';
+  }
+  function tabBtn(t, label, sel) { return '<button role="tab" data-t="' + t + '" aria-selected="' + (sel != null ? sel : tab === t) + '"><svg viewBox="0 0 24 24" aria-hidden="true">' + ICON[t] + '</svg><span>' + label + '</span></button>'; }
   function attHtml() {
     if (me.preview) return "";
     var vs = Object.keys(views).map(function (k) { return views[k]; });
