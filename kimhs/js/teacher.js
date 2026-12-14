@@ -367,23 +367,20 @@
       if (gap == null && joined >= 3) why.push("들어온 뒤 공부 기록 없음");
       else if (gap != null && gap >= 4) why.push(gap + "일째 쉬는 중");
       if (fs.length >= 3) { var r3 = fs.slice(-3); if (r3[2] < r3[1] && r3[1] < r3[0]) why.push("첫 채점 3번 연속 하락(" + r3.join("→") + ")"); }
-      // 강의 학습: 확인 문제 점수, 안 푼 확인 문제, 건너뛰기·이탈, 영상 속 문제 찍기
+      // 강의 학습: 자동 점검·보충 학습이 먼저 처리하고, 그래도 안 되는 학생만 올린다
+      var grs = [];
       views.filter(function (v) { return v.uid === st.uid && v.kind === "lec"; }).forEach(function (v) {
         var l = null; lectures.forEach(function (x) { if (x.id === v.ref) l = x; }); if (!l) return;
-        var short = l.title.split("·")[0].trim(), nq = (l.quiz || []).length;
-        if (v.quiz && nq && v.quiz.score / nq < 0.5) why.push(short + " 확인 문제 " + v.quiz.score + "/" + nq);
-        else if (v.done && nq && !v.quiz && v.doneAt && now - new Date(v.doneAt) > 3 * 86400000) why.push(short + " 확인 문제 안 풂");
-        var ck = Object.keys(v.checks || {}); var ok = ck.filter(function (n) { return v.checks[n].ok; }).length;
-        if (ck.length >= 4 && ok / ck.length < 0.34) why.push(short + " 영상 속 문제 " + ok + "/" + ck.length + "(찍었는지 확인)");
-        if ((v.blocked || 0) + (v.away || 0) >= 8) why.push(short + " 건너뛰기·이탈 " + ((v.blocked || 0) + (v.away || 0)) + "회");
+        grs.push({ v: v, l: l, short: l.title.split("·")[0].trim(), gr: KHS.lecGrade.grade(l, v, now) });
       });
+      KHS.lecGrade.escalate(grs).forEach(function (w) { why.push(w); });
       if (why.length) out.push({ st: st, why: why, streak: U.streak(days) });
     });
     return out;
   }
   function watchHtml() {
     var w = watchList(); if (!w.length) return "";
-    return '<div class="card watch"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><b>챙길 학생 ' + w.length + '명</b><span class="small muted">4일 넘게 기록이 없거나, 점수가 계속 떨어지거나, 강의를 대충 본 학생</span><span style="flex:1"></span><button class="btn small" id="watchmsg">개별 안부 문구 복사</button></div>' +
+    return '<div class="card watch"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><b>챙길 학생 ' + w.length + '명</b><span class="small muted">4일 넘게 기록이 없거나, 점수가 계속 떨어지거나, 강의 보충 학습까지 안 된 학생</span><span style="flex:1"></span><button class="btn small" id="watchmsg">개별 안부 문구 복사</button></div>' +
       '<div class="watch-list">' + w.map(function (x) { return '<span class="wchip"><b>' + esc(x.st.name) + '</b> ' + esc(x.why.join(" · ")) + '</span>'; }).join("") + '</div></div>';
   }
   function bindWatch() {
@@ -392,7 +389,7 @@
       var txt = watchList().map(function (x) {
         var n = U.callName(x.st.name);
         return "[" + x.st.name + "]\n" + n + ", 요즘 어떻게 지내? " + (x.why[0].indexOf("하락") >= 0 ? "최근 과제 점수가 조금 내려가서 걱정돼서 연락했어. 막히는 부분 있으면 질문 탭에 남겨 줘." :
-          /확인 문제|영상 속|건너뛰기/.test(x.why[0]) ? "강의 확인 문제 결과를 봤는데, 어려웠던 부분이 있는 것 같아서 연락했어. 틀린 문제의 '설명 다시 보기'로 그 장면만 한 번 더 보고, 그래도 모르겠으면 질문 남겨 줘." :
+          /보충|연속 '하'/.test(x.why[0]) ? "강의 보충 학습이 아직 남아 있더라. 강의실에서 그 강의를 열면 다시 볼 장면이랑 문제가 바로 나와. 10분이면 끝나니까 오늘 해 보고, 그래도 모르겠으면 질문 남겨 줘." :
           "며칠째 공부 기록이 안 보여서 연락했어. 오늘 과제 하나만 열어 보자!") + "\n" + U.appUrl();
       }).join("\n\n");
       U.share(txt);
@@ -579,7 +576,7 @@
   /* 문제지 표지에 넣을 OMR QR: 찍으면 로그인 후 바로 이 과제 답안 입력 화면 */
   function loadQrLib() {
     if (window.qrcode) return Promise.resolve();
-    return new Promise(function (ok, no) { var sc = document.createElement("script"); sc.src = "js/qrcode.js?v=20261214c"; sc.onload = ok; sc.onerror = function () { no(new Error("QR 도구를 불러오지 못했어요")); }; document.head.appendChild(sc); });
+    return new Promise(function (ok, no) { var sc = document.createElement("script"); sc.src = "js/qrcode.js?v=20261214d"; sc.onload = ok; sc.onerror = function () { no(new Error("QR 도구를 불러오지 못했어요")); }; document.head.appendChild(sc); });
   }
   function showQr(a) {
     var url = U.appUrl("a=" + a.id);
@@ -763,6 +760,18 @@
     }).join("") + '</div><p class="small muted" style="margin-top:6px">시청률은 영상에서 실제로 재생된 구간 기준이에요. 90%를 넘으면 자동으로 \'다 봄\'이 돼요.</p></td></tr>';
     var nk = (l.checks || []).length, nq = (l.quiz || []).length, P = KHS.player;
     var h = '<tr class="detail-row"><td colspan="5">';
+    // 자동 점검 요약: 선생님은 '직접 볼 학생'만 보면 된다
+    var cnt = { "상": 0, "중": 0, "하": 0 }, fixing = 0, mine = [], ing = 0;
+    rows.forEach(function (r) {
+      r.gr = r.v ? KHS.lecGrade.grade(l, r.v) : null;
+      if (!r.gr) { if (r.v) ing++; return; }
+      cnt[r.gr.g]++; if (r.gr.needFix && !r.gr.fixDone) fixing++;
+      var e = KHS.lecGrade.escalate([{ v: r.v, l: l, short: "", gr: r.gr }]);
+      if (e.length) mine.push('<b>' + esc(r.st.name) + '</b> ' + esc(e.join(" · ").trim()));
+    });
+    h += '<div class="autobox"><b>자동 점검</b> <span class="small muted">영상 속 문제는 힌트·되감기로, 낮은 등급은 보충 학습으로 사이트가 먼저 처리해요</span>' +
+      '<div class="vrow" style="margin-top:6px"><span class="chip">상 ' + cnt["상"] + '명</span><span class="chip">중 ' + cnt["중"] + '명</span><span class="chip">하 ' + cnt["하"] + '명</span><span class="chip">보충 하는 중 ' + fixing + '명</span><span class="chip">아직 진행 중 ' + ing + '명</span></div>' +
+      '<p class="small" style="margin-top:6px">' + (mine.length ? '<b style="color:#b3261e">선생님이 직접 볼 학생 ' + mine.length + '명</b> · ' + mine.join(" / ") : '선생님이 직접 볼 학생은 없어요.') + '</p></div>';
     // 개념별 정답률
     var cs = lecConcepts(l, rows);
     if (cs.length) h += '<p class="small" style="margin-bottom:6px"><b>개념별 정답률</b> <span class="muted">영상 속 문제 + 확인 문제</span></p><div class="cbars">' + cs.map(function (c) {
@@ -772,21 +781,23 @@
       var n = 0, ok = 0, pick = {}; rows.forEach(function (r) { var p = r.v && r.v.pre && r.v.pre.picks[it.n]; if (p) { n++; if (p === it.answer) ok++; else pick[p] = (pick[p] || 0) + 1; } });
       var top = Object.keys(pick).sort(function (a, b) { return pick[b] - pick[a]; })[0];
       return '<span class="chip">' + esc(it.n) + '번 ' + (n ? Math.round(ok / n * 100) + '%' : '-') + (top ? ' · 많이 고른 오답 ' + top + '번' : '') + '</span>'; }).join("") + '</div>';
-    if (nk) h += '<p class="small" style="margin:12px 0 6px"><b>' + (l.checks.some(function (k) { return k.type === "blank"; }) ? "판서 빈칸" : "영상 속 문제") + '</b> <span class="muted">처음 답 기준</span></p><div class="vrow">' + l.checks.map(function (k) {
-      var n = 0, ok = 0, pick = {}; rows.forEach(function (r) { var x = r.v && r.v.checks && r.v.checks[k.n]; if (x) { n++; if (x.ok) ok++; else if (x.pick) pick[x.pick] = (pick[x.pick] || 0) + 1; } });
+    if (nk) h += '<p class="small" style="margin:12px 0 6px"><b>영상 속 문제</b> <span class="muted">첫 답에 맞힌 비율과, 틀린 뒤 어떻게 해결했는지</span></p><div class="vrow">' + l.checks.map(function (k) {
+      var n = 0, ok = 0, pick = {}, so = { first: 0, hint: 0, rewind: 0, shown: 0 };
+      rows.forEach(function (r) { var x = r.v && r.v.checks && r.v.checks[k.n], s2 = KHS.lecGrade.solvedOf(x); if (!s2) return; n++; so[s2]++; if (x.ok) ok++; else { var a0 = x.tries && x.tries[0] ? x.tries[0].a : x.pick; if (a0 && k.type !== "blank") pick[a0] = (pick[a0] || 0) + 1; } });
       var top = Object.keys(pick).sort(function (a, b) { return pick[b] - pick[a]; })[0];
-      return '<span class="chip" title="' + esc(k.stem) + '">' + k.n + (k.type === "blank" ? ' ' + esc(k.answer) : '번') + ' ' + (n ? Math.round(ok / n * 100) + '%' : '-') + (top ? ' · 많이 고른 오답 ' + top + '번' : '') + '</span>'; }).join("") + '</div>';
+      return '<span class="chip" title="' + esc(k.stem) + '">' + k.n + ' ' + esc(k.type === "blank" ? k.answer : (k.concept || "")) + ' · 바로 ' + (n ? Math.round(ok / n * 100) + '%' : '-') + (n ? ' (힌트 뒤 ' + so.hint + ' · 다시 보고 ' + so.rewind + ' · 못 풂 ' + so.shown + ')' : '') + (top ? ' · 많이 고른 오답 ' + top + '번' : '') + '</span>'; }).join("") + '</div>';
     // 막힌 곳: '이해 안 돼요' 표시를 1분 단위로
     var stuck = {}; rows.forEach(function (r) { (r.v && r.v.stuck || []).forEach(function (x) { var m = Math.floor(x.t / 60) * 60; stuck[m] = (stuck[m] || 0) + 1; }); });
     var sk = Object.keys(stuck).sort(function (a, b) { return stuck[b] - stuck[a]; });
     h += '<p class="small" style="margin:12px 0 6px"><b>이해 안 돼요 표시</b></p>' + (sk.length ? '<div class="vrow">' + sk.slice(0, 6).map(function (m) { return '<span class="chip">' + P.fmtTime(+m) + '~ · ' + stuck[m] + '명</span>'; }).join("") + '</div>' : '<p class="small muted">아직 없어요</p>');
     // 학생별 표
-    h += '<div class="tw" style="margin-top:12px"><table><thead><tr><th>학생</th><th>예습</th><th>시청</th><th>영상 속</th><th>확인 문제</th><th>복습</th><th>건너뛰기 시도</th><th>화면 이탈</th><th>배속</th><th>막힘</th></tr></thead><tbody>' + rows.map(function (r) {
+    h += '<div class="tw" style="margin-top:12px"><table><thead><tr><th>학생</th><th>점검</th><th>예습</th><th>시청</th><th>영상 속</th><th>확인 문제</th><th>복습</th><th>건너뛰기 시도</th><th>화면 이탈</th><th>배속</th><th>막힘</th></tr></thead><tbody>' + rows.map(function (r) {
       var v = r.v;
-      if (!v) return '<tr><td>' + esc(r.st.name) + '</td><td colspan="9" class="muted">안 봄</td></tr>';
-      var ck = Object.keys(v.checks || {}), ckok = ck.filter(function (n) { return v.checks[n].ok; }).length;
+      if (!v) return '<tr><td>' + esc(r.st.name) + '</td><td colspan="10" class="muted">안 봄</td></tr>';
+      var ck = Object.keys(v.checks || {}).filter(function (n) { return KHS.lecGrade.solvedOf(v.checks[n]); }), ckok = ck.filter(function (n) { return v.checks[n].ok; }).length;
       var warn = function (b) { return b ? ' style="color:#b3261e;font-weight:700"' : ''; };
-      return '<tr><td>' + esc(r.st.name) + '</td><td class="num">' + (l.pre ? (v.pre ? v.pre.score + '/' + l.pre.items.length : '<span class="muted">안 함</span>') : '-') + '</td><td class="num">' + (v.pct || 0) + '%' + (v.done ? ' ✓' : '') + '</td>' +
+      var gr = r.gr, gcell = !gr ? '<span class="muted">진행 중</span>' : '<b' + warn(gr.g === "하") + '>' + gr.g + '</b> <span class="small muted">' + gr.score + '</span>' + (gr.needFix ? '<br><span class="small' + (gr.late ? '" style="color:#b3261e' : ' muted') + '">' + (gr.fixDone ? '보충 끝' + (v.fix.wrong ? ' · ' + v.fix.wrong + '개 틀림' : '') : gr.late ? '보충 안 함' : '보충 중') + '</span>' : '');
+      return '<tr><td>' + esc(r.st.name) + (gr && gr.why.length ? '<br><span class="small muted" style="white-space:normal">' + esc(gr.why.slice(0, 2).join(" · ")) + '</span>' : '') + '</td><td class="num">' + gcell + '</td><td class="num">' + (l.pre ? (v.pre ? v.pre.score + '/' + l.pre.items.length : '<span class="muted">안 함</span>') : '-') + '</td><td class="num">' + (v.pct || 0) + '%' + (v.done ? ' ✓' : '') + '</td>' +
         '<td class="num"' + warn(ck.length >= 3 && ckok / ck.length < 0.5) + '>' + (nk ? ckok + '/' + ck.length + (ck.length < nk ? ' <span class="muted">(' + nk + '개 중)</span>' : '') : '-') + '</td>' +
         '<td class="num"' + warn(v.quiz && v.quiz.score / nq < 0.6) + '>' + (v.quiz ? v.quiz.score + '/' + nq : v.done && nq ? '<span class="muted">안 풂</span>' : '-') + '</td>' +
         '<td class="num">' + (v.review ? v.review.score + '/' + v.quiz.wrong.length : v.quiz && v.quiz.wrong.length ? '<span class="muted">예정</span>' : '-') + '</td>' +
@@ -795,13 +806,15 @@
     }).join("") + '</tbody></table></div><p class="small muted" style="margin-top:6px">건너뛰기 시도: 처음 볼 때 안 본 곳으로 넘기려 한 횟수 · 화면 이탈: 재생 중 다른 앱·탭으로 가서 멈춘 횟수</p>';
     if (l.write) {
       var ws = rows.filter(function (r) { return r.v && r.v.write; });
-      h += '<p class="small" style="margin:14px 0 6px"><b>한 줄 쓰기</b> <span class="muted">' + esc(l.write.prompt) + ' · ' + ws.length + '명 제출</span></p>' +
+      var wauto = ws.filter(function (r) { var wc = r.v.write.auto || KHS.lecGrade.writeCheck(l.write, r.v.write.text); return wc.all; }).length;
+      h += '<details class="wdet"><summary class="small" style="margin:14px 0 6px"><b>한 줄 쓰기</b> <span class="muted">' + esc(l.write.prompt) + ' · ' + ws.length + '명 제출 · 자동 점검 통과 ' + wauto + '명 · 한마디는 하고 싶을 때만</span></summary>' +
         (ws.length ? ws.map(function (r) {
-          var w = r.v.write, fb = w.fb || {};
-          return '<div class="wrow"><div><b>' + esc(r.st.name) + '</b> <span class="small muted">' + U.fmtDate(w.at) + '</span><p>' + esc(w.text) + '</p></div>' +
+          var w = r.v.write, fb = w.fb || {}, wc = w.auto || KHS.lecGrade.writeCheck(l.write, w.text);
+          return '<div class="wrow"><div><b>' + esc(r.st.name) + '</b> <span class="small muted">' + U.fmtDate(w.at) + (w.redo ? ' · 고쳐 씀' : '') + '</span><p>' + esc(w.text) + '</p>' +
+            (wc.n ? '<div class="wchk">' + wc.items.map(function (x) { return '<span class="' + (x.ok ? "ok" : "no") + '">' + (x.ok ? "✓ " : "✕ ") + esc(x.label) + '</span>'; }).join("") + '</div>' : '') + '</div>' +
             '<div class="wact"><input type="text" placeholder="한마디 (선택)" value="' + esc(fb.comment || "") + '" data-wc="' + r.v.id + '">' +
             '<button class="btn small' + (fb.ok ? ' primary' : '') + '" data-wok="' + r.v.id + '">✓ 확인</button><button class="btn small" data-wre="' + r.v.id + '">다시 써 보자</button></div></div>';
-        }).join("") : '<p class="small muted">아직 없어요</p>') + '<p class="small muted" style="margin-top:4px">모범 답안: ' + esc(l.write.model) + '</p>';
+        }).join("") : '<p class="small muted">아직 없어요</p>') + '<p class="small muted" style="margin-top:4px">모범 답안: ' + esc(l.write.model) + '</p></details>';
     }
     h += '</td></tr>';
     return h;

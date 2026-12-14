@@ -15,7 +15,7 @@
   }
 
   /* ---------------- 데모 모드 ---------------- */
-  var DEMO_KEY = "khs-demo-v11";
+  var DEMO_KEY = "khs-demo-v12";
   var mem = null;
   // 데모 데이터(실제 과제 + 가상 학생)는 데모일 때만 불러온다
   function loadDemoData() {
@@ -125,26 +125,40 @@
       var WR = ["귀양객은 외딴섬에서 아는 사람 없이 괄시를 받고, 주인은 관가 때문에 억지로 귀양객을 맡아 신세를 한탄한다.",
                 "귀양객은 외롭고 주인은 귀찮아한다.", "둘 다 불쌍하다.", "귀양객은 고립되어 괴롭고, 주인은 가난한데 손님을 떠맡아 억울해한다."];
       var stus2 = users.filter(function (u) { return u.role === "student" && u.status === "active" && u.classIds.some(function (c) { return A.indexOf(c) >= 0; }); });
+      // 학생 유형: 0 성실(상) · 1 찍기·보충 안 함(하, 선생님 확인) · 2 힌트로 해결(중) · 3 보는 중 · 4 하였다가 보충 끝
+      function ckrec(c, how, rush) {
+        var wrongA = c.type === "blank" ? "모르겠음" : (c.answer % 4) + 1, tr = [];
+        if (how === "first") tr = [{ a: c.type === "blank" ? c.answer : c.answer, ok: true, ms: 6000 }];
+        else if (how === "hint") tr = [{ a: wrongA, ok: false, ms: rush ? 900 : 5000 }, { a: c.answer, ok: true, ms: 7000 }];
+        else if (how === "rewind") tr = [{ a: wrongA, ok: false, ms: 4000 }, { a: "", ok: false, ms: 3000 }, { a: c.answer, ok: true, ms: 6000 }];
+        else tr = [{ a: wrongA, ok: false, ms: rush ? 800 : 4000 }, { a: "", ok: false, ms: 1500 }, { a: "", ok: false, ms: 1200 }];
+        return { tries: tr, solved: how, ok: tr[0].ok, rush: rush ? 1 : 0, rewound: how === "rewind" || how === "shown", revealed: true, at: iso(-3, 21) };
+      }
       stus2.forEach(function (u, i) {
         if (i === 0 || i % 6 === 5) return;
-        var kind = i % 4, D = 290, picks = {}, ck = {};
-        m4.pre.items.forEach(function (it, j) { var ok = kind === 0 ? true : kind === 1 ? j === 0 : kind === 2 ? j !== 1 : j === 2; picks[it.n] = ok ? it.answer : (it.answer % 5) + 1; });
+        var kind = i % 5, D = 290, picks = {}, ck = {};
+        m4.pre.items.forEach(function (it, j) { var ok = kind === 0 ? true : kind === 1 || kind === 4 ? j === 0 : kind === 2 ? j !== 1 : j === 2; picks[it.n] = ok ? it.answer : (it.answer % 5) + 1; });
         var pscore = m4.pre.items.filter(function (it) { return picks[it.n] === it.answer; }).length;
         var done = kind !== 3;
-        m4.checks.forEach(function (c, j) { if (!done && j > 1) return; var ok = kind === 0 || (kind === 2 && j !== 2) || (kind === 1 && j === 0); ck[c.n] = { text: ok ? c.answer : "모르겠음", ok: ok, at: iso(-1, 21), revealed: true }; });
-        var vq = null, wr = null;
+        var HOW = [["first", "first", "first", "first"], ["shown", "hint", "shown", "shown"], ["first", "hint", "rewind", "first"], ["first", "hint"], ["hint", "shown", "shown", "first"]][kind];
+        m4.checks.forEach(function (c, j) { if (HOW[j]) ck[c.n] = ckrec(c, HOW[j], kind === 1 && j !== 1); });
+        var vq = null, wr = null, fix;
         if (done) {
-          var wrong = kind === 0 ? [] : kind === 1 ? ["k1", "k3", "k5"] : ["k5"];
+          var wrong = kind === 0 ? [] : kind === 1 ? ["k1", "k3", "k5"] : kind === 4 ? ["k2", "k5"] : ["k5"];
           var qp = {}; m4.quiz.forEach(function (k) { qp[k.id] = wrong.indexOf(k.id) >= 0 ? (k.answer % 5) + 1 : k.answer; });
-          vq = { picks: qp, score: m4.quiz.length - wrong.length, wrong: wrong, at: iso(-1, 22) };
-          wr = { text: WR[i % WR.length], at: iso(-1, 22) };
-          if (i % 3 === 0) wr.fb = { ok: true, comment: "주인의 처지까지 정확히 썼어!", at: iso(0, 9) };
+          vq = { picks: qp, score: m4.quiz.length - wrong.length, wrong: wrong, at: iso(-3, 22) };
+          var wt = kind === 0 ? WR[0] : kind === 1 ? WR[2] : kind === 2 ? WR[3] : WR[1];
+          wr = { text: wt, at: iso(-3, 22), auto: KHS.lecGrade.writeCheck(m4.write, wt) };
+          if (kind === 2) { wr.redo = true; wr.first = "귀양객은 외롭다."; }
+          if (kind === 4) fix = { items: {}, done: true, at: iso(-2, 20), wrong: 0 };
         }
-        var dd = {}; dd[iso(-1, 21).slice(0, 10)] = done ? 300 : 120;
-        views.push({ id: "lec_lm4_" + u.uid, kind: "lec", ref: "lm4", uid: u.uid, count: 1, first: iso(-1, 20), last: iso(-1, 22),
-          pre: { picks: picks, score: pscore, at: iso(-1, 20) }, done: done, doneAt: done ? iso(-1, 21) : undefined, pct: done ? 100 : 40, secs: done ? 300 : 120,
+        var dd = {}; dd[iso(-3, 21).slice(0, 10)] = done ? 300 : 120;
+        var vv = { id: "lec_lm4_" + u.uid, kind: "lec", ref: "lm4", uid: u.uid, count: 1, first: iso(-3, 20), last: iso(-3, 22),
+          pre: { picks: picks, score: pscore, at: iso(-3, 20), secs: kind === 1 ? 25 : 140 }, done: done, doneAt: done ? iso(-3, 21) : undefined, pct: done ? 100 : 40, secs: done ? 300 : 120,
           pos: done ? 0 : 116, dur: D, max: done ? D : 116, days: dd, checks: ck, quiz: vq || undefined, write: wr || undefined,
-          rmax: kind === 1 ? 1.5 : 1, blocked: kind === 1 ? 3 : 0, away: kind === 3 ? 4 : 0, stuck: kind === 1 ? [{ t: 175, at: iso(-1, 21) }] : [] });
+          rmax: kind === 1 ? 2 : 1, blocked: kind === 1 ? 6 : 0, away: kind === 1 ? 5 : kind === 3 ? 4 : 0, stuck: kind === 2 ? [{ t: 175, at: iso(-3, 21) }] : [] };
+        if (fix) { KHS.lecGrade.fixItems(m4, vv).forEach(function (it) { fix.items[it.key] = { watched: true, done: true, ok: true, tries: 1 }; }); vv.fix = fix; }
+        views.push(vv);
       });
     }
     var questions = [

@@ -535,3 +535,19 @@ ol.ex{margin:6px 0 4px 20px}ol.ex li{margin:2px 0}ol.ex li.a{color:#137333;font-
 .wrow p{margin-top:4px;line-height:1.55;max-width:560px}
 .wact{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
 .wact input{font:inherit;font-size:14px;padding:6px 10px;border:1px solid var(--line);border-radius:8px;width:200px}
+/* 영상 속 문제: 힌트·되감기·해설 */
+.ck-hint{margin:8px 0;padding:8px 10px;border-radius:10px;background:#fff8e1;color:#6b4e00;font-size:14px}
+.ck-act{display:flex;gap:8px;margin-top:10px}
+.ck-done{margin-top:10px;padding:10px 12px;border-radius:10px;background:#f2f8f3;font-size:14px}
+.ck-done.no{background:#fdf0ef}
+.ck-done p{margin-top:4px}
+.ck-ch button.no,.ck-ch button:disabled{opacity:.4;text-decoration:line-through;cursor:not-allowed}
+/* 한 줄 쓰기 자동 점검 */
+.wchk{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.wchk span{font-size:12.5px;padding:3px 8px;border-radius:999px;background:#e8f4ea;color:#137333}
+.wchk span.no{background:#fdecea;color:#b3261e}
+/* 학습 점검 · 보충 */
+.qz.grade.g3{border-left:4px solid #34a853}.qz.grade.g2{border-left:4px solid #f5a623}.qz.grade.g1{border-left:4px solid #e5534b}
+.qz.fix{border:2px solid #0071e3}
+.autobox{padding:10px 12px;border-radius:12px;background:#f5f8ff;margin-bottom:12px}
+.wdet summary{cursor:pointer;list-style:revert}
