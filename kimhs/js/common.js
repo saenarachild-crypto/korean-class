@@ -267,7 +267,17 @@
     t.textContent = msg; t.className = "show";
     clearTimeout(U._tt); U._tt = setTimeout(function () { t.className = ""; }, 2400);
   };
-  U.typeLabel = { omr: "OMR", yaksul: "약술형", video: "영상 강의", essay: "논술 답안", material: "자료" };
+  U.typeLabel = { omr: "OMR", yaksul: "약술형", video: "영상 강의", essay: "논술 답안", material: "자료", drill: "암기 쪽지" };
+  // 12주 풀이법 · 비틀기 여섯 가지 · 오답 원인
+  U.SKILLS = ["선지=바꿔 말하기", "문단 기능", "비교·분류", "인과·과정", "<보기> 적용", "현대시 상황·정서·태도", "표현·서술 용어", "고전시가", "현대소설", "고전소설·극", "갈래복합", "실전 운용"];
+  U.TWISTS = ["주체 바꾸기", "인과 뒤집기", "범위 바꾸기", "관계 바꾸기", "개념 바꿔치기", "없는 말 보태기"];
+  U.CAUSES = ["독해 실패", "근거를 못 찾음", "비틀기에 속음", "시간 부족", "실수"];
+  // 풀이법별 [맞힌 수, 문항 수] (첫 채점 기준)
+  U.skillStats = function (a, s, acc) {
+    acc = acc || {}; var t0 = s && s.attempts && s.attempts[0]; if (!t0) return acc;
+    U.itemsOf(a, s.opt).forEach(function (it) { if (!it.tag) return; var k = acc[it.tag] = acc[it.tag] || [0, 0]; k[1]++; if (t0.wrong.indexOf(it.n) < 0) k[0]++; });
+    return acc;
+  };
   // 채점: 정답 개수와 틀린 번호
   // 채점할 문항: 공통 + 고른 선택과목(화작·언매)
   U.itemsOf = function (a, choice) {

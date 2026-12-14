@@ -1049,7 +1049,11 @@
       var s = subs[a.id];
       return '<tr><td>' + esc(a.title) + '</td><td class="num">' + U.firstScore(s) + '</td><td class="num">' + U.lastScore(s) + '</td><td class="num">' + s.attempts.length + '</td></tr>';
     }).join("");
-    return learn + '<div class="stat"><b>' + avg + '</b><span>첫 채점 평균</span></div></div>' +
+    var acc = {}, cz = {}; omr.forEach(function (a) { var s = subs[a.id]; U.skillStats(a, s, acc); var c = s.causes || {}; Object.keys(c).forEach(function (n) { var k = c[n].t || c[n].c; if (k) cz[k] = (cz[k] || 0) + 1; }); });
+    var top3 = Object.keys(cz).sort(function (x, y) { return cz[y] - cz[x]; }).slice(0, 3);
+    var skillRec = Object.keys(acc).length ? '<h2 class="sec-title">풀이법별 정답률 <span class="small muted">첫 채점 누적</span></h2><div class="card skillrec">' + skillBars(acc, "") +
+      (top3.length ? '<p class="small muted" style="margin-top:10px">내 오답 원인 TOP 3: ' + top3.map(function (k, i) { return '<b>' + (i + 1) + '. ' + esc(k) + '</b> ' + cz[k] + '번'; }).join(" · ") + '</p>' : '') + '</div>' : '';
+    return learn + '<div class="stat"><b>' + avg + '</b><span>첫 채점 평균</span></div></div>' + skillRec +
       '<div class="tw"><table><thead><tr><th>과제</th><th>첫 점수</th><th>최종 점수</th><th>채점 횟수</th></tr></thead><tbody>' + rows + '</tbody></table></div>';
   }
   function bindTop() {
@@ -1095,6 +1099,7 @@
     }
     if (a.type === "omr") h += omrHtml(a, s);
     if (a.type === "yaksul") h += yHtml(a, s);
+    if (a.type === "drill") h += drillHtml(a, s);
     if (a.type === "material") h += s.done ? '<div class="result"><b>다 했어요</b> · ' + U.fmtDate(s.doneAt, true) + '</div>' :
       '<div class="stickybar"><button class="btn primary" id="watched">다 했어요</button></div>';
     if (a.type === "video") h += s.watched ? '<div class="result"><b>다 봤어요</b> · ' + U.fmtDate(s.doneAt, true) + '</div>' :
@@ -1106,6 +1111,7 @@
     $("#back").onclick = function () { loadAll().then(function () { markSeen(); renderMain(); }); };
     if (a.type === "omr") bindOmr(a, s);
     if (a.type === "yaksul") bindY(a, s);
+    if (a.type === "drill") bindDrill(a, s);
     if ((a.type === "video" || a.type === "material") && !s.done && $("#watched")) $("#watched").onclick = function () {
       s.watched = true; s.done = true; s.doneAt = new Date().toISOString();
       S.saveSubmission(s).then(function () { U.toast("기록했어요"); renderTask(); });
@@ -1130,6 +1136,72 @@
     return '<div class="card risk"><b>위험 문항</b> <span class="small muted">첫 채점 기준</span>' +
       (bad.length ? '<p style="margin-top:8px"><span class="pill none">○인데 틀림</span> ' + bad.join(", ") + '<br><span class="small muted">확실하다고 생각했는데 틀렸어요. 가장 먼저 다시 보세요.</span></p>' : '') +
       (lucky.length ? '<p style="margin-top:8px"><span class="pill progress">애매·모름인데 맞음</span> ' + lucky.join(", ") + '<br><span class="small muted">운이 좋았을 수 있어요. 근거를 다시 확인하세요.</span></p>' : '') + '</div>';
+  }
+  function skillBars(st, focus) {
+    return U.SKILLS.filter(function (k) { return st[k]; }).map(function (k) {
+      var p = Math.round(st[k][0] / st[k][1] * 100);
+      return '<div class="abar' + (k === focus ? " focus" : "") + '"><span>' + esc(k) + '</span><i><b style="width:' + p + '%"></b></i><em>' + st[k][0] + '/' + st[k][1] + '</em></div>';
+    }).join("");
+  }
+  function skillHtml(a, s) { // 풀이법별 성적표 (첫 채점 기준)
+    var st = U.skillStats(a, s), keys = Object.keys(st); if (!keys.length) return "";
+    var f = a.focus && st[a.focus];
+    return '<div class="card skillcard"><b>풀이법 성적표</b> <span class="small muted">첫 채점 기준</span>' +
+      (f ? '<p class="skillhead">이번 주 풀이법 <b>' + esc(a.focus) + '</b> 문항 <b>' + f[1] + '문제 중 ' + f[0] + '문제</b>를 맞혔어요.</p>' : '') +
+      skillBars(st, a.focus) + '</div>';
+  }
+  function causeHtml(a, s) { // 틀린 문항마다 오답 원인 고르기
+    var t0 = s.attempts && s.attempts[0]; if (!t0 || !t0.wrong.length) return "";
+    var items = U.itemsOf(a, s.opt), cz = s.causes || {};
+    var rows = t0.wrong.map(function (n) {
+      var it = items[n - 1] || {}, c = cz[n] || {};
+      return '<div class="crow"><b>' + (it.ln || n) + '번</b>' + (it.tag ? '<span class="small muted">' + esc(it.tag) + '</span>' : '') +
+        '<select data-cause="' + n + '"><option value="">원인 고르기</option>' + U.CAUSES.map(function (k) { return '<option' + (c.c === k ? " selected" : "") + '>' + k + '</option>'; }).join("") + '</select>' +
+        (c.c === "비틀기에 속음" ? '<select data-twist="' + n + '"><option value="">어떤 비틀기?</option>' + U.TWISTS.map(function (k) { return '<option' + (c.t === k ? " selected" : "") + '>' + k + '</option>'; }).join("") + '</select>' : '') + '</div>';
+    }).join("");
+    var left = t0.wrong.filter(function (n) { return !(cz[n] && cz[n].c); }).length;
+    return '<div class="card causecard"><b>오답 원인 한 번 누르기</b> <span class="small muted">' + (left ? "남은 문항 " + left + "개" : "다 골랐어요 👍") + '</span>' +
+      '<p class="small muted" style="margin:4px 0 8px">처음 틀린 문항마다 왜 틀렸는지 고르세요. 비틀기에 속았다면 어떤 비틀기였는지도요.</p>' + rows + '</div>';
+  }
+  function bindCause(a, s) {
+    var tm = null;
+    function save() { clearTimeout(tm); tm = setTimeout(function () { S.saveSubmission(s).then(null, function (e) { U.toast("저장 실패: " + e.message); }); }, 400); }
+    U.$$("[data-cause]").forEach(function (sel) { sel.onchange = function () { var n = sel.getAttribute("data-cause"); s.causes = s.causes || {}; s.causes[n] = { c: sel.value }; save(); renderTask(); }; });
+    U.$$("[data-twist]").forEach(function (sel) { sel.onchange = function () { var n = sel.getAttribute("data-twist"); s.causes = s.causes || {}; s.causes[n] = { c: "비틀기에 속음", t: sel.value }; save(); renderTask(); }; });
+  }
+  /* 암기 쪽지 시험: 짧은 답 10개, 한 번만 */
+  function drillList(a) { // 이번 주 항목 + 지난 쪽지 시험에서 틀린 항목(최대 5개)
+    var q = (a.drill || []).map(function (x) { return { q: x.q, a: x.a }; }), seen = {};
+    q.forEach(function (x) { seen[x.q] = 1; });
+    assignments.filter(function (b) { return b.type === "drill" && b.id !== a.id && subs[b.id] && subs[b.id].drill; })
+      .sort(function (x, y) { return new Date(y.due) - new Date(x.due); }).forEach(function (b) {
+        var r = subs[b.id].drill, src = r.items || b.drill || [];
+        src.forEach(function (x, i) { if (!r.ok[i] && !seen[x.q] && q.length < (a.drill || []).length + 5) { seen[x.q] = 1; q.push({ q: x.q, a: x.a, again: true }); } });
+      });
+    return q;
+  }
+  function drillHtml(a, s) {
+    var q = s.drill && s.drill.items ? s.drill.items : drillList(a);
+    if (s.drill) {
+      var r = s.drill, pass = r.ok.filter(Boolean).length;
+      return '<div class="result' + (pass >= (a.pass || 8) ? "" : " bad") + '"><div class="big">' + pass + ' / ' + q.length + '</div><p>' + (pass >= (a.pass || 8) ? "통과! 오늘 모의고사에서 바로 써먹으세요." : "기준 " + (a.pass || 8) + "개 미만이에요. 틀린 항목은 다음 주 암기 쪽지에 다시 나와요.") + '</p></div>' +
+        '<div class="card"><b>정답 확인</b><ol class="drill">' + q.map(function (x, i) { return '<li class="' + (r.ok[i] ? "ok" : "no") + '"><span>' + esc(x.q) + '</span><b>' + esc(x.a[0]) + '</b>' + (r.ok[i] ? '' : '<em>내 답: ' + esc(r.answers[i] || "(빈칸)") + '</em>') + '</li>'; }).join("") + '</ol></div>';
+    }
+    return '<div class="card guide small">' + (a.timeLimit ? '<b>' + a.timeLimit + '분</b> 안에 ' : '') + '빈칸에 답을 쓰고 [채점]을 누르세요. <b>한 번만</b> 채점해요. 띄어쓰기·문장부호는 따지지 않아요.</div>' +
+      '<div class="card"><ol class="drill">' + q.map(function (x, i) { return '<li><label for="dq' + i + '">' + esc(x.q) + (x.again ? ' <span class="pill progress">다시</span>' : '') + '</label><input type="text" id="dq' + i + '" class="dqi" autocomplete="off" autocapitalize="off" spellcheck="false"></li>'; }).join("") + '</ol></div>' +
+      '<div class="stickybar"><button class="btn primary" id="dgo">채점하기</button></div>';
+  }
+  function bindDrill(a, s) {
+    var g = $("#dgo"); if (!g) return;
+    g.onclick = function () {
+      var q = drillList(a), ans = U.$$(".dqi").map(function (x) { return x.value.trim(); });
+      var ok = q.map(function (x, i) { var v = U.yNorm(ans[i]); return !!v && x.a.some(function (k) { return U.yNorm(k) === v; }); });
+      var n = ok.filter(Boolean).length;
+      s.drill = { answers: ans, ok: ok, items: q, at: new Date().toISOString() };
+      s.attempts = [{ at: s.drill.at, answers: [], score: q.length ? Math.round(n / q.length * 100) : 0, wrong: ok.map(function (v, i) { return v ? 0 : i + 1; }).filter(Boolean) }];
+      s.done = true; s.doneAt = s.drill.at; g.disabled = true;
+      S.saveSubmission(s).then(function () { renderTask(); window.scrollTo(0, 0); }, function (e) { g.disabled = false; U.toast("저장 실패: " + e.message); });
+    };
   }
   function omrHtml(a, s) {
     var tries = s.attempts ? s.attempts.length : 0, max = a.maxAttempts || 3, fin = finished(a, s);
@@ -1158,7 +1230,7 @@
       h += '<div class="attempts">' + s.attempts.map(function (t, i) { return '<span>' + (i + 1) + '차 ' + t.score + '점</span>'; }).join("") + '</div>';
       if (cool > 0) h += '<p class="cool">⏳ 다음 채점까지 <b id="cooldown">' + mmss(cool) + '</b> · 그동안 문제지를 다시 풀어 보세요. 대기가 끝나면 답을 고칠 수 있어요.</p>';
       h += '<p style="margin-top:10px"><button class="btn small" id="report">카톡 보고서 복사</button> <span class="small muted">선생님은 결과를 이미 보고 있어요. 부모님께 보낼 때 쓰세요.</span></p></div>';
-      if (fin || s.done) h += riskHtml(a, s);
+      if (fin || s.done) h += skillHtml(a, s) + causeHtml(a, s) + riskHtml(a, s);
     }
     h += pre;
     if ((fin || s.done) && a.sol && a.sol.lid && tries) {
@@ -1237,6 +1309,7 @@
     return h;
   }
   function bindOmr(a, s) {
+    bindCause(a, s);
     U.$$("[data-sol]").forEach(function (b) { b.onclick = function () { openLecture(a.sol.lid, a.sol.times[+b.getAttribute("data-sol")]); }; });
     clearInterval(coolTimer); clearInterval(clockTimer);
     if (coolLeft(a, s) > 0) coolTimer = setInterval(function () {

@@ -443,13 +443,15 @@
     var opts = assignments.map(function (x) { return '<option value="' + x.id + '"' + (x.id === selAid ? " selected" : "") + '>' + esc(x.title) + ' · ' + U.fmtDate(x.due) + '</option>'; }).join("");
     var order = {}; classes.forEach(function (c, i) { order[c.id] = i; });
     var tg = targets(a).sort(function (x, y) { var d = order[firstClassOf(a, x)] - order[firstClassOf(a, y)]; return d || (x.name < y.name ? -1 : 1); });
-    var done = 0, prog = 0, firsts = [], wrongCount = {}, attempted = 0;
+    var done = 0, prog = 0, firsts = [], wrongCount = {}, attempted = 0, skAcc = {}, causeCnt = {}, twistCnt = {}, drillMiss = {};
     var rows = tg.map(function (st) {
       var s = sub(a.id, st.uid), state = U.subState(a, s);
       if (state === "done") done++; else if (state === "progress") prog++;
       if (s && s.attempts && s.attempts.length) {
         attempted++; firsts.push(s.attempts[0].score);
         s.attempts[0].wrong.forEach(function (n) { wrongCount[n] = (wrongCount[n] || 0) + 1; });
+        if (a.type === "omr") { U.skillStats(a, s, skAcc); var cz0 = s.causes || {}; Object.keys(cz0).forEach(function (n) { var k = cz0[n].c; if (k) { causeCnt[k] = (causeCnt[k] || 0) + 1; if (cz0[n].t) twistCnt[cz0[n].t] = (twistCnt[cz0[n].t] || 0) + 1; } }); }
+        if (a.type === "drill" && s.drill) (s.drill.items || a.drill || []).forEach(function (x, i) { if (!s.drill.ok[i]) drillMiss[x.q] = (drillMiss[x.q] || 0) + 1; });
       }
       var pill = state === "done" ? '<span class="pill done">완료</span>' : state === "progress" ? '<span class="pill progress">진행 중</span>' : '<span class="pill none">미제출</span>';
       var extra = "";
@@ -479,12 +481,19 @@
     h += '<div class="tw"><table><thead><tr>' + head + '</tr></thead><tbody>' + (rows || '<tr><td colspan="9">대상 학생이 없어요</td></tr>') + '</tbody></table></div>';
     if (a.type === "omr" && attempted) {
       var top = Object.keys(wrongCount).map(function (n) { return { n: +n, c: wrongCount[n] }; }).sort(function (x, y) { return y.c - x.c || x.n - y.n; }).slice(0, 5);
-      h += '<h2 class="sec-title">첫 채점에서 많이 틀린 문항</h2><div class="tw"><table><thead><tr><th>문항</th><th>영역</th><th>틀린 학생</th><th style="width:40%">오답률</th></tr></thead><tbody>' +
+      h += '<h2 class="sec-title">첫 채점에서 많이 틀린 문항</h2><div class="tw"><table><thead><tr><th>문항</th><th>영역</th><th>풀이법</th><th>틀린 학생</th><th style="width:36%">오답률</th></tr></thead><tbody>' +
         top.map(function (t) {
           var it = a.items[t.n - 1] || {}; var pct = Math.round(t.c / attempted * 100);
-          return '<tr><td>' + t.n + '번</td><td>' + esc(it.area || "") + '</td><td class="num">' + t.c + '/' + attempted + '명</td><td><div class="bar"><i style="width:' + pct + '%"></i></div> <span class="small">' + pct + '%</span></td></tr>';
+          return '<tr><td>' + t.n + '번</td><td>' + esc(it.area || "") + '</td><td>' + esc(it.tag || "–") + '</td><td class="num">' + t.c + '/' + attempted + '명</td><td><div class="bar"><i style="width:' + pct + '%"></i></div> <span class="small">' + pct + '%</span></td></tr>';
         }).join("") + '</tbody></table></div>';
+      var skK = U.SKILLS.filter(function (k) { return skAcc[k]; });
+      if (skK.length) h += '<h2 class="sec-title">풀이법별 반 정답률 <span class="small muted">첫 채점</span></h2><div class="tw"><table><thead><tr><th>풀이법</th><th>맞힌 문항</th><th style="width:45%">정답률</th></tr></thead><tbody>' +
+        skK.map(function (k) { var p = Math.round(skAcc[k][0] / skAcc[k][1] * 100); return '<tr' + (k === a.focus ? ' style="font-weight:600"' : '') + '><td>' + esc(k) + (k === a.focus ? ' <span class="pill done">이번 주</span>' : '') + '</td><td class="num">' + skAcc[k][0] + '/' + skAcc[k][1] + '</td><td><div class="bar"><i style="width:' + p + '%"></i></div> <span class="small">' + p + '%</span></td></tr>'; }).join("") + '</tbody></table></div>';
+      var cK = Object.keys(causeCnt).sort(function (x, y) { return causeCnt[y] - causeCnt[x]; });
+      if (cK.length) h += '<h2 class="sec-title">오답 원인 분포</h2><p>' + cK.map(function (k) { return '<span class="chip">' + esc(k) + ' ' + causeCnt[k] + '</span>'; }).join(" ") + '</p>' +
+        (Object.keys(twistCnt).length ? '<p class="small muted">속은 비틀기: ' + Object.keys(twistCnt).sort(function (x, y) { return twistCnt[y] - twistCnt[x]; }).map(function (k) { return esc(k) + ' ' + twistCnt[k]; }).join(" · ") + '</p>' : '');
     }
+    if (a.type === "drill" && Object.keys(drillMiss).length) h += '<h2 class="sec-title">암기 쪽지에서 많이 틀린 항목</h2><p>' + Object.keys(drillMiss).sort(function (x, y) { return drillMiss[y] - drillMiss[x]; }).slice(0, 10).map(function (k) { return '<span class="chip">' + esc(k) + ' · ' + drillMiss[k] + '명</span>'; }).join(" ") + '</p>';
     var late = tg.filter(function (st) { return U.subState(a, sub(a.id, st.uid)) !== "done"; });
     var link = U.appUrl("a=" + a.id);
     // 반 단톡방에 올릴 문구 (반마다 하나)

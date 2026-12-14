@@ -566,3 +566,21 @@ ol.ex{margin:6px 0 4px 20px}ol.ex li{margin:2px 0}ol.ex li.a{color:#137333;font-
 .todo-row:hover{border-color:var(--ink)}
 .subnav{display:flex;gap:6px;margin:0 0 18px}
 @media (max-width:720px){.subnav{margin-top:18px}}
+/* 풀이법 성적표 · 오답 원인 · 암기 쪽지 */
+.skillcard .skillhead { margin: 8px 0 10px; }
+.abar.focus span, .abar.focus em { font-weight: 700; color: var(--ink); }
+.abar.focus b { background: var(--tertiary); }
+.skillcard .abar, .skillrec .abar { grid-template-columns: minmax(96px, 150px) 1fr 44px; }
+.causecard .crow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 0; border-top: 1px solid var(--line-soft); }
+.causecard .crow:first-of-type { border-top: 0; }
+.causecard .crow b { min-width: 3em; }
+.causecard select { flex: 1 1 140px; min-width: 0; }
+ol.drill { margin: 6px 0 0 1.3em; padding: 0; }
+ol.drill li { padding: 8px 0; border-top: 1px solid var(--line-soft); }
+ol.drill li:first-child { border-top: 0; }
+ol.drill label { display: block; margin-bottom: 6px; }
+ol.drill input { width: 100%; }
+ol.drill li span { display: block; }
+ol.drill li.ok b { color: var(--ok); }
+ol.drill li.no b { color: var(--tertiary); }
+ol.drill li em { display: block; font-style: normal; font-size: .85em; color: var(--ink-3); }
