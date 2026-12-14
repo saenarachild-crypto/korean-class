@@ -73,8 +73,14 @@ service cloud.firestore {
     // 시청·열람 기록: 문서 이름은 종류_대상_학생
     match /views/{id} {
       allow read: if isTeacher() || (signedIn() && resource.data.uid == request.auth.uid);
-      allow create, update: if isTeacher() || (isActive() && request.resource.data.uid == request.auth.uid
-        && id == request.resource.data.kind + '_' + request.resource.data.ref + '_' + request.auth.uid);
+      // 학생은 자기 기록만 쓰고, 선생님 한마디(write.fb)는 만들거나 고칠 수 없다
+      allow create: if isTeacher() || (isActive() && request.resource.data.uid == request.auth.uid
+        && id == request.resource.data.kind + '_' + request.resource.data.ref + '_' + request.auth.uid
+        && request.resource.data.get('write', {}).get('fb', null) == null);
+      allow update: if isTeacher() || (isActive() && request.resource.data.uid == request.auth.uid
+        && resource.data.uid == request.auth.uid
+        && id == request.resource.data.kind + '_' + request.resource.data.ref + '_' + request.auth.uid
+        && request.resource.data.get('write', {}).get('fb', null) == resource.data.get('write', {}).get('fb', null));
       allow delete: if isTeacher();
     }
 

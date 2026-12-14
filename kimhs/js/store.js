@@ -416,7 +416,13 @@
       deleteLesson: function (id) { return col("lessons").doc(id).delete(); },
       saveMaterial: function (o) { return saveAuto("materials", o); },
       deleteMaterial: function (id) { return col("materials").doc(id).delete(); },
-      saveView: function (v) { v.id = v.kind + "_" + v.ref + "_" + v.uid; return col("views").doc(v.id).set(v).then(function () { return v; }); },
+      // 선생님 한마디(write.fb)는 학생 쪽에서 보내지 않고 합쳐 쓰기로 저장 (선생님이 그 사이 남긴 한마디를 지우지 않게)
+      saveView: function (v) {
+        v.id = v.kind + "_" + v.ref + "_" + v.uid;
+        var out = {}; Object.keys(v).forEach(function (k) { if (v[k] !== undefined) out[k] = v[k]; });
+        if (out.write) { var w = {}; Object.keys(out.write).forEach(function (k) { if (k !== "fb") w[k] = out.write[k]; }); out.write = w; }
+        return col("views").doc(v.id).set(out, { merge: true }).then(function () { return v; });
+      },
       // 선생님 한마디만 덧붙인다(학생이 그 사이 저장한 시청 기록을 덮지 않게)
       saveWriteFeedback: function (v, fb) { v.write = v.write || {}; v.write.fb = fb; return col("views").doc(v.id || (v.kind + "_" + v.ref + "_" + v.uid)).update({ "write.fb": fb }).then(function () { return v; }); },
       listMyViews: function (uid) { return docs(col("views").where("uid", "==", uid)); },

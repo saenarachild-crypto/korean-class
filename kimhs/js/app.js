@@ -682,7 +682,7 @@
       if (LG.junk(t)) return U.toast(LG.junk(t));
       var prev = v.write;
       v.write = { text: t, at: new Date().toISOString(), auto: l.write.keys ? LG.writeCheck(l.write, t) : null };
-      if (prev) { v.write.redo = true; v.write.first = prev.text; }
+      if (prev) { v.write.redo = true; v.write.first = prev.text; if (prev.fb) v.write.fb = prev.fb; }
       S.saveView(v).then(function () { renderQuizBox(); }, function (e) { U.toast("저장 실패: " + e.message); });
     };
   }

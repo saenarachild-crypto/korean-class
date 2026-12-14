@@ -553,12 +553,12 @@
         '<td style="white-space:nowrap">' + (a.type === "omr" || a.type === "yaksul" ? '<button class="btn small" data-qr="' + a.id + '">QR</button> ' : '') + '<button class="btn small" data-ashare="' + a.id + '">카톡</button> <button class="btn small" data-edit="' + a.id + '">수정</button></td></tr>';
     }).join("");
     if (bankView === "omr") return renderBankOmr();
-    frame('<p style="margin-bottom:12px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary" id="new">새 과제 만들기</button><button class="btn" id="bankO">지난 과제 보관함에서 내기</button></p>' +
+    frame('<p style="margin-bottom:12px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary" id="new">새 과제 만들기</button></p>' +
       '<div class="card" style="margin-bottom:16px"><b>OMR 파일로 과제 내기</b> <span class="small muted">제작기가 만든 OMR·셀프해설지 파일을 GitHub에 올린 뒤, 파일 이름을 넣으세요. 문제지 QR이 바로 이 과제로 연결돼요.</span>' +
       '<div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap"><input type="text" id="omrfile" placeholder="예: omr-2027-01-05-mini1.html 또는 self-simul24.html" style="flex:1;min-width:220px"><button class="btn primary" id="omrload">불러오기</button></div></div>' +
       '<div class="tw"><table><thead><tr><th>과제</th><th>반</th><th>마감</th><th>완료</th><th></th></tr></thead><tbody>' + (rows || '<tr><td colspan="5">과제가 없어요</td></tr>') + '</tbody></table></div>');
     $("#new").onclick = function () { editId = ""; render(); };
-    $("#bankO").onclick = function () { bankView = "omr"; render(); };
+    if ($("#bankO")) $("#bankO").onclick = function () { bankView = "omr"; render(); };
     $("#omrload").onclick = function () {
       var v = $("#omrfile").value.trim(); if (!v) return U.toast("파일 이름을 넣어 주세요");
       if (!/\.html?$/.test(v.split("?")[0])) v += ".html";
@@ -822,7 +822,7 @@
   function renderLearn() {
     if (learnEdit) return renderLearnForm();
     if (bankView === "links") return renderBankLinks();
-    var h = '<p style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px"><button class="btn primary" id="nl">강의 올리기</button><button class="btn" id="nm">자료 올리기</button><button class="btn" id="bankL">지난 자료 보관함에서 올리기</button></p>' +
+    var h = '<p style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px"><button class="btn primary" id="nl">강의 올리기</button><button class="btn" id="nm">자료 올리기</button></p>' +
       '<p class="small muted" style="margin-bottom:16px">강의 영상은 영상 파일과 강의 패키지(목차·영상 속 문제·확인 문제)를 함께 등록하면 시청 확인과 이해도 관리가 돼요. 유튜브 링크도 쓸 수 있어요. 교재·PDF는 구글 드라이브 링크를 붙여 넣어요.</p>';
     h += '<h2 class="sec-title">강의 ' + lectures.length + '개</h2><div class="tw"><table><thead><tr><th>시리즈</th><th>강의</th><th>반</th><th>다 본 학생</th><th></th></tr></thead><tbody>' +
       (lectures.map(function (l) {
@@ -838,7 +838,7 @@
     frame(h);
     $("#nl").onclick = function () { learnEdit = { kind: "lec", id: "" }; render(); };
     $("#nm").onclick = function () { learnEdit = { kind: "mat", id: "" }; render(); };
-    $("#bankL").onclick = function () { bankView = "links"; render(); };
+    if ($("#bankL")) $("#bankL").onclick = function () { bankView = "links"; render(); };
     U.$$("[data-le]").forEach(function (b) { b.onclick = function () { var p = b.getAttribute("data-le").split("|"); learnEdit = { kind: p[0], id: p[1] }; render(); }; });
     U.$$("[data-ld]").forEach(function (b) { b.onclick = function () { var id = b.getAttribute("data-ld"); openLec = openLec === id ? null : id; renderLearn(); }; });
     var wfb = function (id, ok) {
