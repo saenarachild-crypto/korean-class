@@ -154,7 +154,7 @@
       var used = usedSrc();
       var h = '<p style="margin-bottom:12px"><button class="btn" id="bback">← 강의·자료</button></p><h2 class="sec-title">지난 자료 보관함 · ' + b.links.length + '개</h2>' +
         '<p class="small muted" style="margin-bottom:12px">셀프해설지·암기 훈련·약술 논술 문제지와 OMR이에요. 골라서 반에 올리면 학생의 \'강의·자료\'에 생기고, 누가 열어 봤는지 기록돼요.</p>' +
-        '<div class="field" style="max-width:360px"><input type="search" id="bq" placeholder="찾기: 시뮬 20, 진성현, 수원대…"></div>';
+        '<div class="field" style="max-width:360px"><input type="search" id="bq" placeholder="찾기: 시뮬 20, 학생 이름, 수원대…"></div>';
       h += bankGroups(b.links).map(function (g, gi) {
         return '<details class="bankg"><summary><b>' + esc(g.name) + '</b> <span class="small muted">' + g.list.length + '개</span> <button class="btn small" data-ball="' + gi + '">전부 고르기</button></summary><div class="list" style="margin-top:8px">' + g.list.map(function (o) {
           var i = b.links.indexOf(o);
