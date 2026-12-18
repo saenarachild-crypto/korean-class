@@ -1087,7 +1087,7 @@
   }
   function renderTask() {
     var a = cur, s = subs[a.id], d = U.dday(a.due);
-    var h = topbar() + '<main class="wrap narrow"><button class="btn ghost small" id="back" style="margin-top:12px">← 목록</button>' +
+    var h = topbar() + '<main class="wrap ' + (a.type === "essay" ? "es-wide" : "narrow") + '"><button class="btn ghost small" id="back" style="margin-top:12px">← 목록</button>' +
       '<div class="detail-head"><span class="tag">' + U.typeLabel[a.type] + '</span><h2>' + esc(a.title) + '</h2>' +
       '<p class="muted small">마감 ' + U.fmtDate(a.due, true) + ' · <span class="' + d.cls + '">' + d.label + '</span> · ' + stateHtml(a) + '</p></div>';
     if (a.note) h += '<div class="note">' + esc(a.note) + '</div>';
@@ -1484,28 +1484,9 @@
       S.saveSubmission(s).then(function () { renderTask(); window.scrollTo(0, 0); }, function (e) { g.disabled = false; U.toast("저장 실패: " + e.message); });
     };
   }
-  function essayHtml(a, s) {
-    if (s.done) {
-      var h = '<div class="card"><h3 style="font-size:1.05rem">제출한 답안 <span class="small muted">' + (s.essay ? s.essay.chars : 0) + '자 · ' + U.fmtDate(s.doneAt, true) + '</span></h3><p style="margin-top:8px;white-space:pre-wrap">' + esc(s.essay ? s.essay.text : "") + '</p></div>';
-      if (s.feedback) h += '<div class="result"><div class="big">' + esc(s.feedback.score) + '점</div><p style="white-space:pre-wrap">' + esc(s.feedback.comment) + '</p></div>';
-      else h += '<p class="muted small" style="margin-top:10px">첨삭이 끝나면 여기에 점수와 코멘트가 보여요.</p>';
-      return h;
-    }
-    return '<div class="field"><label>답안</label><textarea id="essay" style="min-height:260px">' + esc(s.draft || "") + '</textarea><span class="hint" id="cnt">0자 (띄어쓰기 포함)</span></div>' +
-      '<div class="stickybar"><button class="btn" id="draft">임시 저장</button><button class="btn primary" id="esend">제출</button></div>';
-  }
-  function bindEssay(a, s) {
-    var t = $("#essay"); if (!t) return;
-    var cnt = $("#cnt");
-    function upd() { cnt.textContent = t.value.length + "자 (띄어쓰기 포함)" + (a.minChars ? " · 최소 " + a.minChars + "자" : ""); }
-    t.oninput = upd; upd();
-    $("#draft").onclick = function () { s.draft = t.value; S.saveSubmission(s).then(function () { U.toast("임시 저장했어요"); }); };
-    $("#esend").onclick = function () {
-      if (a.minChars && t.value.trim().length < a.minChars) { U.toast(a.minChars + "자 이상 써야 제출할 수 있어요"); return; }
-      s.essay = { text: t.value, chars: t.value.length }; s.done = true; s.doneAt = new Date().toISOString(); delete s.draft;
-      S.saveSubmission(s).then(function () { U.toast("제출했어요"); renderTask(); });
-    };
-  }
+  // 논술 답안: 쓰기·제출·첨삭 결과·고쳐 쓰기는 essay.js가 맡는다
+  function essayHtml(a, s) { return KHS.essay.studentHtml(a, s); }
+  function bindEssay(a, s) { KHS.essay.bindStudent(a, s, { save: function (x) { return S.saveSubmission(x); }, rerender: renderTask }); }
 
   /* ---------- 시작 ---------- */
   function boot() {

@@ -89,6 +89,9 @@
     if (oq) rows += row("답할 질문", oq + "개", "qna", "답하기");
     if (ut) rows += row("읽을 상담", ut + "건", "talk", "읽기");
     if (cur && late.length) rows += row(cur.title + " 안 낸 학생", late.length + " / " + tg.length + "명", "status", "카톡 문구");
+    var essW = 0, essA = null;
+    assignments.forEach(function (a) { if (a.type !== "essay") return; var n = targets(a).filter(function (st) { return KHS.essay.waiting(sub(a.id, st.uid)); }).length; if (n) { essW += n; if (!essA) essA = a; } });
+    if (essW) rows += '<button class="todo-row" data-essay="' + essA.id + '"><span>첨삭할 논술 답안</span><b>' + essW + '편</b><span class="go">첨삭하기 ›</span></button>';
     var h = '<div class="card up-card"><div style="flex:1"><b style="font-size:1.05rem">이번 주 자료 올리기</b><p class="small muted" style="margin-top:4px">월요일 녹음이 끝나면 묶음 파일과 영상만 고르면 돼요. 강의·과제·공지가 한 번에 올라가요.</p></div>' +
       '<button class="btn primary" id="goWeek">올리기</button></div>';
     h += '<h2 class="sec-title">오늘 챙길 일</h2>' + (rows ? '<div class="list">' + rows + '</div>' : '<div class="empty">지금 챙길 일이 없어요. 학생들은 자동 점검과 보충으로 관리되고 있어요.</div>');
@@ -97,6 +100,7 @@
     bindWatch();
     $("#goWeek").onclick = function () { tab = "learn"; bankView = "week"; render(); window.scrollTo(0, 0); };
     U.$$("[data-go]").forEach(function (b) { b.onclick = function () { tab = b.getAttribute("data-go"); if (tab === "status" && cur) selAid = cur.id; render(); window.scrollTo(0, 0); }; });
+    U.$$("[data-essay]").forEach(function (b) { b.onclick = function () { tab = "status"; selAid = b.getAttribute("data-essay"); render(); window.scrollTo(0, 0); }; });
   }
   function tb(t, l) { return '<button role="tab" data-t="' + t + '" aria-selected="' + (tab === t) + '">' + l + '</button>'; }
   // 초대 코드 → 반 연결표(joins). 학생은 코드를 알아야만 반을 찾을 수 있다
@@ -467,7 +471,7 @@
           '<td class="num">' + (tl && tl.partials.length ? '<b class="late">' + tl.partials.length + '</b>' : "–") + '</td>' +
           '<td>' + (s && s.feedback ? esc(s.feedback.score) + "점" : (s && s.done ? '<button class="btn small" data-grade="' + st.uid + '">확인·채점</button>' : "–")) + '</td>';
       } else if (a.type === "essay") {
-        extra = '<td class="num">' + (s && s.essay ? s.essay.chars + "자" : "–") + '</td><td>' + (s && s.feedback ? esc(s.feedback.score) + "점" : (s && s.done ? '<button class="btn small" data-grade="' + st.uid + '">첨삭</button>' : "–")) + '</td>';
+        extra = '<td class="num">' + (s && s.essay ? s.essay.chars + "자" : "–") + '</td><td style="white-space:nowrap">' + KHS.essay.teacherCell(a, s, st.uid) + '</td>';
       }
       return '<tr><td>' + esc(cls(firstClassOf(a, st)).name) + '</td><td>' + esc(st.name) + '</td><td>' + pill + '</td>' + extra + '<td>' + (s && s.doneAt ? U.fmtDate(s.doneAt, true) : "") + '</td></tr>';
     }).join("");
@@ -584,6 +588,7 @@
       $("#gsave").onclick = function () { s.feedback = { score: s.feedback ? s.feedback.score : "", comment: $("#gc").value, at: new Date().toISOString() }; S.saveSubmission(s).then(function () { U.toast("저장했어요"); return loadAll(); }).then(renderStatus); };
       return;
     }
+    if (a.type === "essay") return KHS.essay.openGrade(box, a, s, { name: st.name, save: function (x) { return S.saveSubmission(x); }, after: function () { return loadAll().then(renderStatus); } });
     box.innerHTML = '<div class="card" style="margin-top:16px"><h3 style="font-size:1.1rem">' + esc(st.name) + ' · ' + esc(a.title) + '</h3>' +
       '<p style="white-space:pre-wrap;margin-top:8px">' + esc(s.essay.text) + '</p>' +
       '<div class="grid2"><div class="field"><label for="gs">점수 (100점)</label><input type="number" id="gs" min="0" max="100"></div></div>' +
@@ -697,7 +702,11 @@
       '<div id="yaksul-fields">' + (a.yitems ? '<div class="card guide small">약술형 <b>' + a.yitems.length + '문항</b> · 칸 <b>' + U.ySlots(a.yitems) + '개</b> · 자동 채점 <b>' + U.yAutoMax(a) + '점</b>' + (a.essayPts ? ' + 서술형 <b>' + a.essayPts + '점</b>(선생님 채점)' : '') + '<br>정답과 채점 규칙은 OMR 파일에서 그대로 가져왔어요.</div>' : '') +
       '<div class="grid2"><div class="field"><label for="y-max">최대 채점 횟수</label><input type="number" id="y-max" min="1" max="10" value="' + (a.maxAttempts || 3) + '"></div>' +
       '<div class="field"><label for="y-cool">채점 사이 대기(분)</label><input type="number" id="y-cool" min="0" max="120" value="' + (a.cooldownMin == null ? 5 : a.cooldownMin) + '"></div></div></div>' +
-      '<div id="essay-fields"><div class="field"><label for="f-min">최소 글자 수</label><input type="number" id="f-min" min="0" value="' + (a.minChars || 0) + '"></div></div>' +
+      '<div id="essay-fields"><div class="field"><label for="f-prompt">논제</label><span class="hint">학생 화면 맨 위에 보여요</span><textarea id="f-prompt" rows="3" placeholder="예: 제시문 (가)의 관점에서 (나)의 주장을 비판하시오.">' + esc(a.prompt || "") + '</textarea></div>' +
+      '<div class="field"><label for="f-pass">제시문</label><span class="hint">줄 맨 앞에 (가), (나)처럼 표시하면 제시문이 나뉘어요. 교사용 해설은 넣지 마세요.</span><textarea id="f-pass" rows="8" placeholder="(가) 첫 번째 제시문&#10;&#10;(나) 두 번째 제시문">' + esc(KHS.essay.passagesText(a.passages)) + '</textarea></div>' +
+      '<div class="grid2"><div class="field"><label for="f-min">최소 글자 수</label><input type="number" id="f-min" min="0" value="' + (a.minChars || 0) + '"></div>' +
+      '<div class="field"><label for="f-maxc">최대 글자 수</label><span class="hint">띄어쓰기 포함</span><input type="number" id="f-maxc" min="0" value="' + (a.maxChars || "") + '"></div></div>' +
+      '<div class="field"><label for="f-rub">채점 항목</label><span class="hint">한 줄에 하나: 항목 이름 배점</span><textarea id="f-rub" rows="4">' + esc(KHS.essay.rubricText(a.rubric)) + '</textarea></div></div>' +
       '<div class="field"><label for="f-video">영상 링크 (유튜브)</label><span class="hint">유튜브에 \'일부 공개\'로 올린 영상 주소를 붙여 넣으세요.</span><input type="url" id="f-video" value="' + esc(a.videoUrl || "") + '"></div>' +
       '<div class="field"><label for="f-files">자료 링크</label><span class="hint">한 줄에 하나: 이름 | 주소. 채점이 끝난 뒤에만 보여 줄 자료(해설지)는 끝에 | 완료후</span>' +
       '<textarea id="f-files" placeholder="문제지 PDF | https://...&#10;해설지 PDF | https://... | 완료후">' + esc((a.files || []).map(function (f) { return f.name + " | " + f.url + (f.afterDone ? " | 완료후" : ""); }).join("\n")) + '</textarea></div>' +
@@ -759,7 +768,13 @@
         if (Object.keys(times).length && !solLid) return U.toast("해설 강의를 골라 주세요");
         na.sol = solLid ? { lid: solLid, times: times } : null;
       }
-      if (t === "essay") na.minChars = +$("#f-min").value || 0;
+      if (t === "essay") {
+        na.minChars = +$("#f-min").value || 0; na.maxChars = +$("#f-maxc").value || 0;
+        if (na.maxChars && na.minChars > na.maxChars) return U.toast("최소 글자 수가 최대보다 커요");
+        na.prompt = $("#f-prompt").value.trim(); na.passages = KHS.essay.parsePassages($("#f-pass").value);
+        na.rubric = KHS.essay.parseRubric($("#f-rub").value);
+        if (!na.rubric.length) return U.toast("채점 항목을 '항목 이름 배점' 꼴로 써 주세요");
+      }
       if (t === "yaksul") {
         if (!a.yitems) return U.toast("약술형은 'OMR 파일로 과제 내기'로 불러와 주세요");
         na.yitems = a.yitems; na.ymax = a.ymax || 100; na.essayPts = a.essayPts || 0; na.essayDesc = a.essayDesc || "";

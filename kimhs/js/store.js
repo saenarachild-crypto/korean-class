@@ -15,7 +15,7 @@
   }
 
   /* ---------------- 데모 모드 ---------------- */
-  var DEMO_KEY = "khs-demo-v12";
+  var DEMO_KEY = "khs-demo-v13";
   var mem = null;
   // 데모 데이터(실제 과제 + 가상 학생)는 데모일 때만 불러온다
   function loadDemoData() {
@@ -204,6 +204,36 @@
       { id: "ls1", oid: "o1618", date: iso(-2, 19).slice(0, 10), topic: "현대시 개념어 · 화자와 정서", homework: "미니모의고사 11월 2주차 1회", aid: "omr-2026-11-09-mini1", memo: "정예린 결석 · 다음 시간 보충", at: iso(-2, 22) },
       { id: "ls2", oid: "o1618", date: iso(-6, 19).slice(0, 10), topic: "고전시가 시상 전개", homework: "마침내 시뮬 23회", aid: "self-simul23", memo: "", at: iso(-6, 22) }
     ];
+    // 논술 답안 과제 2개: 쓰기 → 제출 → 문장별 빨간펜 첨삭 → 돌려주기. 학생 답안은 모두 가상
+    (function () {
+      var P1 = [{ label: "제시문 (가)", text: "어떤 사람이 높은 성과를 냈다면 그것은 그가 노력했기 때문이라고 흔히 말한다. 그러나 노력할 수 있는 성실함과 집중력조차 타고난 기질과 자라난 환경에서 온다. 좋은 선생님을 만난 것, 공부에 방해받지 않는 방이 있었던 것은 본인이 고른 것이 아니다.\n그렇다면 성과의 상당 부분은 운에 빚지고 있으며, 그 보상을 온전히 개인의 몫으로 돌리는 것은 정당하지 않다." },
+        { label: "제시문 (나)", text: "운이 작용한다는 사실이 노력의 가치를 없애지는 않는다. 같은 조건에서도 더 오래 버틴 사람이 더 멀리 간다. 사회가 노력에 보상하지 않는다면 사람들은 애쓸 이유를 잃고, 결국 모두가 나눌 몫도 줄어든다.\n보상은 노력을 이끌어 내는 장치이며, 장치로서의 정당성은 그것이 만들어 내는 결과에서 나온다." },
+        { label: "제시문 (다)", text: "한 마을은 해마다 가장 많은 고기를 잡은 어부에게 가장 좋은 자리를 주었다. 몇 해가 지나자 좋은 자리를 받은 어부가 계속 가장 많이 잡았고, 다른 어부들은 더 이상 경쟁하지 않았다." }];
+      var E1 = { id: "essay-demo-1", type: "essay", title: "인문 논술 1회 · 노력과 운", classIds: N, week: "", due: iso(3, 23), files: [], note: "제시문을 다 읽고 개요를 먼저 짠 뒤 쓰세요. 40분 안에 쓰는 연습입니다.",
+        prompt: "제시문 (가)와 (나)의 관점을 비교하고, 이를 바탕으로 제시문 (다)의 마을이 겪은 문제를 평가하시오.", passages: P1, minChars: 600, maxChars: 800,
+        rubric: [{ name: "논제 파악", pts: 30 }, { name: "제시문 이해·활용", pts: 30 }, { name: "논리 전개", pts: 25 }, { name: "표현·어법", pts: 15 }] };
+      var E2 = { id: "essay-demo-0", type: "essay", title: "인문 논술 기본 · 요약 연습", classIds: N, week: "", due: iso(-4, 23), files: [], note: "",
+        prompt: "제시문 (가)를 200자 안팎으로 요약하시오.", passages: [P1[0]], minChars: 150, maxChars: 250, rubric: [{ name: "핵심 주장", pts: 50 }, { name: "근거 정리", pts: 30 }, { name: "표현", pts: 20 }] };
+      assignments.push(E1, E2);
+      function sb(a, uid, o) { o.aid = a.id; o.uid = uid; o.id = a.id + "_" + uid; o.attempts = []; o.updatedAt = o.doneAt || o.draftAt; submissions.push(o); }
+      var T7 = "제시문 (가)와 (나)는 모두 성과에 운이 작용한다는 점을 인정한다. 그러나 (가)는 그렇기 때문에 보상을 개인의 몫으로만 돌릴 수 없다고 보고, (나)는 운이 있더라도 보상이 노력을 이끌어 내므로 정당하다고 본다.\n즉 (가)는 보상의 근거를 원인에서 찾고 (나)는 결과에서 찾는다. 노력은 중요하다. 그래서 (나)가 더 옳다고 생각한다.\n(다)의 마을은 가장 많이 잡은 어부에게 좋은 자리를 주었다. 처음에는 노력에 대한 보상이었지만, 좋은 자리라는 운이 다음 해 성과를 결정하게 되었다. 이것은 (가)가 말한 운이 보상을 통해 커진 것이다. 또 다른 어부들이 경쟁을 멈춘 것은 (나)가 기대한 노력 유도 효과마저 사라진 것이다.\n따라서 (다)의 마을은 (가)의 관점에서도 (나)의 관점에서도 실패했다. 보상은 한 번 이긴 사람에게 쌓이지 않도록 해마다 자리를 다시 나누는 방식이어야 한다.";
+      sb(E1, "s7", { done: true, doneAt: iso(-1, 22), essay: { text: T7, chars: T7.replace(/\n/g, "").length, at: iso(-1, 22) } });
+      var T17 = "(가)는 성과가 운에서 온다고 하였고 (나)는 노력에서 온다고 하였다. 나는 (가)에 동의한다. 왜냐하면 환경은 스스로 고를 수 없기 때문이다. (다)의 마을은 좋은 자리를 준 것이 문제이다. 좋은 자리를 받은 어부가 계속 이겼기 때문이다. 그래서 다른 어부들이 경쟁을 안 했다. 마을은 자리를 추첨으로 정해야 한다. 그러면 모두가 공정하게 경쟁할 수 있다.\n결론적으로 운을 인정하는 사회가 필요하다. 운을 인정해야 진짜 공정이 이루어지기 때문이다. 노력만 강조하는 사회는 문제가 많다.";
+      sb(E1, "s17", { done: true, doneAt: iso(0, 1), essay: { text: T17, chars: T17.replace(/\n/g, "").length, at: iso(0, 1) } });
+      sb(E1, "s18", { done: false, draft: "제시문 (가)는 노력조차 기질과 환경에서 온다고 보며, ", draftAt: iso(-1, 21) });
+      var T1 = "제시문 (가)는 성과가 노력의 결과라는 통념을 비판한다. 노력할 수 있는 성실함과 환경도 본인이 고른 것이 아니므로 성과에는 운이 많이 들어 있다. 그러니 보상을 개인이 다 가져야 한다는 생각은 옳지 않다. 결국 성과는 운이다.";
+      sb(E2, "s1", { done: true, doneAt: iso(-5, 21), essay: { text: T1, chars: T1.length, at: iso(-5, 21) },
+        feedback: { returned: true, at: iso(-3, 10), returnedAt: iso(-3, 10), score: 74, comment: "통념 → 반박 → 결론의 순서를 잘 잡았어요. 다만 마지막 문장이 원문보다 세게 나갔어요. 요약에서는 글쓴이가 한 말보다 넘치지도 모자라지도 않게 쓰는 게 핵심이에요.",
+          rubric: [{ name: "핵심 주장", pts: 50, got: 38 }, { name: "근거 정리", pts: 30, got: 24 }, { name: "표현", pts: 20, got: 12 }],
+          marks: [{ s: 0, q: "제시문 (가)는 성과가 노력의 결과라는 통념을 비판한다.", kind: "good", note: "글 전체의 틀(통념 비판)을 첫 문장에 잡았어요. 요약의 첫 문장은 늘 이렇게 시작하세요.", fix: "" },
+            { s: 2, q: "그러니 보상을 개인이 다 가져야 한다는 생각은 옳지 않다.", kind: "expr", note: "'옳지 않다'는 내 판단처럼 읽혀요. 원문 말 그대로 '정당하지 않다'를 살리세요.", fix: "따라서 그 보상을 온전히 개인의 몫으로 돌리는 것은 정당하지 않다." },
+            { s: 3, q: "결국 성과는 운이다.", kind: "logic", note: "원문은 '상당 부분'이 운에 빚지고 있다고 했어요. 전부 운이라고 하면 글쓴이의 주장을 넘어서요.", fix: "" }] } });
+      sb(E2, "s7", { done: true, doneAt: iso(-5, 20), essay: { text: "성과에는 노력뿐 아니라 운이 작용한다. 성실함이나 환경도 개인이 고른 것이 아니기 때문이다. 따라서 성과에 대한 보상을 전부 개인의 몫으로 돌리는 것은 정당하지 않다.", chars: 88, at: iso(-5, 20) },
+        feedback: { returned: true, at: iso(-3, 10), returnedAt: iso(-3, 10), score: 81, comment: "짧지만 정확해요. 150자 이상 써야 하니 '좋은 선생님·방해받지 않는 방' 같은 예를 한 줄로 묶어 넣어 보세요.", rubric: [{ name: "핵심 주장", pts: 50, got: 45 }, { name: "근거 정리", pts: 30, got: 20 }, { name: "표현", pts: 20, got: 16 }], marks: [] } });
+      var T18 = "사람들은 높은 성과를 노력 덕분이라고 말한다. 하지만 노력할 수 있는 기질과 환경 역시 타고난 것이다. 그래서 성과의 상당 부분은 운 덕분이고 보상을 모두 개인이 갖는 것은 정당하지 않다.";
+      sb(E2, "s18", { done: true, doneAt: iso(-4, 22), essay: { text: T18, chars: T18.length, at: iso(-4, 22) }, feedback: { returned: false, at: iso(-1, 9), score: "", comment: "", rubric: null,
+        marks: [{ s: 1, q: "하지만 노력할 수 있는 기질과 환경 역시 타고난 것이다.", kind: "ground", note: "환경은 '타고난' 것이 아니라 '본인이 고르지 않은' 것이에요. 원문의 구분을 살리세요.", fix: "" }] } });
+    })();
     return { offline: offline, lessons: lessons, notices: notices, classes: classes, users: users, assignments: assignments, submissions: submissions, lectures: lectures, materials: materials,
       views: views, questions: questions, faq: faq, messages: messages, threads: threads, notes: notes, session: null };
   }
@@ -224,7 +254,9 @@
     initPublic: function () { return loadDemoData().then(load); },
     mediaUrl: function (path) { return Promise.resolve(path); },
     uploadMedia: function (file, onProg) { if (onProg) onProg(100); return Promise.resolve(URL.createObjectURL(file)); },
-    onAuth: function (cb) { demoListeners.push(cb); var d = load(); cb(d.session ? clone(find(d.users, "uid", d.session)) : null); },
+    onAuth: function (cb) { demoListeners.push(cb); var d = load(), q = /[?&]demo=([\w-]+)/.exec(location.search); // 데모: ?demo=학생uid 로 바로 들어가기
+      if (q && find(d.users, "uid", q[1])) { d.session = q[1]; persist(); }
+      cb(d.session ? clone(find(d.users, "uid", d.session)) : null); },
     demoLogin: function (uid) { var d = load(); d.session = uid; persist(); var u = clone(find(d.users, "uid", uid)); demoListeners.forEach(function (f) { f(u); }); return Promise.resolve(u); },
     signIn: function () { return Promise.reject(new Error("데모 모드에서는 아래에서 학생을 골라 들어가세요.")); },
     signOut: function () { var d = load(); d.session = null; persist(); demoListeners.forEach(function (f) { f(null); }); return Promise.resolve(); },
