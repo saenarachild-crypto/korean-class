@@ -471,7 +471,7 @@
           '<td class="num">' + (tl && tl.partials.length ? '<b class="late">' + tl.partials.length + '</b>' : "–") + '</td>' +
           '<td>' + (s && s.feedback ? esc(s.feedback.score) + "점" : (s && s.done ? '<button class="btn small" data-grade="' + st.uid + '">확인·채점</button>' : "–")) + '</td>';
       } else if (a.type === "essay") {
-        extra = '<td class="num">' + (s && s.essay ? s.essay.chars + "자" : "–") + '</td><td style="white-space:nowrap">' + KHS.essay.teacherCell(a, s, st.uid) + '</td>';
+        extra = '<td class="num">' + KHS.essay.charsCell(a, s) + '</td><td style="white-space:nowrap">' + KHS.essay.teacherCell(a, s, st.uid) + '</td>';
       }
       return '<tr><td>' + esc(cls(firstClassOf(a, st)).name) + '</td><td>' + esc(st.name) + '</td><td>' + pill + '</td>' + extra + '<td>' + (s && s.doneAt ? U.fmtDate(s.doneAt, true) : "") + '</td></tr>';
     }).join("");
@@ -685,8 +685,8 @@
       '<div class="grid2"><div class="field"><label for="f-open">학생에게 열리는 때 (비우면 바로)</label><input type="datetime-local" id="f-open" value="' + toLocalInput(a.openAt) + '"></div>' +
       '<div class="field"><label for="f-due">마감</label><input type="datetime-local" id="f-due" value="' + toLocalInput(a.due) + '"></div></div>' +
       '<div id="omr-fields"><div class="field"><label for="f-key">정답 <span class="req">*</span></label><span class="hint">번호 순서대로 1~5를 띄어 쓰거나 붙여 쓰세요. 예: 3142523145</span>' +
-      '<input type="text" id="f-key" value="' + esc(a.items.map(function (i) { return i.answer; }).join("")) + '"></div>' +
-      '<div class="field"><label for="f-area">영역 구분</label><span class="hint">예: 독서:1-17, 문학:18-34 (비우면 구분 없음)</span><input type="text" id="f-area" value="' + esc(a.items.length ? areasText(a.items) : "") + '"></div>' +
+      '<input type="text" id="f-key" value="' + esc((a.items || []).map(function (i) { return i.answer; }).join("")) + '"></div>' +
+      '<div class="field"><label for="f-area">영역 구분</label><span class="hint">예: 독서:1-17, 문학:18-34 (비우면 구분 없음)</span><input type="text" id="f-area" value="' + esc((a.items && a.items.length) ? areasText(a.items) : "") + '"></div>' +
       '<div class="grid2"><div class="field"><label for="f-max">최대 채점 횟수</label><input type="number" id="f-max" min="1" max="10" value="' + (a.maxAttempts || 3) + '"></div>' +
       '<div class="field"><label for="f-cool">채점 사이 대기(분)</label><input type="number" id="f-cool" min="0" max="120" value="' + (a.cooldownMin == null ? 10 : a.cooldownMin) + '"></div></div>' +
       '<div class="grid2"><div class="field"><label for="f-time">제한 시간(분)</label><span class="hint">미니모의고사처럼 시간을 재려면. 비우면 타이머 없음</span><input type="number" id="f-time" min="0" max="200" value="' + (a.timeLimit || "") + '"></div>' +
@@ -702,11 +702,7 @@
       '<div id="yaksul-fields">' + (a.yitems ? '<div class="card guide small">약술형 <b>' + a.yitems.length + '문항</b> · 칸 <b>' + U.ySlots(a.yitems) + '개</b> · 자동 채점 <b>' + U.yAutoMax(a) + '점</b>' + (a.essayPts ? ' + 서술형 <b>' + a.essayPts + '점</b>(선생님 채점)' : '') + '<br>정답과 채점 규칙은 OMR 파일에서 그대로 가져왔어요.</div>' : '') +
       '<div class="grid2"><div class="field"><label for="y-max">최대 채점 횟수</label><input type="number" id="y-max" min="1" max="10" value="' + (a.maxAttempts || 3) + '"></div>' +
       '<div class="field"><label for="y-cool">채점 사이 대기(분)</label><input type="number" id="y-cool" min="0" max="120" value="' + (a.cooldownMin == null ? 5 : a.cooldownMin) + '"></div></div></div>' +
-      '<div id="essay-fields"><div class="field"><label for="f-prompt">논제</label><span class="hint">학생 화면 맨 위에 보여요</span><textarea id="f-prompt" rows="3" placeholder="예: 제시문 (가)의 관점에서 (나)의 주장을 비판하시오.">' + esc(a.prompt || "") + '</textarea></div>' +
-      '<div class="field"><label for="f-pass">제시문</label><span class="hint">줄 맨 앞에 (가), (나)처럼 표시하면 제시문이 나뉘어요. 교사용 해설은 넣지 마세요.</span><textarea id="f-pass" rows="8" placeholder="(가) 첫 번째 제시문&#10;&#10;(나) 두 번째 제시문">' + esc(KHS.essay.passagesText(a.passages)) + '</textarea></div>' +
-      '<div class="grid2"><div class="field"><label for="f-min">최소 글자 수</label><input type="number" id="f-min" min="0" value="' + (a.minChars || 0) + '"></div>' +
-      '<div class="field"><label for="f-maxc">최대 글자 수</label><span class="hint">띄어쓰기 포함</span><input type="number" id="f-maxc" min="0" value="' + (a.maxChars || "") + '"></div></div>' +
-      '<div class="field"><label for="f-rub">채점 항목</label><span class="hint">한 줄에 하나: 항목 이름 배점</span><textarea id="f-rub" rows="4">' + esc(KHS.essay.rubricText(a.rubric)) + '</textarea></div></div>' +
+      '<div id="essay-fields">' + KHS.essay.formHtml(a) + '</div>' +
       '<div class="field"><label for="f-video">영상 링크 (유튜브)</label><span class="hint">유튜브에 \'일부 공개\'로 올린 영상 주소를 붙여 넣으세요.</span><input type="url" id="f-video" value="' + esc(a.videoUrl || "") + '"></div>' +
       '<div class="field"><label for="f-files">자료 링크</label><span class="hint">한 줄에 하나: 이름 | 주소. 채점이 끝난 뒤에만 보여 줄 자료(해설지)는 끝에 | 완료후</span>' +
       '<textarea id="f-files" placeholder="문제지 PDF | https://...&#10;해설지 PDF | https://... | 완료후">' + esc((a.files || []).map(function (f) { return f.name + " | " + f.url + (f.afterDone ? " | 완료후" : ""); }).join("\n")) + '</textarea></div>' +
@@ -715,7 +711,7 @@
       (editId ? '<span class="sp" style="flex:1"></span><button class="btn danger" id="f-del">삭제</button>' : "") + '</div></div>';
     frame(h);
     function sync() { var t = $("#f-type").value; $("#omr-fields").hidden = t !== "omr"; $("#essay-fields").hidden = t !== "essay"; $("#yaksul-fields").hidden = t !== "yaksul"; }
-    $("#f-type").onchange = sync; sync();
+    $("#f-type").onchange = sync; sync(); KHS.essay.bindForm(document);
     $("#f-cancel").onclick = function () { editId = null; render(); };
     if ($("#f-del")) $("#f-del").onclick = function () {
       var b = $("#f-del");
@@ -769,11 +765,9 @@
         na.sol = solLid ? { lid: solLid, times: times } : null;
       }
       if (t === "essay") {
-        na.minChars = +$("#f-min").value || 0; na.maxChars = +$("#f-maxc").value || 0;
-        if (na.maxChars && na.minChars > na.maxChars) return U.toast("최소 글자 수가 최대보다 커요");
-        na.prompt = $("#f-prompt").value.trim(); na.passages = KHS.essay.parsePassages($("#f-pass").value);
-        na.rubric = KHS.essay.parseRubric($("#f-rub").value);
-        if (!na.rubric.length) return U.toast("채점 항목을 '항목 이름 배점' 꼴로 써 주세요");
+        var ef = KHS.essay.readForm(document);
+        if (typeof ef === "string") return U.toast(ef);
+        for (var ek in ef) if (ef.hasOwnProperty(ek)) na[ek] = ef[ek];
       }
       if (t === "yaksul") {
         if (!a.yitems) return U.toast("약술형은 'OMR 파일로 과제 내기'로 불러와 주세요");
