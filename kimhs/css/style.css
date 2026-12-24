@@ -714,3 +714,13 @@ main.es-wide{max-width:1120px}
 .es-qrow{border-top:1px solid var(--line-soft);padding-top:10px}
 .es-qrow:first-child{border-top:0;padding-top:0}
 @media (max-width:640px){.grid3{grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1fr)}}
+
+/* 처음 들어온 학생: 짧은 단계 안내 · 환영 카드 (2026-12-24) */
+.steps-mini{list-style:none;display:flex;gap:6px;margin:12px 0 0;padding:0;counter-reset:s}
+.steps-mini li{flex:1;counter-increment:s;font-size:13px;color:var(--ink-3);border-top:3px solid var(--line);padding-top:6px}
+.steps-mini li::before{content:counter(s) ". "}
+.steps-mini li.on{color:var(--ink);border-top-color:var(--primary);font-weight:600}
+.welcome{margin:0 0 22px;padding:18px 20px;border-left:4px solid var(--ok)}
+.welcome .wc-ok{font-size:17px;font-weight:700;margin:0 0 10px}
+.welcome .wc-step{padding:10px 0;border-top:1px solid var(--line-soft)}
+.welcome .wc-step a{margin-left:6px}

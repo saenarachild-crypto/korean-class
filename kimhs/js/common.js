@@ -320,14 +320,15 @@
     return '<div class="eyebrow"><i></i><span class="mono muted">2027 수능 국어 · 인문 논술 · 약술 논술</span></div>';
   };
   // 카카오톡·인스타그램 등 앱 안 브라우저: 구글 로그인이 막힘 → 외부 브라우저로 열기 안내
-  U.inApp = function () { return /KAKAOTALK|Instagram|FBAN|FBAV|NAVER\(inapp|Line\//i.test(navigator.userAgent || ""); };
+  U.inApp = function () { return /KAKAOTALK|KAKAOSTORY|Instagram|FBAN|FBAV|NAVER\(inapp|Line\/|BAND\/|DaumApps|everytimeApp/i.test(navigator.userAgent || ""); };
   U.inAppNotice = function () {
     if (!U.inApp()) return "";
     var url = location.href, kakao = /KAKAOTALK/i.test(navigator.userAgent);
     var ext = kakao ? "kakaotalk://web/openExternal?url=" + encodeURIComponent(url) : "";
     return '<div class="card" style="margin-top:16px;border-color:var(--tertiary)"><b>사파리·크롬에서 열어야 로그인돼요</b>' +
       '<p class="small muted" style="margin-top:6px">' + (kakao ? '아래 버튼을 누르세요. 안 되면 오른쪽 아래 ⋯ → \'다른 브라우저로 열기\'.' : '오른쪽 위나 아래의 ⋯ 메뉴에서 \'브라우저로 열기\'를 누르세요.') + '</p>' +
-      (ext ? '<a class="btn primary" style="width:100%;margin-top:10px" href="' + ext + '">사파리·크롬으로 열기</a>' : "") + '</div>';
+      (ext ? '<a class="btn primary" style="width:100%;margin-top:10px" href="' + ext + '">사파리·크롬으로 열기</a>' : "") +
+      '<button type="button" class="btn" style="width:100%;margin-top:8px" onclick="KHS.u.copy(location.href).then(function (ok) { KHS.u.toast(ok ? \'주소를 복사했어요. 사파리·크롬 주소창에 붙여 넣으세요\' : \'복사하지 못했어요\'); })">주소 복사하기</button></div>';
   };
   // 카톡·인스타 같은 앱 안 브라우저면 사파리·크롬으로 바로 넘긴다 (한 번만 시도)
   U.escapeInApp = function () {
@@ -338,6 +339,11 @@
     if (/Android/i.test(ua)) { location.href = "intent://" + url.replace(/^https?:\/\//, "") + "#Intent;scheme=https;package=com.android.chrome;end"; return true; }
     return false;
   };
+  // 홈 화면에 추가: 안드로이드 크롬은 설치 창을 띄울 수 있고, 아이폰은 공유 버튼 안내
+  U.ios = function () { return /iPhone|iPad|iPod/i.test(navigator.userAgent || "") || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1); };
+  U.standalone = function () { return (window.matchMedia && matchMedia("(display-mode: standalone)").matches) || navigator.standalone === true; };
+  U.installEvt = null;
+  window.addEventListener("beforeinstallprompt", function (e) { e.preventDefault(); U.installEvt = e; if (U.onInstallReady) U.onInstallReady(); });
   window.onerror = function (msg) {
     var b = document.getElementById("errbar");
     if (b) { b.textContent = "화면에 오류가 생겼어요. 새로 고침해도 안 되면 선생님께 이 문구를 캡처해 보내 주세요: " + msg; b.hidden = false; }

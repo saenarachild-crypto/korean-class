@@ -1467,7 +1467,7 @@
     }
     function byUid(uid) { for (var i = 0; i < students.length; i++) if (students[i].uid === uid) return students[i]; return null; }
     function inviteText(c) {
-      return "[김현석 국어] " + c.name + " 초대\n\n아래 링크를 누르고 '구글로 시작하기' → 이름 확인 → 끝!\n" + base + "app.html?code=" + (c.code || "") + "\n\n카톡에서 누르면 사파리·크롬으로 넘어가요. 안 넘어가면 ⋯ → 다른 브라우저로 열기\n(초대 코드: " + (c.code || "") + ")";
+      return "[김현석 국어] " + c.name + " 초대\n\n아래 링크를 누르고 '구글로 시작하기' → 구글 계정 고르기 → 끝!\n" + base + "app.html?code=" + (c.code || "") + "\n\n카톡에서 누르면 사파리·크롬으로 넘어가요. 안 넘어가면 ⋯ → 다른 브라우저로 열기\n(초대 코드: " + (c.code || "") + ")";
     }
     U.$$("[data-inv]").forEach(function (el) {
       var c = cls(el.getAttribute("data-inv"));

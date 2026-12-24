@@ -319,7 +319,7 @@
     saveJoin: function () { return Promise.resolve(); },
     deleteJoin: function () { return Promise.resolve(); },
     // 데모: 막 가입한 새 학생으로 들어가 보기
-    demoNewStudent: function () { var d = load(), uid = "new" + Date.now(); d.users.push({ uid: uid, name: "", email: "new@demo", role: "student", status: "pending", classIds: [], parentPhone: "" }); persist(); return demo.demoLogin(uid); }
+    demoNewStudent: function (name) { var d = load(), uid = "new" + Date.now(); d.users.push({ uid: uid, name: name || "", email: "new@demo", role: "student", status: "pending", classIds: [], parentPhone: "" }); persist(); return demo.demoLogin(uid); }
   };
   // 강의·자료·질문·상담: 같은 모양의 함수들
   function dList(name, pred) { return Promise.resolve(clone((load()[name] || []).filter(pred || function () { return true; }))); }
