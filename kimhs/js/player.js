@@ -50,7 +50,8 @@
     var out = [];
     String(text || "").split("\n").forEach(function (line) {
       var m = line.trim().match(/^((?:\d{1,2}:)?\d{1,2}:\d{2})\s*[-·|]?\s*(.+)$/);
-      if (m) { var t = parseTime(m[1]); if (t != null) out.push({ t: t, title: m[2].trim() }); }
+      // "05:30 제목 || 설명 요약" — || 뒤는 그 구간에서 무엇을 설명하는지 한두 줄
+      if (m) { var t = parseTime(m[1]); if (t != null) { var pr = m[2].split("||"); out.push({ t: t, title: pr[0].trim(), sum: pr.slice(1).join("||").trim() }); } }
     });
     return out.sort(function (a, b) { return a.t - b.t; });
   }

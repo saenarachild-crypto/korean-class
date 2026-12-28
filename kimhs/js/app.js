@@ -367,8 +367,23 @@
     var v = views[key] || { kind: "lec", ref: l.id, uid: me.uid, count: 0, first: new Date().toISOString(), done: false };
     views[key] = v; return v;
   }
+  // 내 학습 기록: 켜 둔 시간·재생 시간·실제로 본 구간(넘긴 곳 제외)·마지막 위치
+  function seenSecs(v) {
+    var b = v.seen || "", c = 0; for (var k = 0; k < b.length; k++) if (b.charAt(k) === "1") c++;
+    return v.dur ? Math.min(v.dur, c * 10) : c * 10;
+  }
+  function recCard(v) {
+    var p = v.pct || 0;
+    return '<div class="lrec-h"><div><p class="small muted">내 학습 기록</p><b>넘긴 부분은 빼고 본 만큼만 세요</b></div><span class="lrec-p">' + p + '%</span></div>' +
+      '<span class="pbar lrec-bar"><i style="width:' + p + '%"></i></span>' +
+      '<div class="lrec-g"><div><span>페이지 켜 둔 시간</span><b>' + fmtT(v.act || 0) + '</b></div><div><span>영상 재생 시간</span><b>' + fmtT(v.secs || 0) + '</b></div>' +
+      '<div class="on"><span>실제로 본 구간</span><b>' + fmtT(seenSecs(v)) + '</b></div><div><span>마지막 위치</span><b>' + fmtT(v.pos || 0) + (v.dur ? ' / ' + fmtT(v.dur) : '') + '</b></div></div>' +
+      '<p class="small muted" style="margin-top:10px">' + (v.secs ? '기록은 선생님도 함께 봐요. ' : '재생을 시작하면 기록이 쌓여요. ') + '카메라·마이크·키 입력은 기록하지 않아요.</p>';
+  }
+  function renderRec() { var bx = $("#lrec"); if (bx && pstate) bx.innerHTML = recCard(pstate.v); }
   function stopPlayer() {
     if (nextTimer) { clearInterval(nextTimer); nextTimer = null; }
+    if (pstate && pstate.actTimer) { clearInterval(pstate.actTimer); pstate.actTimer = null; }
     if (pstate) { flushView(true); }
     if (player) { player.destroy(); player = null; }
     document.removeEventListener("visibilitychange", awayNote);
@@ -422,6 +437,8 @@
     var chs = st.chapters, cur = -1;
     for (var j = 0; j < chs.length; j++) if (t >= chs[j].t) cur = j;
     if (cur !== st.curCh) { st.curCh = cur; U.$$("[data-ch]").forEach(function (b, idx) { b.setAttribute("aria-current", idx === cur ? "true" : "false"); }); }
+    var tn = $("#tlnow"); if (tn) tn.textContent = fmtT(t) + (dur ? ' / ' + fmtT(dur) : '');
+    renderRec();
   }
   function nextLecture(l) {
     var same = lectures.filter(function (x) { return x.series === l.series; });
@@ -461,8 +478,13 @@
         '<div class="vrow"><span class="small muted">구간 반복</span><button class="chip" id="loopA">A 지점</button><button class="chip" id="loopB">B 지점</button><button class="chip" id="loopX" hidden>반복 끄기</button><span class="small muted" id="loopInfo"></span></div>' +
         '<div class="vrow"><button class="btn small" id="stuck">여기 이해 안 돼요</button><span class="small muted" id="stuckInfo">' + ((v.stuck || []).length ? '표시한 곳 ' + v.stuck.length + '개' : '누르면 지금 장면이 선생님께 표시돼요') + '</span></div></div>';
     }
-    if (chapters.length) h += '<h3 class="sub-title">목차</h3><div class="chapters">' + chapters.map(function (c, i) {
+    var withSum = chapters.some(function (c) { return c.sum; });
+    if (chapters.length && withSum) h += '<h3 class="sub-title">설명 구간 <span class="small muted" id="tlnow">' + (v.dur ? '0:00 / ' + fmtT(v.dur) : '') + '</span></h3>' +
+      '<p class="small muted" style="margin:-6px 0 10px">누르면 그 설명부터 바로 나와요. 시험 전에 볼 부분만 골라 봐도 돼요.</p><div class="chapters timeline">' + chapters.map(function (c, i) {
+      return '<button data-ch="' + i + '"' + (has ? "" : " disabled") + '><span class="t">' + fmtT(c.t) + '</span><span class="tl-b"><b>' + esc(c.title) + '</b>' + (c.sum ? '<span class="tl-s">' + esc(c.sum) + '</span>' : '') + '</span></button>'; }).join("") + '</div>';
+    else if (chapters.length) h += '<h3 class="sub-title">목차</h3><div class="chapters">' + chapters.map(function (c, i) {
       return '<button data-ch="' + i + '"' + (has ? "" : " disabled") + '><span class="t">' + fmtT(c.t) + '</span>' + esc(c.title) + '</button>'; }).join("") + '</div>';
+    if (has) h += '<div class="card lrec" id="lrec">' + recCard(v) + '</div>';
     if (l.note) h += '<div class="note">' + esc(l.note) + '</div>';
     var fl = (l.files || []).map(function (f) { return '<a class="btn small" href="' + esc(f.url) + '" target="_blank" rel="noopener">' + esc(f.name) + '</a>'; }).join("");
     if (fl) h += '<div class="files">' + fl + '</div>';
@@ -490,6 +512,12 @@
     $("#ntext").onkeydown = function (e) { if (e.key === "Enter" || e.keyCode === 13) { e.preventDefault(); addNote(); } };
     if (!has) return;
     pstate = { v: v, dirty: false, savedAt: Date.now(), chapters: chapters, curCh: -2, loopA: null, loopB: null, ckOpen: false, shown: {} };
+    pstate.actTimer = setInterval(function () {
+      if (!pstate || document.hidden) return;
+      pstate.v.act = (pstate.v.act || 0) + 1; pstate.dirty = true;
+      if (!player || !player.playing || !player.playing()) renderRec(); // 멈춰 있을 때도 켜 둔 시간은 올라간다
+      flushView(false);
+    }, 1000);
     var savedRate = 1; try { savedRate = +localStorage.getItem("khs-rate") || 1; } catch (e) { /* 무시 */ }
     var resumeAt = startAt != null ? startAt : (v.pos > 15 && (!v.dur || v.pos < v.dur - 20) ? v.pos : 0);
     if (file) {
