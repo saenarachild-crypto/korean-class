@@ -48,3 +48,31 @@
 - **데이터**: 선생님 화면 → 데이터 탭. 학생별 제출률·첫 채점 평균·시청·질문 수, 영역별 오답률, 질문 유형. CSV로 내려받아 한 달에 한 번 백업하세요.
 - **개인정보 동의**: 학생이 처음 들어올 때 동의해야 시작됩니다. 동의 시각은 학생 탭에 보입니다.
 - 새 컬렉션: lectures, materials, views, questions, faq, messages, threads, notes. 보안 규칙(firestore.rules)을 다시 붙여 넣고 게시하세요.
+
+## 푸시 알림 (2026-12 추가)
+
+학생이 앱에서 「알림 켜기」를 한 번 누르면 폰 잠금 화면에 알림이 떠요. 안드로이드는 크롬에서 바로, 아이폰은 **홈 화면에 추가한 앱 + iOS 16.4 이상**에서만 돼요.
+
+- 화면: 선생님 → 더보기 → **알림** (공개 키·알림 켠 반·자동 알림 설정, 직접 보내기, 보낸 기록). 공지 쓰기에서 「저장하면서 알림도 보내기」도 돼요.
+- 자동 알림: 새 강의가 열릴 때(밤 11시~아침 7시 30분 사이면 아침에), 과제 마감 전날 밤(안 낸 학생만), 제한 시간이 있는 과제(모의고사) 열리기 약 10분 전.
+- 알림 켠 반에만 버튼이 보이고 자동 알림이 가요. 처음엔 시범반 하나로 시험하세요.
+- 새 파일: `firebase-messaging-sw.js`(알림 받는 일꾼), `js/push.js`, `functions/`(알림 서버), `firebase.json`, `.firebaserc`.
+- 새 컬렉션: settings(push, pushServer), pushTokens, pushes, pushLog. 보안 규칙(firestore.rules)을 다시 게시하세요.
+
+### 처음 한 번 준비
+1. **공개 키**: Firebase 콘솔 → 프로젝트 설정 → 클라우드 메시징 → 웹 푸시 인증서 → 키 쌍 생성 → 복사해서 선생님 화면 → 알림 → 공개 키 칸에 붙여 넣고 저장.
+2. **보안 규칙**: Firestore → 규칙 탭에 `firestore.rules` 전체를 붙여 넣고 게시.
+3. **알림 서버 올리기** (맥 터미널, 한 번만):
+   ```
+   npm install -g firebase-tools
+   firebase login
+   cd ~/(GitHub Desktop의 korean-class 폴더)/kimhs/functions && npm install && cd ..
+   firebase deploy --only functions
+   ```
+   처음 올릴 때 Cloud Build·Cloud Scheduler 같은 기능을 켜도 되냐고 물으면 Y. 이미지 정리 기간을 물으면 1일.
+4. 선생님 화면 → 알림 → 준비 상태 세 줄이 모두 초록색이면 끝.
+
+### 비용 (Blaze 요금제)
+- 알림 발송(FCM)은 무료.
+- 자동 알림 서버는 5분마다 한 번 돌아요(한 달 약 8,640번). Cloud Functions·Firestore·Cloud Scheduler 무료 한도 안이라 보통 0원.
+- 함수 이미지 보관(Artifact Registry)에 한 달 몇십 원~몇백 원이 생길 수 있어요.

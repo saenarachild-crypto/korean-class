@@ -127,8 +127,48 @@
   }
   function enter() {
     tab = "todo";
-    S.listClasses().then(function (c) { classes = c; return loadAll(); }).then(function () { markSeen(); renderMain(); openDeep(); })
+    S.listClasses().then(function (c) { classes = c; return loadAll(); }).then(loadPush).then(function () { markSeen(); renderMain(); openDeep(); })
       .catch(function (e) { root.innerHTML = '<div class="login"><div class="card">과제를 불러오지 못했어요: ' + esc(e.message) + '</div></div>'; });
+  }
+
+  /* ---------- 알림 받기 (선생님이 알림을 켠 반만) ---------- */
+  function loadPush() {
+    if (!KHS.push || me.preview) return null;
+    return KHS.push.loadSettings().then(function () { KHS.push.refresh(me); }, function () { return null; });
+  }
+  function pushOk() { return KHS.push && !me.preview && KHS.push.enabledFor(me.classIds); }
+  function pushLater() { try { return +localStorage.getItem("khs-push-later-" + me.uid) || 0; } catch (e) { return 0; } }
+  var PUSH_WHAT = "새 강의가 열릴 때, 과제 마감 전날 밤, 모의고사 시작 10분 전에 알려 드려요.";
+  function pushCard() {
+    if (!pushOk() || KHS.push.isOn(me) || KHS.push.permission() === "denied") return "";
+    if (Date.now() - pushLater() < 3 * 86400000) return "";
+    var P = KHS.push, h = '<section class="card push-card" id="pushcard"><b>알림 받기</b><p class="small" style="margin-top:6px">' + PUSH_WHAT + '</p>';
+    if (P.needsHomeScreen()) h += '<p class="small" style="margin-top:8px">아이폰은 <b>홈 화면에 추가한 앱</b>에서만 알림이 와요. 사파리 아래 <b>공유 버튼(□↑)</b> → <b>홈 화면에 추가</b> → 홈 화면의 「김현석 국어」로 열어서 여기 버튼을 눌러 주세요.</p>';
+    else if (!P.basicSupport()) h += '<p class="small muted" style="margin-top:8px">이 브라우저는 알림을 받을 수 없어요. 크롬으로 열거나 홈 화면에 추가해 주세요.</p>';
+    else h += '<button class="btn primary" id="push-on" style="width:100%;margin-top:10px">알림 켜기</button>';
+    return h + '<button class="btn small" id="push-later" style="margin-top:8px">나중에</button></section>';
+  }
+  function pushSetting() {
+    if (!pushOk()) return "";
+    var P = KHS.push, on = P.isOn(me), st;
+    if (on) st = '<span class="pill done">켜짐</span>';
+    else if (P.permission() === "denied") st = '<span class="pill none">막힘</span>';
+    else st = '<span class="pill none">꺼짐</span>';
+    var h = '<div class="card" style="margin-top:24px"><b>알림</b> ' + st + '<p class="small muted" style="margin-top:6px">' + PUSH_WHAT + '</p>';
+    if (on) h += '<button class="btn small" id="push-off" style="margin-top:10px">이 기기 알림 끄기</button>';
+    else if (P.permission() === "denied") h += '<p class="small" style="margin-top:8px">알림이 막혀 있어요. 휴대폰 <b>설정</b>에서 ' + (U.ios() ? '<b>알림 → 김현석 국어</b>' : '크롬(또는 이 앱)의 <b>알림</b>') + '을 허용한 뒤 다시 열어 주세요.</p>';
+    else if (P.needsHomeScreen()) h += '<p class="small" style="margin-top:8px">아이폰은 홈 화면에 추가한 앱에서 켤 수 있어요.</p>';
+    else if (P.basicSupport()) h += '<button class="btn small primary" id="push-on" style="margin-top:10px">알림 켜기</button>';
+    return h + '</div>';
+  }
+  function bindPush() {
+    var on = $("#push-on"), later = $("#push-later"), off = $("#push-off");
+    if (on) on.onclick = function () {
+      on.disabled = true; on.textContent = "켜는 중…";
+      KHS.push.enable(me).then(function () { U.toast("알림을 켰어요"); renderMain(); }, function (e) { on.disabled = false; on.textContent = "알림 켜기"; U.toast(e.message); renderMain(); });
+    };
+    if (later) later.onclick = function () { try { localStorage.setItem("khs-push-later-" + me.uid, String(Date.now())); } catch (e) { /* 무시 */ } renderMain(); };
+    if (off) off.onclick = function () { KHS.push.disable(me).then(function () { U.toast("이 기기 알림을 껐어요"); renderMain(); }); };
   }
 
   /* ---------- 메인 ---------- */
@@ -216,6 +256,7 @@
         '<p class="small muted" style="margin:-4px 0 10px">' + (todayLec[0].dueAt ? U.fmtDate(todayLec[0].dueAt, true) + '까지 보면 돼요' : '오늘 안에 보면 돼요') + '</p><div class="list">' + todayLec.map(lecCard).join("") + '</div>' + body;
       if (notices.length) body = '<div id="nsrings"></div>' + body;
       body = welcomeCard() + body;
+      if (!welcomeCard()) body = pushCard() + body;
       var lecTodo = lectures.filter(function (l) { if (todayLec.indexOf(l) >= 0) return false; var k = lecStage(l, views["lec_" + l.id]).k; return k === "progress" || k === "quiz" || k === "review" || (k === "none" && l.dueAt && new Date(l.dueAt) < now); });
       if (lecTodo.length) body += '<h2 class="sec-title">강의 할 일</h2><div class="list">' + lecTodo.map(lecCard).join("") + '</div>';
       var soon = upcoming.filter(function (a) { return new Date(a.openAt) - now < 7 * 86400000; });
@@ -232,6 +273,7 @@
     } else {
       body += renderRecord(done) + analysis() + wrongNote() + lecWrongNote();
       body += '<h2 class="sec-title">끝낸 과제</h2>' + (done.length ? '<div class="list">' + done.map(taskCard).join("") + '</div>' : '<div class="empty">아직 끝낸 과제가 없어요.</div>');
+      body += pushSetting();
       if (!me.preview) body += '<div class="card" style="margin-top:24px"><b>학부모 연락처</b> <span class="small muted">선택 · 주간 학습 리포트를 받을 번호</span><div style="display:flex;gap:8px;margin-top:10px"><input type="tel" id="pp" value="' + esc(me.parentPhone || "") + '" placeholder="010-0000-0000" style="flex:1"><button class="btn small" id="ppsave">저장</button></div></div>';
     }
     var nt = todo.length + late.length, na = newAnswers(), nm = unreadTalk();
@@ -245,6 +287,7 @@
     bindWrongNote();
     U.$$(".task[data-lid]").forEach(function (b) { b.onclick = function () { openLecture(b.getAttribute("data-lid")); }; });
     if (tab === "todo") { bindWelcome(); bindNotices(); }
+    bindPush();
     if (tab === "learn") bindLearn();
     if (tab === "qna") bindQna();
     if (tab === "talk") bindTalk();

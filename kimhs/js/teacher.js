@@ -56,13 +56,13 @@
       '<main class="wrap"><div class="tabs" role="tablist">' + tb("today", "오늘" + (todayCount() ? " " + todayCount() : "")) + tb("status", "과제 현황") + tb("students", "학생" + (pend ? " " + pend : "")) +
       '<button role="tab" data-t="more" aria-selected="' + (tab === "more" || isMore(tab)) + '">더보기</button></div>' + (isMore(tab) ? moreChips() : "") + body + '</main>';
     $("#out").onclick = function () { S.signOut(); };
-    U.$$(".tabs button, .more-chips button").forEach(function (b) { b.onclick = function () { tab = b.getAttribute("data-t"); editId = null; learnEdit = null; nEdit = null; lesEdit = null; offEdit = null; bankView = null; render(); }; });
+    U.$$(".tabs button, .more-chips button").forEach(function (b) { b.onclick = function () { tab = b.getAttribute("data-t"); editId = null; learnEdit = null; nEdit = null; pushData = null; lesEdit = null; offEdit = null; bankView = null; render(); }; });
   }
   function openQ() { return questions.filter(function (q) { return q.status === "open"; }).length; }
   function unreadThreads() { return threads.filter(function (t) { return t.lastFrom === "student" && (!t.teacherReadAt || t.teacherReadAt < t.lastAt); }); }
   function stu(uid) { for (var i = 0; i < students.length; i++) if (students[i].uid === uid) return students[i]; return { uid: uid, name: "(알 수 없음)", classIds: [] }; }
   // 자주 안 쓰는 화면은 '더보기'로 접는다
-  var MORE = [["assign", "과제 만들기"], ["learn", "강의·자료"], ["news", "공지"], ["qna", "질문"], ["talk", "상담"], ["attend", "출결"], ["lessons", "오프라인 수업"], ["report", "학부모 리포트"], ["data", "데이터"]];
+  var MORE = [["assign", "과제 만들기"], ["learn", "강의·자료"], ["news", "공지"], ["push", "알림"], ["qna", "질문"], ["talk", "상담"], ["attend", "출결"], ["lessons", "오프라인 수업"], ["report", "학부모 리포트"], ["data", "데이터"]];
   function isMore(t) { for (var i = 0; i < MORE.length; i++) if (MORE[i][0] === t) return true; return false; }
   function moreLabel(t) {
     if (t === "qna" && openQ()) return "질문 " + openQ();
@@ -134,6 +134,7 @@
     if (tab === "students") return renderStudents();
     if (tab === "learn") return renderLearn();
     if (tab === "news") return renderNews();
+    if (tab === "push") return renderPush();
     if (tab === "qna") return renderQna();
     if (tab === "talk") return renderTalk();
     if (tab === "data") return renderData();
@@ -1157,6 +1158,7 @@
     });
   }
   function renderNewsForm() {
+    if (KHS.push && !KHS.push.settings()) { KHS.push.loadSettings().then(function () { if (tab === "news" && nEdit) renderNewsForm(); }); }
     var o = null; notices.forEach(function (n) { if (n.id === nEdit.id) o = n; });
     var now = new Date(), wk = Math.ceil(now.getDate() / 7);
     o = o || { kind: "공지", week: (now.getMonth() + 1) + "월 " + wk + "주차", title: "", body: "", cta: null, theme: "dark", public: false, popup: false,
@@ -1174,7 +1176,8 @@
       '<div class="field"><label for="n-end">종료일</label><input type="date" id="n-end" value="' + esc(o.end || "") + '"></div></div>' +
       '<div class="field"><label>보이는 반</label>' + classBoxes(o.classIds) + '</div>' +
       '<div class="checks"><label><input type="checkbox" id="n-pub"' + (o.public ? " checked" : "") + '> 홈페이지에도 공개 (로그인 안 한 사람도 봐요)</label>' +
-      '<label><input type="checkbox" id="n-pop"' + (o.popup ? " checked" : "") + '> 바로 띄우기 (처음 들어올 때 한 번 저절로 열림)</label></div>' +
+      '<label><input type="checkbox" id="n-pop"' + (o.popup ? " checked" : "") + '> 바로 띄우기 (처음 들어올 때 한 번 저절로 열림)</label>' +
+      (KHS.push && KHS.push.settings() && KHS.push.settings().vapidKey ? '<label><input type="checkbox" id="n-push"> 저장하면서 알림도 보내기 (알림을 켠 반의 학생 폰에 제목·본문 첫 줄이 떠요)</label>' : '') + '</div>' +
       '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:16px"><button class="btn" id="n-prev">미리 보기</button><button class="btn primary" id="n-save">저장</button><button class="btn" id="n-cancel">취소</button>' +
       (nEdit.id ? '<span style="flex:1"></span><button class="btn danger" id="n-del">삭제</button>' : '') + '</div></div>';
     frame(h);
@@ -1201,8 +1204,120 @@
       if (!n.title) return U.toast("제목을 써 주세요");
       if (!n.public && !n.classIds.length) return U.toast("보이는 반을 고르거나 홈페이지 공개를 켜 주세요");
       if (n.start && n.end && n.end < n.start) return U.toast("종료일이 시작일보다 앞이에요");
-      S.saveNotice(n).then(function () { U.toast("저장했어요"); nEdit = null; return loadAll(); }).then(render);
+      var withPush = $("#n-push") && $("#n-push").checked;
+      S.saveNotice(n).then(function (saved) {
+        var id = (saved && saved.id) || n.id;
+        if (withPush && n.classIds.length) {
+          return KHS.push.send({ kind: "notice", title: n.title, body: (n.body || "").split("\n")[0], classIds: n.classIds, url: "app.html" + (id ? "?n=" + id : ""), by: me.uid })
+            .then(function () { U.toast("저장하고 알림을 보냈어요. 결과는 더보기 → 알림에서 봐요"); }, function (e) { U.toast("저장은 했지만 알림은 못 보냈어요: " + e.message); });
+        }
+        U.toast("저장했어요");
+      }).then(function () { nEdit = null; return loadAll(); }).then(render);
     };
+  }
+
+  /* ---------- 알림 (푸시) ---------- */
+  var pushData = null;
+  function pushLoad() {
+    var P = KHS.push;
+    return Promise.all([P.loadSettings(), P.listPushes().catch(function () { return []; }), P.listTokens().catch(function () { return []; }), P.serverStatus()])
+      .then(function (r) { pushData = { set: JSON.parse(JSON.stringify(r[0])), list: r[1], tokens: r[2], server: r[3] }; });
+  }
+  function pushClassStat(cid) { // 반 학생 중 알림을 켠 학생 수
+    var tg = students.filter(function (s) { return s.status === "active" && s.classIds.indexOf(cid) >= 0; });
+    var on = {}; pushData.tokens.forEach(function (t) { on[t.uid] = (on[t.uid] || 0) + 1; });
+    return { all: tg.length, on: tg.filter(function (s) { return on[s.uid]; }).length };
+  }
+  function pushReach(cids) {
+    var uids = {}; students.forEach(function (s) { if (s.status === "active" && s.classIds.some(function (c) { return cids.indexOf(c) >= 0; })) uids[s.uid] = 1; });
+    var n = 0, dev = 0, who = {}; pushData.tokens.forEach(function (t) { if (uids[t.uid]) { dev++; if (!who[t.uid]) { who[t.uid] = 1; n++; } } });
+    return { students: n, devices: dev };
+  }
+  var PUSH_KIND = { notice: "공지", manual: "직접", test: "시험", lecture: "새 강의", due: "마감 전날", mock: "모의고사" };
+  function renderPush() {
+    var P = KHS.push;
+    if (!P) return frame('<div class="empty">알림 기능을 불러오지 못했어요.</div>');
+    if (!pushData) { frame('<p class="small muted">불러오는 중…</p>'); pushLoad().then(function () { if (tab === "push") renderPush(); }, function (e) { frame('<div class="empty">불러오지 못했어요: ' + esc(e.message) + '</div>'); }); return; }
+    var st = pushData.set, sv = pushData.server, now = Date.now();
+    var svOk = sv && sv.lastRun && now - new Date(sv.lastRun).getTime() < 30 * 60000;
+    var myOn = P.isOn(me);
+    var h = '<p class="small muted" style="margin-bottom:14px">학생이 앱에서 「알림 켜기」를 한 번 누르면, 폰 잠금 화면에 카톡처럼 알림이 떠요. 안드로이드는 크롬에서 바로, 아이폰은 홈 화면에 추가한 앱(iOS 16.4 이상)에서만 돼요.</p>';
+    // 1. 준비 상태
+    h += '<div class="card"><b>준비 상태</b><ol class="push-ready" style="margin:10px 0 0 18px;line-height:1.9">' +
+      '<li>웹 푸시 공개 키 ' + (st.vapidKey ? '<span class="pill done">넣음</span>' : '<span class="pill none">아직</span>') + '</li>' +
+      '<li>알림 서버(자동 알림·보내기) ' + (svOk ? '<span class="pill done">작동 중</span> <span class="small muted">' + U.fmtDate(sv.lastRun, true) + ' 확인</span>' : sv && sv.lastRun ? '<span class="pill none">멈춤</span> <span class="small muted">마지막 ' + U.fmtDate(sv.lastRun, true) + '</span>' : '<span class="pill none">아직 안 올림</span>') + '</li>' +
+      '<li>알림 켠 반 ' + (st.classIds.length ? '<span class="pill done">' + st.classIds.length + '개</span>' : '<span class="pill none">없음</span>') + '</li></ol>';
+    if (!st.vapidKey) h += '<details style="margin-top:10px" open><summary class="small" style="cursor:pointer"><b>공개 키 받는 법</b></summary><ol class="small" style="margin:8px 0 0 18px;line-height:1.8">' +
+      '<li>console.firebase.google.com → kimhs-korean 프로젝트</li><li>왼쪽 위 톱니바퀴 → <b>프로젝트 설정</b> → <b>클라우드 메시징</b> 탭</li>' +
+      '<li>맨 아래 <b>웹 구성 → 웹 푸시 인증서</b>에서 <b>키 쌍 생성</b></li><li>생긴 긴 글자(키 쌍)를 복사해 아래 칸에 붙여 넣고 저장. 이 키는 공개용이라 밖에 보여도 괜찮아요.</li></ol></details>';
+    h += '<div class="field" style="margin-top:12px"><label for="p-vapid">웹 푸시 공개 키</label><input type="text" id="p-vapid" value="' + esc(st.vapidKey) + '" placeholder="B로 시작하는 긴 글자" autocomplete="off" spellcheck="false"></div></div>';
+    // 2. 반과 자동 알림
+    h += '<div class="card" style="margin-top:16px"><b>알림 켠 반</b> <span class="small muted">여기 고른 반의 학생에게만 「알림 켜기」 버튼이 보이고 자동 알림이 가요. 처음엔 시범반 하나로 시험하세요.</span>' +
+      '<div class="checks" style="margin-top:10px">' + classes.map(function (c) { var cs = pushClassStat(c.id);
+        return '<label><input type="checkbox" class="p-cls" value="' + c.id + '"' + (st.classIds.indexOf(c.id) >= 0 ? " checked" : "") + '> ' + esc(c.name) + ' <span class="small muted">알림 켠 학생 ' + cs.on + ' / ' + cs.all + '</span></label>'; }).join("") + '</div>' +
+      '<div style="margin-top:14px"><b>자동 알림</b></div><div class="checks" style="margin-top:6px">' +
+      '<label><input type="checkbox" id="p-a-lec"' + (st.auto.lecture ? " checked" : "") + '> 새 강의가 열리면 (밤 11시~아침 7시에 열린 강의는 아침 7시 30분에)</label>' +
+      '<label><input type="checkbox" id="p-a-due"' + (st.auto.due ? " checked" : "") + '> 과제 마감 전날 밤, 아직 안 낸 학생에게만</label>' +
+      '<label><input type="checkbox" id="p-a-mock"' + (st.auto.mock ? " checked" : "") + '> 모의고사(제한 시간이 있는 과제) 열리기 10분 전</label></div>' +
+      '<div class="field" style="margin-top:10px;max-width:220px"><label for="p-hour">마감 전날 알림 시각</label><select id="p-hour">' + [18, 19, 20, 21, 22].map(function (x) { return '<option value="' + x + '"' + (st.dueHour === x ? " selected" : "") + '>밤 ' + (x - 12) + '시</option>'; }).join("") + '</select></div>' +
+      '<button class="btn primary" id="p-save" style="margin-top:12px">설정 저장</button></div>';
+    // 3. 보내기
+    var defCls = st.classIds.length ? st.classIds : [];
+    h += '<div class="card" style="margin-top:16px"><b>알림 보내기</b>' +
+      '<div class="field" style="margin-top:10px"><label for="p-title">제목</label><input type="text" id="p-title" maxlength="40" placeholder="오늘 수업 자료 올렸어요"></div>' +
+      '<div class="field"><label for="p-body">내용</label><span class="hint">잠금 화면에는 두세 줄만 보여요</span><textarea id="p-body" maxlength="150" rows="3" placeholder="공부함에서 1주차 교재를 내려받아 오세요"></textarea></div>' +
+      '<div class="field"><label for="p-go">누르면 열 곳</label><select id="p-go"><option value="app.html">학생 앱 첫 화면(오늘)</option>' +
+        lectures.filter(function (l) { return !l.openAt || new Date(l.openAt) <= new Date(); }).slice(-15).reverse().map(function (l) { return '<option value="app.html?l=' + esc(l.id) + '">강의 · ' + esc(l.title) + '</option>'; }).join("") +
+        assignments.filter(function (a) { return new Date(a.due) > new Date(); }).slice(0, 10).map(function (a) { return '<option value="app.html?a=' + esc(a.id) + '">과제 · ' + esc(a.title) + '</option>'; }).join("") + '</select></div>' +
+      '<div class="field"><label>받을 반</label><div class="checks">' + classes.map(function (c) { return '<label><input type="checkbox" class="p-to" value="' + c.id + '"' + (defCls.indexOf(c.id) >= 0 ? " checked" : "") + '> ' + esc(c.name) + '</label>'; }).join("") + '</div></div>' +
+      '<p class="small muted" id="p-reach"></p>' +
+      '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="btn" id="p-test">나에게 먼저 보내 보기</button><button class="btn primary" id="p-send">반에 보내기</button></div>' +
+      '<p class="small" style="margin-top:12px">이 기기(선생님) 알림: ' + (myOn ? '<span class="pill done">켜짐</span> <button class="btn small" id="p-me-off">끄기</button>' : '<span class="pill none">꺼짐</span> <button class="btn small" id="p-me-on">이 기기로 받기</button>') +
+      ' <span class="muted">시험 알림은 선생님이 켠 기기로만 가요.</span></p></div>';
+    // 4. 기록
+    h += '<h2 class="sec-title">보낸 알림</h2><div class="tw"><table><thead><tr><th>시각</th><th>종류</th><th>제목</th><th>반</th><th>결과</th></tr></thead><tbody>' +
+      (pushData.list.map(function (x) {
+        var res = x.status === "sent" ? (x.sent || 0) + '대 보냄' + (x.failed ? ' · ' + x.failed + '대 실패' : '') + (x.students != null ? ' <span class="muted">(' + x.students + '명)</span>' : '') :
+          x.status === "error" ? '<span class="late">못 보냄</span> <span class="small muted">' + esc(x.error || "") + '</span>' : x.status === "demo" ? '데모' : '<span class="muted">보내는 중</span>';
+        return '<tr><td>' + U.fmtDate(x.at, true) + '</td><td>' + esc(PUSH_KIND[x.kind] || x.kind || "") + '</td><td style="white-space:normal">' + esc(x.title || "") + '</td><td>' + esc((x.classIds || []).map(function (c) { return cls(c).name; }).join(", ")) + '</td><td>' + res + '</td></tr>';
+      }).join("") || '<tr><td colspan="5">아직 보낸 알림이 없어요</td></tr>') + '</tbody></table></div>';
+    frame(h);
+    function reach() {
+      var cids = U.$$(".p-to").filter(function (c) { return c.checked; }).map(function (c) { return c.value; }), r = pushReach(cids);
+      $("#p-reach").textContent = cids.length ? "지금 받을 수 있는 학생 " + r.students + "명 (기기 " + r.devices + "대). 알림을 안 켠 학생에게는 가지 않아요." : "받을 반을 골라 주세요.";
+    }
+    U.$$(".p-to").forEach(function (c) { c.onchange = reach; }); reach();
+    $("#p-save").onclick = function () {
+      var o = { vapidKey: $("#p-vapid").value.trim().replace(/\s+/g, ""), classIds: U.$$(".p-cls").filter(function (c) { return c.checked; }).map(function (c) { return c.value; }),
+        auto: { lecture: $("#p-a-lec").checked, due: $("#p-a-due").checked, mock: $("#p-a-mock").checked }, dueHour: +$("#p-hour").value };
+      if (o.vapidKey && !/^[A-Za-z0-9_-]{80,100}$/.test(o.vapidKey)) return U.toast("공개 키 모양이 아니에요. 키 쌍 글자 전체를 복사해 주세요");
+      P.saveSettings(o).then(function () { U.toast("저장했어요"); pushData = null; renderPush(); }, function (e) { U.toast("저장 실패: " + e.message); });
+    };
+    function collect(kind) {
+      var o = { kind: kind, title: $("#p-title").value.trim(), body: $("#p-body").value.trim(), url: $("#p-go").value, by: me.uid,
+        classIds: kind === "test" ? [] : U.$$(".p-to").filter(function (c) { return c.checked; }).map(function (c) { return c.value; }) };
+      if (!o.title) { U.toast("제목을 써 주세요"); return null; }
+      if (kind !== "test" && !o.classIds.length) { U.toast("받을 반을 골라 주세요"); return null; }
+      return o;
+    }
+    function after(o) {
+      U.toast(o.kind === "test" ? "선생님 기기로 보냈어요" : "보냈어요. 결과는 아래 표에 떠요");
+      var stop = P.watchPush(o.id, function (x) { if (x.status !== "queued") { stop(); pushData = null; if (tab === "push") renderPush(); } });
+      setTimeout(stop, 60000);
+      pushData = null; renderPush();
+    }
+    $("#p-test").onclick = function () {
+      if (!st.vapidKey) return U.toast("공개 키부터 넣어 주세요");
+      if (!myOn) return U.toast("먼저 아래 「이 기기로 받기」를 눌러 주세요");
+      var o = collect("test"); if (!o) return; P.send(o).then(after, function (e) { U.toast("못 보냈어요: " + e.message); });
+    };
+    $("#p-send").onclick = function () {
+      var b = $("#p-send"), o = collect("manual"); if (!o) return;
+      if (!b.getAttribute("data-armed")) { var r = pushReach(o.classIds); if (!r.students) return U.toast("고른 반에 아직 알림을 켠 학생이 없어요"); b.setAttribute("data-armed", "1"); b.textContent = "한 번 더 누르면 " + r.students + "명에게 보내요"; return; }
+      b.disabled = true; P.send(o).then(after, function (e) { b.disabled = false; U.toast("못 보냈어요: " + e.message); });
+    };
+    if ($("#p-me-on")) $("#p-me-on").onclick = function () { P.enable(me).then(function () { U.toast("이 기기로 알림을 받아요"); pushData = null; renderPush(); }, function (e) { U.toast(e.message); }); };
+    if ($("#p-me-off")) $("#p-me-off").onclick = function () { P.disable(me).then(function () { U.toast("이 기기 알림을 껐어요"); pushData = null; renderPush(); }); };
   }
 
   /* ---------- 질문 ---------- */

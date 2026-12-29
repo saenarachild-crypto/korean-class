@@ -8,3 +8,6 @@ desktop.ini
 # OneDrive 동기화 충돌 사본
 *-kims-mac-mini*
 *-DESKTOP-*
+# Firebase 함수 설치 파일
+node_modules/
+firebase-debug.log
