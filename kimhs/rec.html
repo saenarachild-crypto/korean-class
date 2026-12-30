@@ -105,9 +105,10 @@ button#green.on{background:#30d158;border-color:#30d158;color:#062b0f;font-weigh
   <h2>녹화를 저장하세요</h2>
   <p id="saveTxt"></p>
   <p id="saveMsg" style="color:#ffd60a;font-size:15px"></p>
-  <p style="color:#aeaeb2;font-size:15px;margin-top:8px">'파일 앱에 저장'을 누르면 공유 창이 떠요. 거기서 <b>「파일에 저장」</b>을 누르고 폴더를 고르세요. 영상과 줄 시각 파일 두 개가 함께 저장돼요.</p>
+  <p style="color:#aeaeb2;font-size:15px;margin-top:8px"><b>사파리:</b> '파일 앱에 저장' → 공유 창에서 <b>「파일에 저장」</b> → 폴더 고르기. 영상과 줄 시각 파일이 함께 저장돼요.</p>
   <div class="row"><button class="primary" id="share">파일 앱에 저장</button></div>
-  <div class="row" id="dlRow" style="display:none"><button id="dlv">영상 받기</button><button id="dlj">줄 시각 받기</button></div>
+  <p style="color:#aeaeb2;font-size:15px;margin-top:14px"><b>크롬이거나 공유 창이 안 되면:</b> 아래 두 버튼을 하나씩 누르고 「다운로드」를 고르세요. 「파일」 앱에 저장돼요. 두 파일을 꼭 다 받으세요.</p>
+  <div class="row" id="dlRow"><button id="dlv">① 영상 받기</button><button id="dlj">② 줄 시각 받기</button></div>
   <div class="row"><button id="saveDone" style="background:none;border-color:#48484a;color:#aeaeb2">저장했어요, 닫기</button></div>
 </div></div>
 
@@ -229,7 +230,7 @@ button#green.on{background:#30d158;border-color:#30d158;color:#062b0f;font-weigh
   $("#jump").onchange = function () { if (!rec) { cur = +$("#jump").value; show(); } };
   function show(retake) {
     var l = S.lines[cur];
-    $("#line").textContent = l ? l.text : "다 찍었어요. Esc나 '멈추고 저장'을 누르세요.";
+    $("#line").textContent = l ? l.text : (TOUCH ? "다 찍었어요. '멈추고 저장'을 누르세요." : "다 찍었어요. Esc나 '멈추고 저장'을 누르세요.");
     $("#line").className = retake ? "retake" : "";
     $("#next").textContent = S.lines[cur + 1] ? "다음: " + S.lines[cur + 1].text : "";
     $("#pos").innerHTML = "<b>" + Math.min(cur + 1, S.lines.length) + "</b> / " + S.lines.length + "줄";
@@ -340,8 +341,8 @@ button#green.on{background:#30d158;border-color:#30d158;color:#062b0f;font-weigh
       var v = $("#v"); meta.device = "touch"; meta.greenBg = usedGreen; meta.video = usedGreen ? { w: GW, h: GH } : { w: v.videoWidth, h: v.videoHeight };
       pending = { v: new File(chunks, tag + "." + ext, { type: mime || "video/mp4" }),
                   j: new File([JSON.stringify(meta, null, 1)], tag + "_줄시각.json", { type: "application/json" }) };
-      $("#saveTxt").textContent = tag + "." + ext + " (" + used.length + "줄)";
-      $("#dlRow").style.display = "none"; $("#saveBox").style.display = "flex";
+      openSaveBox(tag + "." + ext + " (" + used.length + "줄)", "");
+      keepPending();
     } else {
     download(new Blob(chunks, { type: mime || "video/webm" }), tag + "." + ext);
     setTimeout(function () { download(new Blob([JSON.stringify(meta, null, 1)], { type: "application/json" }), tag + "_줄시각.json"); }, 600);
@@ -354,7 +355,7 @@ button#green.on{background:#30d158;border-color:#30d158;color:#062b0f;font-weigh
     rec = null; chunks = []; $("#start").disabled = false; $("#stop").disabled = true; $("#jump").disabled = false; $("#jump").value = Math.min(cur, S.lines.length - 1); }
   function download(blob, name) {
     var a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click();
-    setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
+    setTimeout(function () { if (!TOUCH) URL.revokeObjectURL(a.href); a.remove(); }, 4000);
   }
   document.addEventListener("keydown", function (e) {
     if (!S || $("#setup").style.display !== "none") return;
@@ -381,21 +382,48 @@ button#green.on{background:#30d158;border-color:#30d158;color:#062b0f;font-weigh
   tap($("#share"), function () {
     if (!pending) return;
     var both = [pending.v, pending.j];
+    var fail = function (t) { $("#saveMsg").textContent = t + " 아래 '① 영상 받기', '② 줄 시각 받기'를 하나씩 눌러 주세요."; };
     if (navigator.canShare && navigator.share && navigator.canShare({ files: both })) {
       navigator.share({ files: both }).then(function () {
-        pending = null; $("#saveBox").style.display = "none";
+        donePending();
         msg("저장했어요. 「파일」 앱에서 고른 폴더를 확인해 보세요." + (cur < S.lines.length ? " 이어서 찍으려면 '녹화 시작'을 누르세요." : ""));
       }).catch(function (e) {
-        if (e && e.name === "AbortError") { $("#saveMsg").textContent = "공유 창이 닫혔어요. 다시 '파일 앱에 저장'을 누르고 「파일에 저장」을 골라 주세요."; }
-        else { $("#dlRow").style.display = "flex"; $("#saveMsg").textContent = "공유 창으로 저장하지 못했어요. '영상 받기'와 '줄 시각 받기'를 하나씩 눌러 주세요(「파일」 앱 › 다운로드에 저장돼요)."; }
+        fail(e && e.name === "AbortError" ? "공유 창이 닫혔어요(크롬에서는 공유 창 저장이 잘 안 돼요)." : "공유 창으로 저장하지 못했어요.");
       });
-    } else { $("#dlRow").style.display = "flex"; $("#saveMsg").textContent = "공유 창을 열 수 없어요. '영상 받기'와 '줄 시각 받기'를 하나씩 눌러 주세요(「파일」 앱 › 다운로드에 저장돼요)."; }
+    } else { fail("이 브라우저는 공유 창으로 파일을 저장하지 못해요."); }
   });
-  tap($("#dlv"), function () { if (pending) { download(pending.v, pending.v.name); pending.gotV = true; } });
-  tap($("#dlj"), function () { if (pending) { download(pending.j, pending.j.name); pending.gotJ = true; } });
+  tap($("#dlv"), function () { if (pending) { download(pending.v, pending.v.name); pending.gotV = true; dlNote(); } });
+  tap($("#dlj"), function () { if (pending) { download(pending.j, pending.j.name); pending.gotJ = true; dlNote(); } });
+  function dlNote() {
+    $("#saveMsg").textContent = pending.gotV && pending.gotJ ? "두 파일을 받았어요. 「파일」 앱 › 다운로드(크롬은 Chrome 폴더)에서 확인한 뒤 '저장했어요, 닫기'를 누르세요."
+      : (pending.gotV ? "영상을 받았어요. 이제 '② 줄 시각 받기'도 눌러 주세요." : "줄 시각 파일을 받았어요. '① 영상 받기'도 눌러 주세요.");
+  }
   tap($("#saveDone"), function () {
     if (pending && !(pending.gotV && pending.gotJ) && !confirm("저장하지 않고 닫으면 이번 녹화는 사라져요. 닫을까요?")) return;
-    pending = null; $("#saveBox").style.display = "none";
+    donePending();
+  });
+  function openSaveBox(txt, note) { $("#saveTxt").textContent = txt; $("#saveMsg").textContent = note; $("#saveBox").style.display = "flex"; }
+  function donePending() { pending = null; $("#saveBox").style.display = "none"; dropKept(); }
+
+  // ---------- 저장 전 녹화 보관(페이지가 새로 고쳐지거나 꺼져도 다시 받을 수 있게) ----------
+  function idb(f) {
+    if (!window.indexedDB) return;
+    var rq = indexedDB.open("khs-rec", 1);
+    rq.onupgradeneeded = function () { rq.result.createObjectStore("kept"); };
+    rq.onsuccess = function () { try { f(rq.result.transaction("kept", "readwrite").objectStore("kept")); } catch (x) { /* 무시 */ } };
+  }
+  function keepPending() {
+    var p = pending; if (!p) return;
+    idb(function (st) { st.put({ v: p.v, vn: p.v.name, vt: p.v.type, j: p.j, jn: p.j.name, txt: $("#saveTxt").textContent, at: Date.now() }, "last"); });
+  }
+  function dropKept() { idb(function (st) { st.delete("last"); }); }
+  if (TOUCH) idb(function (st) {
+    var g = st.get("last");
+    g.onsuccess = function () {
+      var k = g.result; if (!k || !k.v || pending) return;
+      pending = { v: new File([k.v], k.vn, { type: k.vt || "video/mp4" }), j: new File([k.j], k.jn, { type: "application/json" }) };
+      openSaveBox(k.txt || k.vn, "아직 저장하지 않은 지난 녹화가 있어요. 먼저 저장해 주세요.");
+    };
   });
 })();
 </script>
