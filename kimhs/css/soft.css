@@ -124,3 +124,35 @@ button.tile:active{box-shadow:var(--in)}
 .btn:active,.dash-go:active,button.tile:active,.task:active,.tabs button:active{transform:scale(.96,.9);transition-duration:.08s}
 .tabs button[aria-selected="true"]{animation:goo .5s var(--spring)}
 @keyframes goo{0%{transform:scale(.8,1.15)}60%{transform:scale(1.06,.94)}100%{transform:none}}
+
+/* ---------- 선생님 관리 화면 ---------- */
+.tw{background:var(--surface);border:0!important;border-radius:var(--r);box-shadow:var(--up);overflow:auto}
+.tw table{border-collapse:separate;border-spacing:0}
+.tw th{background:transparent;color:var(--ink-3);border-bottom:1px solid var(--line)}
+.tw td{border-bottom:1px solid var(--line-soft)}
+.tw tr:last-child td{border-bottom:0}
+.stats{background:var(--surface);border:0;border-radius:var(--r);box-shadow:var(--up);overflow:hidden}
+.stat{border-right:1px solid var(--line-soft)}
+.stat b{color:var(--ink)}
+.chip{border:0;background:var(--surface);box-shadow:var(--up-sm);border-radius:999px}
+.chip[aria-pressed="true"],.chip.on{color:var(--primary);box-shadow:var(--in)}
+.seg{background:var(--surface-low);box-shadow:var(--in);border:0;border-radius:999px;padding:5px}
+.seg button{border:0;border-radius:999px}
+.seg button[aria-pressed="true"],.seg button.on{background:var(--surface);box-shadow:var(--up-sm);color:var(--primary)}
+.checks label{border-radius:999px}
+.up-card{background:var(--surface);box-shadow:var(--up)}
+
+/* ---------- 강의 화면·영상 플레이어 ---------- */
+.video{border-radius:26px;box-shadow:var(--up);background:#1E2320}
+.video video{border-radius:26px}
+.chapters{background:var(--surface);border:0;border-radius:var(--r);box-shadow:var(--up);padding:8px;gap:4px}
+.chapters button{border-radius:16px;transition:transform .45s var(--spring),box-shadow .2s ease-out}
+.chapters button .t{font-family:var(--sans);font-style:normal;font-weight:700;font-size:14px;color:var(--primary)}
+.chapters button[aria-current="true"]{background:var(--surface);box-shadow:var(--in);color:var(--ink)}
+.chapters button:active{transform:scale(.97,.92);transition-duration:.08s}
+.pbar{background:var(--surface-low);box-shadow:var(--in);border-radius:99px;overflow:hidden}
+.pbar i{background:linear-gradient(90deg,#F8AC7E,#F07A35);border-radius:99px}
+.qz,.ckbox,.ckov{border-radius:var(--r)}
+.qz{box-shadow:var(--up)}
+.todo-row{background:var(--surface);border:0;box-shadow:var(--up-sm);border-radius:20px;transition:transform .45s var(--spring)}
+.todo-row:active{transform:scale(.98,.93);box-shadow:var(--in);transition-duration:.08s}
