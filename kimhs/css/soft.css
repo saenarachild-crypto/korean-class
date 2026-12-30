@@ -1,0 +1,96 @@
+/* 부드러운(Soft UI) 테마 — style.css 다음에 읽음.
+   연회색 바탕 위에 볼록한 둥근 카드(밝은 그림자 + 어두운 그림자), 큰 숫자, 원형 링, 알약 버튼.
+   포인트 색은 주황 하나(#EB6A2E): 사이트에 원래 있던 주황(강조색)과 이어지고, 회색 위에서 '지금 할 일'이 가장 잘 보이는 색. */
+:root{
+  --bg:#E7E8EB; --surface:#EDEEF1; --surface-low:#E4E5E9; --surface-mid:#DCDDE2;
+  --ink:#1C1D21; --ink-2:#55575E; --ink-3:#8C8E95; --line:rgba(0,0,0,.07); --line-soft:rgba(0,0,0,.045);
+  --primary:#EB6A2E; --accent:#D9561C; --primary-soft:#F8D9C8; --tertiary:#EB6A2E; --tertiary-soft:#FBE3D6;
+  --r:22px;
+  --up:9px 9px 20px rgba(160,164,174,.45),-9px -9px 20px rgba(255,255,255,.9);
+  --up-sm:5px 5px 12px rgba(160,164,174,.42),-5px -5px 12px rgba(255,255,255,.9);
+  --in:inset 4px 4px 9px rgba(160,164,174,.42),inset -4px -4px 9px rgba(255,255,255,.85);
+  --glow:0 10px 22px rgba(235,106,46,.35),inset 0 2px 0 rgba(255,255,255,.35);
+}
+body{background:var(--bg)}
+::selection{background:var(--primary);color:#fff}
+.topbar{background:var(--bg);border-bottom:0}
+
+/* 카드 */
+.card,.task,.empty{background:var(--surface);border:0!important;border-radius:var(--r);box-shadow:var(--up)}
+.task{padding:20px 22px;transition:transform .15s ease-out,box-shadow .15s ease-out}
+.task:hover{transform:translateY(-1px)}
+.task:active{box-shadow:var(--in);transform:none}
+.list{gap:16px}
+.empty{color:var(--ink-3)}
+.sec-title{font-size:19px;margin:34px 4px 16px}
+
+/* 버튼: 알약, 볼록 */
+.btn{border:0;background:var(--surface);box-shadow:var(--up-sm);border-radius:999px}
+.btn:hover{background:var(--surface)}
+.btn:active{box-shadow:var(--in)}
+.btn.primary{background:linear-gradient(180deg,#F17C45,#E5601F);color:#fff;box-shadow:var(--glow)}
+.btn.primary:hover{background:linear-gradient(180deg,#F38652,#DD5719)}
+input[type=text],input[type=tel],input[type=url],input[type=email],input[type=number],select,textarea{background:var(--surface-low);border-color:transparent!important;border-radius:14px!important;box-shadow:var(--in)}
+
+/* 탭: 오목한 홈 안의 볼록한 알약 */
+main.narrow > .tabs{background:var(--surface-low);box-shadow:var(--in);border:0;border-radius:999px;padding:6px;gap:6px;justify-content:space-between}
+.tabs button{flex:1;border-radius:999px;padding:10px 6px;text-align:center}
+.tabs button[aria-selected="true"]{background:var(--surface);box-shadow:var(--up-sm);color:var(--primary)}
+.tabs button[aria-selected="true"]::after{display:none}
+.subnav button{border:0;border-radius:999px;background:var(--surface);box-shadow:var(--up-sm)}
+.subnav button[aria-pressed="true"]{color:var(--primary);box-shadow:var(--in)}
+@media (max-width:720px){
+  main.narrow > .tabs{left:12px;right:12px;bottom:calc(10px + env(safe-area-inset-bottom));border-radius:26px;padding:6px;background:rgba(237,238,241,.95);box-shadow:var(--up)}
+  main.narrow > .tabs button{border-radius:20px}
+}
+
+/* 공지 동그라미 */
+.ns-ring .ring{background:var(--surface);box-shadow:var(--up-sm);padding:5px}
+.ns-ring.new .ring{background:conic-gradient(from 200deg,#EB6A2E,#F6B08E,#EB6A2E)}
+.ns-ring .dot{background:var(--surface);color:var(--ink);border:0;box-shadow:var(--in);font-size:15px}
+.ns-ring.new .dot{color:var(--primary)}
+
+/* 첫 화면 대시보드 */
+.dash{background:var(--surface);border-radius:30px;padding:24px 22px 18px;box-shadow:var(--up);margin:0 0 26px}
+.dash-top{display:flex;justify-content:space-between;align-items:center;gap:16px}
+.dash-hi{font-size:14px;color:var(--ink-2);margin:0 0 2px}
+.dash-date{font-size:46px;line-height:1;font-weight:800;letter-spacing:-.04em;margin:0}
+.dash-date span{font-size:18px;font-weight:600;color:var(--ink-3);letter-spacing:0;margin-left:4px}
+.dash .ring{width:96px;height:96px;border-radius:50%;background:var(--surface);box-shadow:var(--up-sm)}
+.dash .ring svg{inset:8px;width:calc(100% - 16px);height:calc(100% - 16px)}
+.dash .ring .rt{stroke:rgba(0,0,0,.06)}
+.dash .ring .rv{stroke:var(--primary)}
+.dash .ring b{font-size:20px;color:var(--ink)}
+.dash .ring span{color:var(--ink-3)}
+.dash-go{display:flex;align-items:center;gap:10px;width:100%;margin:20px 0 4px;border:0;border-radius:999px;padding:16px 22px;background:linear-gradient(180deg,#F17C45,#E5601F);color:#fff;font:700 15px/1.3 var(--sans);text-align:left;box-shadow:var(--glow);cursor:pointer;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.dash-go i{flex:none;width:8px;height:8px;border-radius:50%;background:#fff}
+.dash-go:active{transform:translateY(1px)}
+.dash-tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:18px}
+.tile{display:flex;flex-direction:column;gap:4px;text-align:left;border:0;border-radius:22px;padding:16px 16px 14px;background:var(--surface);box-shadow:var(--up-sm);color:var(--ink);font-family:var(--sans)}
+button.tile{cursor:pointer}
+button.tile:active{box-shadow:var(--in)}
+.t-k{font-size:12px;color:var(--ink-3);font-weight:600}
+.tile b{font-size:34px;line-height:1.05;font-weight:800;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.tile b small{font-size:14px;font-weight:600;color:var(--ink-2);margin-left:2px}
+.tile b.t-time{font-size:26px;line-height:1.25}
+.t-s{font-size:12px;color:var(--ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.t-bar{display:block;height:8px;border-radius:99px;background:var(--surface-low);box-shadow:var(--in);margin-top:6px;overflow:hidden}
+.t-bar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#F6A177,#EB6A2E)}
+.dash-week{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin:18px 0 2px}
+.dash-week span{display:flex;flex-direction:column;align-items:center;gap:6px;font-size:11px;color:var(--ink-3)}
+.dash-week i{width:24px;height:24px;border-radius:50%;background:var(--surface);box-shadow:var(--in)}
+.dash-week .on i{background:var(--primary);box-shadow:var(--glow)}
+.dash-week .on{color:var(--ink);font-weight:700}
+.dash-week .now i{box-shadow:var(--in),0 0 0 2px var(--primary)}
+.dash-week .now{color:var(--primary);font-weight:700}
+@media (max-width:720px){
+  .dash{padding:20px 16px 14px;border-radius:26px}
+  .dash-date{font-size:38px}
+  .dash .ring{width:84px;height:84px}
+  .dash-tiles{grid-template-columns:1fr 1fr;gap:12px}
+  .tile b{font-size:30px}
+}
+
+/* 상태 표시 알약 */
+.pill{border:0;box-shadow:var(--in)}
+.pill.done{color:var(--primary)}

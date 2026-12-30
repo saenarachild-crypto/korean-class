@@ -285,11 +285,11 @@
       '</div>' + seg() + body + '</main>';
     bindTop();
     U.$$(".tabs button, .subnav button").forEach(function (b) { b.onclick = function () { tab = b.getAttribute("data-t"); if (b.parentNode.classList.contains("tabs")) { if (tab === "learn" && lastSub.learn) tab = lastSub.learn; if (tab === "qna" && lastSub.qna) tab = lastSub.qna; } renderMain(); window.scrollTo(0, 0); }; });
-    U.$$(".task[data-aid], .hc-next[data-aid]").forEach(function (b) { b.onclick = function () { openTask(b.getAttribute("data-aid")); }; });
-    U.$$(".hc-next[data-lid]").forEach(function (b) { b.onclick = function () { openLecture(b.getAttribute("data-lid")); }; });
+    U.$$(".task[data-aid], .hc-next[data-aid], .dash-go[data-aid]").forEach(function (b) { b.onclick = function () { openTask(b.getAttribute("data-aid")); }; });
+    U.$$(".hc-next[data-lid], .dash-go[data-lid]").forEach(function (b) { b.onclick = function () { openLecture(b.getAttribute("data-lid")); }; });
     bindWrongNote();
     U.$$(".task[data-lid]").forEach(function (b) { b.onclick = function () { openLecture(b.getAttribute("data-lid")); }; });
-    if (tab === "todo") { bindWelcome(); bindNotices(); }
+    if (tab === "todo") { bindWelcome(); bindNotices(); U.$$("[data-goto]").forEach(function (b) { b.onclick = function () { tab = b.getAttribute("data-goto"); renderMain(); window.scrollTo(0, 0); }; }); }
     bindPush();
     if (tab === "learn") bindLearn();
     if (tab === "qna") bindQna();
@@ -1043,29 +1043,47 @@
     return '<div class="ring"><svg viewBox="0 0 72 72" aria-hidden="true"><circle cx="36" cy="36" r="' + r + '" class="rt"/><circle cx="36" cy="36" r="' + r + '" class="rv" stroke-dasharray="' + c.toFixed(1) + '" stroke-dashoffset="' + off.toFixed(1) + '"/></svg><b>' + label + '</b><span>' + sub + '</span></div>';
   }
   function homeHero(todo, late) {
-    var ws = U.weekStart(new Date()), we = new Date(ws); we.setDate(we.getDate() + 7);
+    // 첫 화면 한눈에: 오늘 볼 강의 · 오늘 할 과제 · 남은 시간 · 이번 주 진도
+    var now = new Date(), ws = U.weekStart(now), we = new Date(ws); we.setDate(we.getDate() + 7);
+    var td0 = new Date(now); td0.setHours(0, 0, 0, 0); var td1 = new Date(td0); td1.setDate(td1.getDate() + 1);
     var weekA = assignments.filter(function (a) { var d = new Date(a.due); return d >= ws && d < we; });
     var weekDone = weekA.filter(function (a) { return U.subState(a, subs[a.id]) === "done"; }).length;
-    var days = myStudyDays(), streak = U.streak(days), DAY = ["월", "화", "수", "목", "금", "토", "일"], today = U.ymd(new Date());
-    var strip = DAY.map(function (dn, i) { var d = new Date(ws); d.setDate(d.getDate() + i); var k = U.ymd(d); var cls = days[k] ? "on" : k === today ? "now" : d < new Date() ? "off" : "";
+    var days = myStudyDays(), streak = U.streak(days), DAY = ["월", "화", "수", "목", "금", "토", "일"], today = U.ymd(now);
+    var strip = DAY.map(function (dn, i) { var d = new Date(ws); d.setDate(d.getDate() + i); var k = U.ymd(d); var cls = days[k] ? "on" : k === today ? "now" : d < now ? "off" : "";
       return '<span class="' + cls + '"><i></i>' + dn + '</span>'; }).join("");
     var mins = 0; Object.keys(views).forEach(function (k) { var v = views[k]; if (v.kind !== "lec") return; Object.keys(v.days || {}).forEach(function (d) { if (d >= U.ymd(ws)) mins += (v.days[d] || 0) / 60; }); });
-    var hour = new Date().getHours(), hi = hour < 11 ? "좋은 아침이에요" : hour < 18 ? "오늘도 한 걸음" : "오늘 마무리할 시간이에요";
-    var h = '<section class="hero-card"><div class="hc-top"><div><p class="hc-hi">' + (me.name && me.name !== "미리보기" ? esc(U.callName(me.name)) + '! ' : '') + hi + '</p>' +
-      '<p class="hc-streak"><b>' + streak + '일</b> 연속 공부 중' + (days[today] ? ' · <span style="white-space:nowrap">오늘 완료 ✓</span>' : streak ? ' · 오늘도 이어 가요' : '') + '</p></div>' +
-      ring(weekA.length ? weekDone / weekA.length : (days[today] ? 1 : 0), weekA.length ? weekDone + "/" + weekA.length : "–", "이번 주 과제") + '</div>' +
-      '<div class="hc-week">' + strip + '</div><p class="hc-note">이번 주 강의 ' + Math.round(mins) + '분 · 한 주에 이틀은 쉬어도 연속 기록이 이어져요</p>';
-    // 다음 할 일 하나
+    // 오늘 볼 강의: 오늘 열린 강의 + 일주일 안에 올라와 아직 다 안 본 강의
+    var lecT = lectures.filter(function (l) { var v = views["lec_" + l.id], o = new Date(l.openAt || l.at);
+      return (l.openAt && o >= td0) || (!(v && v.done) && now - o < 7 * 86400000); });
+    var lecDone = lecT.filter(function (l) { var v = views["lec_" + l.id]; return v && v.done; }).length;
+    var nextLec = lecT.filter(function (l) { var v = views["lec_" + l.id]; return !(v && v.done); })[0];
+    // 오늘 할 과제: 마감 지난 것 + 오늘(내일 0시 전) 마감
+    var taskT = late.concat(todo.filter(function (a) { return new Date(a.due) < td1; }));
     var next = late.concat(todo).sort(function (x, y) { return new Date(x.due) - new Date(y.due); })[0];
-    var cont = lectures.filter(function (l) { var v = views["lec_" + l.id]; return v && !v.done && v.pos > 15; })
-      .sort(function (x, y) { return (views["lec_" + y.id].last || "") < (views["lec_" + x.id].last || "") ? -1 : 1; })[0];
-    if (next) {
-      var st = U.subState(next, subs[next.id]), dd = U.dday(next.due);
-      h += '<button class="hc-next" data-aid="' + next.id + '"><span class="small">' + (new Date(next.due) < new Date() ? "마감 지남 · 먼저 끝내요" : "다음 할 일 · " + dd.label) + '</span><b>' + esc(next.title) + '</b><span class="hc-go">' + (st === "progress" ? "이어서 하기" : "시작하기") + ' →</span></button>';
-    }
-    if (cont) { var cv = views["lec_" + cont.id];
-      h += '<button class="hc-next sub" data-lid="' + cont.id + '"><span class="small">이어서 보기 · ' + KHS.player.fmtTime(cv.pos) + '부터</span><b>' + esc(cont.title) + '</b><span class="pbar"><i style="width:' + (cv.pct || 0) + '%"></i></span></button>'; }
-    return h + '</section>';
+    // 남은 시간: 가장 가까운 마감까지(없으면 오늘 자정까지)
+    var tgt = next && new Date(next.due) > now ? new Date(next.due) : td1, left = Math.max(0, tgt - now);
+    var lh = Math.floor(left / 3600000), lm = Math.floor(left % 3600000 / 60000);
+    var leftTxt = lh >= 48 ? Math.floor(lh / 24) + '<small>일</small>' : (lh ? lh + '<small>시간</small> ' : '') + lm + '<small>분</small>';
+    var leftSub = next && new Date(next.due) > now ? esc(next.title.length > 18 ? next.title.slice(0, 18) + "…" : next.title) + ' 마감까지' : '오늘 남은 시간';
+    var hour = now.getHours(), hi = hour < 11 ? "좋은 아침이에요" : hour < 18 ? "오늘도 한 걸음" : "오늘 마무리할 시간이에요";
+    var wk = ["일", "월", "화", "수", "목", "금", "토"][now.getDay()];
+    var h = '<section class="dash">' +
+      '<div class="dash-top"><div><p class="dash-hi">' + (me.name && me.name !== "미리보기" ? esc(U.callName(me.name)) + ' · ' : '') + hi + '</p>' +
+      '<p class="dash-date">' + (now.getMonth() + 1) + '/' + now.getDate() + ' <span>' + wk + '요일</span></p></div>' +
+      ring(weekA.length ? weekDone / weekA.length : 0, weekA.length ? weekDone + "/" + weekA.length : "–", "이번 주 과제") + '</div>';
+    // 지금 할 일 하나(주황 알약)
+    var go = null;
+    if (next && (new Date(next.due) < td1 || !nextLec)) go = '<button class="dash-go" data-aid="' + next.id + '"><i></i>지금 할 일 · ' + esc(next.title) + '</button>';
+    else if (nextLec) go = '<button class="dash-go" data-lid="' + nextLec.id + '"><i></i>지금 볼 강의 · ' + esc(nextLec.title) + '</button>';
+    if (go) h += go;
+    h += '<div class="dash-tiles">' +
+      '<button class="tile" data-goto="learn"><span class="t-k">오늘 볼 강의</span><b>' + lecT.length + '<small>편</small></b><span class="t-s">' + (lecT.length ? '다 본 강의 ' + lecDone + '편' : '새 강의가 없어요') + '</span>' +
+        '<span class="t-bar"><i style="width:' + (lecT.length ? Math.round(lecDone / lecT.length * 100) : 0) + '%"></i></span></button>' +
+      '<div class="tile"><span class="t-k">오늘 할 과제</span><b>' + taskT.length + '<small>개</small></b><span class="t-s">' + (late.length ? '마감 지난 것 ' + late.length + '개' : taskT.length ? '오늘 마감' : todo.length ? '다음: ' + U.dday(next.due).label : '남은 과제 없음') + '</span></div>' +
+      '<div class="tile"><span class="t-k">남은 시간</span><b class="t-time">' + leftTxt + '</b><span class="t-s">' + leftSub + '</span></div>' +
+      '<div class="tile"><span class="t-k">연속 공부</span><b>' + streak + '<small>일</small></b><span class="t-s">이번 주 강의 ' + Math.round(mins) + '분</span></div>' +
+      '</div><div class="dash-week">' + strip + '</div></section>';
+    return h;
   }
 
   /* ---------- 오답노트: 첫 채점에서 틀린 문항을 모아 다시 본다 ---------- */

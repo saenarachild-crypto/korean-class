@@ -1,0 +1,22 @@
+/* 홈페이지(index.html)용 부드러운 테마 덧칠 — soft.css 다음에 읽음. 주황 하나만 포인트로 씀. */
+:root{--ap-bg:#E7E8EB;--ap-blue:#EB6A2E;--ap-link:#D9561C}
+body{background:var(--bg)}
+.top{background:rgba(231,232,235,.88);border-bottom:0}
+.hlogin{border-radius:999px;padding:8px 16px;background:var(--surface);box-shadow:var(--up-sm);text-decoration:none}
+.quick{background:var(--bg);border-bottom:0;padding:22px 16px 20px;gap:clamp(14px,3vw,34px)}
+.quick a{min-width:74px}
+.quick svg{box-sizing:content-box;width:26px;height:26px;padding:16px;border-radius:50%;background:var(--surface);box-shadow:var(--up-sm);margin-bottom:10px;stroke:var(--ink)}
+.quick a:hover svg{stroke:var(--primary)}
+.quick a:active svg{box-shadow:var(--in)}
+.head{background:var(--bg)}
+.tr{background:var(--surface);border-radius:30px;box-shadow:var(--up);--pen:#EB6A2E}
+.tr-go{border-radius:999px;background:linear-gradient(180deg,#F17C45,#E5601F);box-shadow:var(--glow)}
+.ex-tabs{background:var(--surface-low);box-shadow:var(--in);border-radius:999px}
+.ex-ind{border-radius:999px;background:var(--surface);box-shadow:var(--up-sm)}
+.tr-prompt{background:var(--surface-low);border-left-color:var(--primary)}
+.tr-meter,.mq-time{background:var(--surface-low);box-shadow:var(--in);height:6px;border-radius:99px}
+.head .cta .btn-k,.join .btn-k{background:linear-gradient(180deg,#F17C45,#E5601F);color:#fff;font-weight:700;box-shadow:var(--glow);border-radius:999px}
+.head .cta .btn-k:hover{background:linear-gradient(180deg,#F38652,#DD5719);box-shadow:var(--glow)}
+.btn-o{border-radius:999px;background:var(--surface);box-shadow:var(--up-sm);border:0}
+.totop{background:var(--surface);box-shadow:var(--up-sm)}
+.prof-ph{box-shadow:var(--up)}
