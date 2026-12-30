@@ -1060,6 +1060,10 @@
     // 오늘 할 과제: 마감 지난 것 + 오늘(내일 0시 전) 마감
     var taskT = late.concat(todo.filter(function (a) { return new Date(a.due) < td1; }));
     var next = late.concat(todo).sort(function (x, y) { return new Date(x.due) - new Date(y.due); })[0];
+    var taskDoneT = assignments.filter(function (a) { var d = new Date(a.due); return d >= td0 && d < td1 && U.subState(a, subs[a.id]) === "done"; }).length;
+    var todayTotal = lecT.length + taskT.length + taskDoneT, todayDone = lecDone + taskDoneT;
+    var watching = lectures.filter(function (l) { var v = views["lec_" + l.id]; return v && !v.done && v.pos > 15; })
+      .sort(function (x, y) { return (views["lec_" + y.id].last || "") < (views["lec_" + x.id].last || "") ? -1 : 1; })[0];
     // 남은 시간: 가장 가까운 마감까지(없으면 오늘 자정까지)
     var tgt = next && new Date(next.due) > now ? new Date(next.due) : td1, left = Math.max(0, tgt - now);
     var lh = Math.floor(left / 3600000), lm = Math.floor(left % 3600000 / 60000);
@@ -1070,18 +1074,21 @@
     var h = '<section class="dash">' +
       '<div class="dash-top"><div><p class="dash-hi">' + (me.name && me.name !== "미리보기" ? esc(U.callName(me.name)) + ' · ' : '') + hi + '</p>' +
       '<p class="dash-date">' + (now.getMonth() + 1) + '/' + now.getDate() + ' <span>' + wk + '요일</span></p></div>' +
-      ring(weekA.length ? weekDone / weekA.length : 0, weekA.length ? weekDone + "/" + weekA.length : "–", "이번 주 과제") + '</div>';
+      ring(todayTotal ? todayDone / todayTotal : (days[today] ? 1 : 0), todayTotal ? todayDone + "/" + todayTotal : "–", "오늘 진도") + '</div>';
     // 지금 할 일 하나(주황 알약)
+    // 주황 버튼은 두 상태: 보던 강의가 있으면 「보는 중 · 이어 보기」, 아니면 「지금 볼 강의 열기」(오늘 마감 과제가 먼저면 과제)
     var go = null;
-    if (next && (new Date(next.due) < td1 || !nextLec)) go = '<button class="dash-go" data-aid="' + next.id + '"><i></i>지금 할 일 · ' + esc(next.title) + '</button>';
-    else if (nextLec) go = '<button class="dash-go" data-lid="' + nextLec.id + '"><i></i>지금 볼 강의 · ' + esc(nextLec.title) + '</button>';
+    if (watching) { var wv = views["lec_" + watching.id];
+      go = '<button class="dash-go on" data-lid="' + watching.id + '"><i></i><span>보는 중 · ' + esc(watching.title) + '</span><em>' + (wv.pct || 0) + '% · 이어 보기</em></button>'; }
+    else if (next && (new Date(next.due) < td1 || !nextLec)) go = '<button class="dash-go" data-aid="' + next.id + '"><i></i><span>지금 할 과제 · ' + esc(next.title) + '</span><em>시작 →</em></button>';
+    else if (nextLec) go = '<button class="dash-go" data-lid="' + nextLec.id + '"><i></i><span>지금 볼 강의 · ' + esc(nextLec.title) + '</span><em>열기 ▶</em></button>';
     if (go) h += go;
     h += '<div class="dash-tiles">' +
       '<button class="tile" data-goto="learn"><span class="t-k">오늘 볼 강의</span><b>' + lecT.length + '<small>편</small></b><span class="t-s">' + (lecT.length ? '다 본 강의 ' + lecDone + '편' : '새 강의가 없어요') + '</span>' +
         '<span class="t-bar"><i style="width:' + (lecT.length ? Math.round(lecDone / lecT.length * 100) : 0) + '%"></i></span></button>' +
       '<div class="tile"><span class="t-k">오늘 할 과제</span><b>' + taskT.length + '<small>개</small></b><span class="t-s">' + (late.length ? '마감 지난 것 ' + late.length + '개' : taskT.length ? '오늘 마감' : todo.length ? '다음: ' + U.dday(next.due).label : '남은 과제 없음') + '</span></div>' +
       '<div class="tile"><span class="t-k">남은 시간</span><b class="t-time">' + leftTxt + '</b><span class="t-s">' + leftSub + '</span></div>' +
-      '<div class="tile"><span class="t-k">연속 공부</span><b>' + streak + '<small>일</small></b><span class="t-s">이번 주 강의 ' + Math.round(mins) + '분</span></div>' +
+      '<div class="tile t-streak"><span class="t-k">연속 공부</span>' + ring(Math.min(1, streak / 14), String(streak), "일째") + '<span class="t-s">이번 주 강의 ' + Math.round(mins) + '분</span></div>' +
       '</div><div class="dash-week">' + strip + '</div></section>';
     return h;
   }
