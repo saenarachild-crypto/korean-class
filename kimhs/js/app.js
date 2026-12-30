@@ -263,6 +263,9 @@
       if (soon.length) body += '<h2 class="sec-title">곧 열려요</h2><div class="list">' + soon.map(function (a) {
         return '<div class="task" style="opacity:.75;cursor:default"><h3><span class="tag">' + U.typeLabel[a.type] + '</span>' + esc(a.title) + '</h3><div class="meta">' + U.fmtDate(a.openAt, true) + ' 열림 · 마감 ' + U.fmtDate(a.due, true) + (a.timeLimit ? ' · ' + a.timeLimit + '분' : '') + '</div></div>'; }).join("") + '</div>';
       var fresh = lectures.filter(function (l) { return todayLec.indexOf(l) < 0 && lecTodo.indexOf(l) < 0 && !views["lec_" + l.id] && (now - new Date(l.openAt || l.at)) < 7 * 86400000; });
+      // 오늘의 강의 칸에 없는 새 강의도 「오늘 할 일」에서 바로 보이게
+      if (fresh.length) body += '<h2 class="sec-title">새로 올라온 강의</h2><div class="list">' + fresh.map(lecCard).join("") + '</div>';
+      if (lectures.length) body += '<p class="small muted" style="margin-top:10px">올라온 강의는 모두 위쪽 「강의·자료」 탭에 있어요.</p>';
       if (before.length) body += '<details style="margin-top:24px"><summary class="small muted" style="cursor:pointer">들어오기 전에 나간 과제 ' + before.length + '개 · 원하면 풀어 볼 수 있어요</summary><div class="list" style="margin-top:10px">' + before.map(taskCard).join("") + '</div></details>';
     } else if (tab === "learn") {
       body += renderLearn();
@@ -278,7 +281,7 @@
     }
     var nt = todo.length + late.length, na = newAnswers(), nm = unreadTalk();
     root.innerHTML = topbar() + '<main class="wrap narrow"><div class="tabs" role="tablist">' +
-      tabBtn("todo", "오늘" + (nt ? " " + nt : "")) + tabBtn("learn", "공부함", tab === "learn" || tab === "rec") + tabBtn("qna", "선생님께" + (na || nm ? ' <i class="dot"></i>' : ""), tab === "qna" || tab === "talk") +
+      tabBtn("todo", "오늘 할 일" + (nt ? " " + nt : "")) + tabBtn("learn", "강의·자료", tab === "learn" || tab === "rec") + tabBtn("qna", "선생님께" + (na || nm ? ' <i class="dot"></i>' : ""), tab === "qna" || tab === "talk") +
       '</div>' + seg() + body + '</main>';
     bindTop();
     U.$$(".tabs button, .subnav button").forEach(function (b) { b.onclick = function () { tab = b.getAttribute("data-t"); if (b.parentNode.classList.contains("tabs")) { if (tab === "learn" && lastSub.learn) tab = lastSub.learn; if (tab === "qna" && lastSub.qna) tab = lastSub.qna; } renderMain(); window.scrollTo(0, 0); }; });
@@ -1013,10 +1016,10 @@
     talk: '<path d="M4 5h16v10H9l-5 4z"/>',
     rec: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>'
   };
-  // 탭은 셋(오늘·공부함·선생님께). 공부함 안에 강의·자료/내 기록, 선생님께 안에 질문/상담
+  // 탭은 셋(오늘 할 일·강의·자료·선생님께). 강의·자료 안에 강의 영상·교재/내 기록, 선생님께 안에 질문/상담
   var lastSub = {};
   function seg() {
-    var g = tab === "learn" || tab === "rec" ? [["learn", "강의·자료"], ["rec", "내 기록"]] : tab === "qna" || tab === "talk" ? [["qna", "질문" + (newAnswers() ? " ●" : "")], ["talk", "상담" + (unreadTalk() ? " ●" : "")]] : null;
+    var g = tab === "learn" || tab === "rec" ? [["learn", "강의 영상·교재"], ["rec", "내 기록"]] : tab === "qna" || tab === "talk" ? [["qna", "질문" + (newAnswers() ? " ●" : "")], ["talk", "상담" + (unreadTalk() ? " ●" : "")]] : null;
     if (!g) return "";
     lastSub[g[0][0]] = tab;
     return '<div class="subnav">' + g.map(function (x) { return '<button data-t="' + x[0] + '" aria-pressed="' + (tab === x[0]) + '">' + x[1] + '</button>'; }).join("") + '</div>';

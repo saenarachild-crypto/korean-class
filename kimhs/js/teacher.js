@@ -1265,7 +1265,7 @@
     var defCls = st.classIds.length ? st.classIds : [];
     h += '<div class="card" style="margin-top:16px"><b>알림 보내기</b>' +
       '<div class="field" style="margin-top:10px"><label for="p-title">제목</label><input type="text" id="p-title" maxlength="40" placeholder="오늘 수업 자료 올렸어요"></div>' +
-      '<div class="field"><label for="p-body">내용</label><span class="hint">잠금 화면에는 두세 줄만 보여요</span><textarea id="p-body" maxlength="150" rows="3" placeholder="공부함에서 1주차 교재를 내려받아 오세요"></textarea></div>' +
+      '<div class="field"><label for="p-body">내용</label><span class="hint">잠금 화면에는 두세 줄만 보여요</span><textarea id="p-body" maxlength="150" rows="3" placeholder="강의·자료 탭에서 1주차 교재를 내려받아 오세요"></textarea></div>' +
       '<div class="field"><label for="p-go">누르면 열 곳</label><select id="p-go"><option value="app.html">학생 앱 첫 화면(오늘)</option>' +
         lectures.filter(function (l) { return !l.openAt || new Date(l.openAt) <= new Date(); }).slice(-15).reverse().map(function (l) { return '<option value="app.html?l=' + esc(l.id) + '">강의 · ' + esc(l.title) + '</option>'; }).join("") +
         assignments.filter(function (a) { return new Date(a.due) > new Date(); }).slice(0, 10).map(function (a) { return '<option value="app.html?a=' + esc(a.id) + '">과제 · ' + esc(a.title) + '</option>'; }).join("") + '</select></div>' +

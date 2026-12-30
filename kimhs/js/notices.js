@@ -138,12 +138,16 @@
     setTimeout(function () { track.style.animationDuration = Math.max(18, track.scrollWidth / 2 / 60) + "s"; }, 60);
   }
 
+  function capOf(n) { // 동그라미 밑 글: 공지 제목 앞부분(주차는 빼고)
+    var t = String(n.title || "").replace(n.week || "\u0000", "").replace(/^[\s·:\-]+/, "").trim();
+    return t || n.week || n.kind || "";
+  }
   function rings(el, list, seen, onOpen) {
     if (!el) return;
     if (!list.length) { el.innerHTML = ""; return; }
-    el.innerHTML = '<div class="ns-rings">' + list.map(function (n, i) {
+    el.innerHTML = '<p class="ns-head">공지 <span>누르면 내용이 열려요</span></p><div class="ns-rings">' + list.map(function (n, i) {
       var isNew = !seen[n.id];
-      return '<button type="button" class="ns-ring' + (isNew ? " new" : "") + '" data-nr="' + i + '"><span class="ring"><span class="dot">' + esc((n.kind || "공지").charAt(0)) + '</span></span><span class="cap">' + esc(n.week || n.kind || "") + '</span></button>';
+      return '<button type="button" class="ns-ring' + (isNew ? " new" : "") + '" data-nr="' + i + '"><span class="ring"><span class="dot">' + esc(n.kind || "공지") + '</span></span><span class="cap">' + esc(capOf(n)) + '</span></button>';
     }).join("") + '</div>';
     var bs = el.querySelectorAll("[data-nr]");
     for (var i = 0; i < bs.length; i++) bs[i].onclick = function () { if (onOpen) onOpen(+this.getAttribute("data-nr")); };
