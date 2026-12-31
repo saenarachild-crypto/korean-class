@@ -3,6 +3,7 @@
   var S = KHS.store, U = KHS.u, $ = U.$, esc = U.esc;
   var me = null, classes = [], assignments = [], upcoming = [], subs = {}, tab = "todo";
   var lectures = [], materials = [], views = {}, myQs = [], faq = [], msgs = [], thread = null, notices = [], nsAuto = false;
+  var lives = [], liveSubs = {}; // 현장 강의(오늘 수업)는 과제와 섞이지 않게 따로 둔다
   var root = $("#root");
   if (S.mode === "firebase") U.escapeInApp();
 
@@ -184,6 +185,8 @@
       S.listNotices(me.classIds).catch(function () { return []; })]).then(function (r) {
       notices = KHS.notices.active(r[9]);
       var nowT = Date.now();
+      lives = r[0].filter(KHS.live.isLive); r[0] = r[0].filter(function (a) { return !KHS.live.isLive(a); });
+      liveSubs = {}; r[1].forEach(function (s) { if (s.live) liveSubs[s.aid] = s; }); r[1] = r[1].filter(function (s) { return !s.live; });
       // 미리 올려 둔 과제·자료는 열리는 때가 되면 보인다
       upcoming = r[0].filter(function (a) { return a.openAt && new Date(a.openAt).getTime() > nowT; }).sort(function (a, b) { return new Date(a.openAt) - new Date(b.openAt); });
       assignments = r[0].filter(function (a) { return !a.openAt || new Date(a.openAt).getTime() <= nowT; }).sort(function (a, b) { return new Date(a.due) - new Date(b.due); });
@@ -229,8 +232,14 @@
       '<div class="meta">마감 ' + U.fmtDate(a.due, true) + ' · <span class="' + d.cls + '">' + d.label + '</span></div>' +
       '<div class="state">' + stateHtml(a) + '</div></button>';
   }
-  function renderMain() {
+  function openLive(id) {
+    var d = lives.filter(function (x) { return x.id === id; })[0]; if (!d) return;
     stopPlayer();
+    if (!liveSubs[id]) liveSubs[id] = { aid: id, uid: me.uid, live: {} };
+    KHS.live.open({ doc: d, sub: liveSubs[id], me: me, head: topbar(), bind: bindTop, back: function () { renderMain(); window.scrollTo(0, 0); } });
+  }
+  function renderMain() {
+    stopPlayer(); KHS.live.close();
     if (KHS.notices && KHS.notices.isOpen()) KHS.notices.close();
     var now = new Date();
     var todo = assignments.filter(function (a) { return U.subState(a, subs[a.id]) !== "done" && new Date(a.due) >= now; });
@@ -257,6 +266,7 @@
       if (notices.length) body = '<div id="nsrings"></div>' + body;
       body = welcomeCard() + body;
       if (!welcomeCard()) body = pushCard() + body;
+      body = KHS.live.homeHtml(lives, liveSubs) + body; // 수업 날에는 「오늘 수업」이 맨 위
       var lecTodo = lectures.filter(function (l) { if (todayLec.indexOf(l) >= 0) return false; var k = lecStage(l, views["lec_" + l.id]).k; return k === "progress" || k === "quiz" || k === "review" || (k === "none" && l.dueAt && new Date(l.dueAt) < now); });
       if (lecTodo.length) body += '<h2 class="sec-title">강의 할 일</h2><div class="list">' + lecTodo.map(lecCard).join("") + '</div>';
       var soon = upcoming.filter(function (a) { return new Date(a.openAt) - now < 7 * 86400000; });
@@ -289,6 +299,7 @@
     U.$$(".hc-next[data-lid], .dash-go[data-lid]").forEach(function (b) { b.onclick = function () { openLecture(b.getAttribute("data-lid")); }; });
     bindWrongNote();
     U.$$(".task[data-lid]").forEach(function (b) { b.onclick = function () { openLecture(b.getAttribute("data-lid")); }; });
+    U.$$("[data-live]").forEach(function (b) { b.onclick = function () { openLive(b.getAttribute("data-live")); }; });
     if (tab === "todo") { bindWelcome(); bindNotices(); U.$$("[data-goto]").forEach(function (b) { b.onclick = function () { tab = b.getAttribute("data-goto"); renderMain(); window.scrollTo(0, 0); }; }); }
     bindPush();
     if (tab === "learn") bindLearn();
@@ -1753,6 +1764,7 @@
     function keep(list, key) { return function (o) { o = JSON.parse(JSON.stringify(o)); if (key && !o[key]) o[key] = "p" + Date.now() + Math.random(); var i = -1; list.forEach(function (x, j) { if (key && x[key] === o[key]) i = j; }); if (i >= 0) list[i] = o; else list.push(o); return Promise.resolve(o); }; }
     S.saveSubmission = function (o) { o.id = o.aid + "_" + o.uid; return keep(mem.subs, "id")(o); };
     S.listMySubmissions = function () { return Promise.resolve(JSON.parse(JSON.stringify(mem.subs))); };
+    S.saveLive = function (aid, uid, sid, rec) { var l = null; mem.subs.forEach(function (x) { if (x.aid === aid) l = x; }); if (!l) { l = { id: aid + "_" + uid, aid: aid, uid: uid, live: {} }; mem.subs.push(l); } l.live[sid] = JSON.parse(JSON.stringify(rec)); return Promise.resolve(); };
     S.saveView = function (o) { o.id = o.kind + "_" + o.ref + "_" + o.uid; return keep(mem.views, "id")(o); };
     S.listMyViews = function () { return Promise.resolve(JSON.parse(JSON.stringify(mem.views))); };
     S.saveQuestion = keep(mem.qs, "id");

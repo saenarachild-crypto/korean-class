@@ -24,11 +24,14 @@
 
   var preset = null, bank = null, bankView = null, bankSel = {};
   function loadBank() { if (bank) return Promise.resolve(bank); return fetch("bank.json?v=" + Date.now()).then(function (r) { return r.json(); }).then(function (d) { bank = d; return d; }); }
+  var lives = [], liveKeys = []; // 현장 강의(오늘 수업): 반별 문항과 선생님만 읽는 정답
   var offline = [], lessons = [], lesSel = "", lesEdit = null, offEdit = null;
   function loadAll() {
     return Promise.all([S.listClasses(), S.listUsers(), S.listAssignments(null), S.listAllSubmissions(), S.listLectures(null), S.listMaterials(null),
       S.listAllViews(), S.listAllQuestions(), S.listFaq(null), S.listAllMessages(), S.listThreads(), S.listAllNotices(),
       S.listOffline().catch(function () { return []; }), S.listLessons().catch(function () { return []; })]).then(function (r) {
+      lives = r[2].filter(KHS.live.isLive); r[2] = r[2].filter(function (a) { return !KHS.live.isLive(a); }); r[3] = r[3].filter(function (x) { return !x.live; });
+      liveKeys = r[13].filter(function (x) { return x.kind === "livekey"; }); r[13] = r[13].filter(function (x) { return x.kind !== "livekey"; });
       offline = r[12].sort(function (a, b) { return (a.order || 0) - (b.order || 0); }); lessons = r[13].sort(function (a, b) { return a.date < b.date ? 1 : -1; });
       notices = r[11].sort(function (a, b) { return (b.start || "") < (a.start || "") ? -1 : 1; });
       classes = r[0]; students = r[1].sort(function (a, b) { return a.name < b.name ? -1 : 1; });
@@ -56,13 +59,13 @@
       '<main class="wrap"><div class="tabs" role="tablist">' + tb("today", "오늘" + (todayCount() ? " " + todayCount() : "")) + tb("status", "과제 현황") + tb("students", "학생" + (pend ? " " + pend : "")) +
       '<button role="tab" data-t="more" aria-selected="' + (tab === "more" || isMore(tab)) + '">더보기</button></div>' + (isMore(tab) ? moreChips() : "") + body + '</main>';
     $("#out").onclick = function () { S.signOut(); };
-    U.$$(".tabs button, .more-chips button").forEach(function (b) { b.onclick = function () { tab = b.getAttribute("data-t"); editId = null; learnEdit = null; nEdit = null; pushData = null; lesEdit = null; offEdit = null; bankView = null; render(); }; });
+    U.$$(".tabs button, .more-chips button").forEach(function (b) { b.onclick = function () { tab = b.getAttribute("data-t"); editId = null; learnEdit = null; nEdit = null; pushData = null; lesEdit = null; offEdit = null; bankView = null; if (tab === "live") KHS.live.tGo(null); render(); }; });
   }
   function openQ() { return questions.filter(function (q) { return q.status === "open"; }).length; }
   function unreadThreads() { return threads.filter(function (t) { return t.lastFrom === "student" && (!t.teacherReadAt || t.teacherReadAt < t.lastAt); }); }
   function stu(uid) { for (var i = 0; i < students.length; i++) if (students[i].uid === uid) return students[i]; return { uid: uid, name: "(알 수 없음)", classIds: [] }; }
   // 자주 안 쓰는 화면은 '더보기'로 접는다
-  var MORE = [["assign", "과제 만들기"], ["learn", "강의·자료"], ["news", "공지"], ["push", "알림"], ["qna", "질문"], ["talk", "상담"], ["attend", "출결"], ["lessons", "오프라인 수업"], ["report", "학부모 리포트"], ["data", "데이터"]];
+  var MORE = [["live", "현장 강의"], ["assign", "과제 만들기"], ["learn", "강의·자료"], ["news", "공지"], ["push", "알림"], ["qna", "질문"], ["talk", "상담"], ["attend", "출결"], ["lessons", "오프라인 수업"], ["report", "학부모 리포트"], ["data", "데이터"]];
   function isMore(t) { for (var i = 0; i < MORE.length; i++) if (MORE[i][0] === t) return true; return false; }
   function moreLabel(t) {
     if (t === "qna" && openQ()) return "질문 " + openQ();
@@ -75,7 +78,7 @@
   function renderMore() {
     frame('<p class="small muted" style="margin-bottom:14px">자주 쓰지 않는 화면이에요. 평소에는 「오늘」만 보면 돼요.</p><div class="more-grid">' + MORE.map(function (m) {
       return '<button class="more-card" data-t="' + m[0] + '"><b>' + esc(moreLabel(m[0])) + '</b></button>'; }).join("") + '</div>');
-    U.$$(".more-card").forEach(function (b) { b.onclick = function () { tab = b.getAttribute("data-t"); render(); window.scrollTo(0, 0); }; });
+    U.$$(".more-card").forEach(function (b) { b.onclick = function () { tab = b.getAttribute("data-t"); if (tab === "live") KHS.live.tGo(null); render(); window.scrollTo(0, 0); }; });
   }
   /* ---------- 오늘: 선생님이 할 일만 ---------- */
   function renderToday() {
@@ -92,12 +95,13 @@
     var essW = 0, essA = null;
     assignments.forEach(function (a) { if (a.type !== "essay") return; var n = targets(a).filter(function (st) { return KHS.essay.waiting(sub(a.id, st.uid)); }).length; if (n) { essW += n; if (!essA) essA = a; } });
     if (essW) rows += '<button class="todo-row" data-essay="' + essA.id + '"><span>첨삭할 논술 답안</span><b>' + essW + '편</b><span class="go">첨삭하기 ›</span></button>';
-    var h = '<div class="card up-card"><div style="flex:1"><b style="font-size:1.05rem">이번 주 자료 올리기</b><p class="small muted" style="margin-top:4px">월요일 녹음이 끝나면 묶음 파일과 영상만 고르면 돼요. 강의·과제·공지가 한 번에 올라가요.</p></div>' +
+    var h = KHS.live.todayHtml(liveCtx()) + '<div class="card up-card"><div style="flex:1"><b style="font-size:1.05rem">이번 주 자료 올리기</b><p class="small muted" style="margin-top:4px">월요일 녹음이 끝나면 묶음 파일과 영상만 고르면 돼요. 강의·과제·공지가 한 번에 올라가요.</p></div>' +
       '<button class="btn primary" id="goWeek">올리기</button></div>';
     h += '<h2 class="sec-title">오늘 챙길 일</h2>' + (rows ? '<div class="list">' + rows + '</div>' : '<div class="empty">지금 챙길 일이 없어요. 학생들은 자동 점검과 보충으로 관리되고 있어요.</div>');
     h += watchHtml();
     frame(h);
     bindWatch();
+    U.$$("[data-tlive]").forEach(function (b) { b.onclick = function () { tab = "live"; KHS.live.tGo(b.getAttribute("data-tlive")); render(); window.scrollTo(0, 0); }; });
     $("#goWeek").onclick = function () { tab = "learn"; bankView = "week"; render(); window.scrollTo(0, 0); };
     U.$$("[data-go]").forEach(function (b) { b.onclick = function () { tab = b.getAttribute("data-go"); if (tab === "status" && cur) selAid = cur.id; render(); window.scrollTo(0, 0); }; });
     U.$$("[data-essay]").forEach(function (b) { b.onclick = function () { tab = "status"; selAid = b.getAttribute("data-essay"); render(); window.scrollTo(0, 0); }; });
@@ -119,7 +123,9 @@
     { id: "cnesK", name: "수능 국어 B반", academy: "", schedule: "온라인", order: 2, code: newCode() },
     { id: "cnesN", name: "인문 논술반", academy: "", schedule: "온라인", order: 3, code: newCode() }
   ];
+  function liveCtx() { return { lives: lives, keys: liveKeys, students: students, cls: cls, classBoxes: lecClassBoxes, frame: frame, reload: function () { return loadAll().then(render); } }; }
   function render() {
+    KHS.live.tStop();
     if (!classes.length) {
       frame('<div class="card narrow" style="margin:0 auto"><h2 style="font-size:1.2rem">처음 설정</h2><p style="margin-top:8px">아직 반이 없어요. 기본 반 3개를 만들까요? (이름은 나중에 바꿀 수 있어요)</p><ul>' +
         DEFAULT_CLASSES.map(function (c) { return '<li>' + esc(c.name) + ' · ' + esc(c.schedule) + '</li>'; }).join("") +
@@ -140,6 +146,7 @@
     if (tab === "data") return renderData();
     if (tab === "attend") return renderAttend();
     if (tab === "lessons") return renderLessons();
+    if (tab === "live") return KHS.live.teacher(liveCtx());
     return renderReport();
   }
 
@@ -891,6 +898,7 @@
   function wkAssigns(b) { return (b.assignments || []).concat(b.assignment ? [b.assignment] : []); }
   function atDay(start, day, hm) { var d = addDays(start, day - 1), p = String(hm || "00:00").split(":"); d.setHours(+p[0] || 0, +p[1] || 0, 0, 0); return d; }
   function ymdLocal(d) { return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2); }
+  function liveDay() { return wk.liveDate || (wk.start ? ymdLocal(addDays(new Date(wk.start + "T00:00:00"), (wk.bundle.live.day || 4) - 1)) : ""); }
   function renderWeek() {
     var b = wk && wk.bundle, files = (wk && wk.files) || {};
     var h = '<p><button class="btn ghost small" id="wback">← 강의·자료</button></p><h2 class="sec-title">이번 주 한꺼번에 올리기</h2>' +
@@ -911,6 +919,7 @@
       h += '<h3 style="margin-top:16px;font-size:1rem">과제·자료</h3><div class="tw"><table><thead><tr><th>종류</th><th>이름</th><th>열리는 때</th><th>마감</th></tr></thead><tbody>' + sched.map(function (x) {
         return '<tr><td>' + x.k + '</td><td style="white-space:normal">' + esc(x.t) + '</td><td>' + (start ? (x.o ? U.fmtDate(x.o.toISOString(), true) : "바로") : "-") + '</td><td>' + (start && x.d ? U.fmtDate(x.d.toISOString(), true) : "") + '</td></tr>'; }).join("") +
         '</tbody></table></div><p class="small muted">공지 ' + (b.notices || []).length + '개도 함께 올라가요.</p>';
+      if (b.live) h += '<div class="field"><label for="wklive">⑤ 현장 강의 날</label><span class="hint">이날 학생 앱에 「오늘 수업」(' + esc(b.live.title) + ' · 보내기 ' + b.live.sends.length + '칸)이 떠요. 반마다 다르면 올린 뒤 더보기 › 현장 강의에서 고쳐요</span><input type="date" id="wklive" value="' + esc(liveDay()) + '"></div>';
       h +=
         '<button class="btn primary" id="wkgo" style="margin-top:12px">올리기</button><p class="small" id="wkmsg" style="margin-top:8px"></p>';
     }
@@ -920,11 +929,12 @@
     $("#wkf").onchange = function (e) {
       var f = e.target.files[0]; if (!f) return;
       var r = new FileReader(); r.onload = function () {
-        try { var d = JSON.parse(r.result); if (d.kind !== "khs-week" || !d.lectures) throw 0; wk = { bundle: d, files: {}, start: d.start || "", classIds: d.classIds || [] }; render(); }
+        try { var d = JSON.parse(r.result); if (d.kind !== "khs-week" || !d.lectures) throw 0; var le = d.live ? KHS.live.check(d.live) : []; if (le.length) return U.toast("현장 강의 문항을 고쳐야 해요: " + le[0]); wk = { bundle: d, files: {}, start: d.start || "", classIds: d.classIds || [] }; render(); }
         catch (x) { U.toast("주간 묶음 파일이 아니에요. …_주간묶음.json 파일을 골라 주세요"); }
       }; r.readAsText(f);
     };
     if (!b) return;
+    if ($("#wklive")) $("#wklive").onchange = function () { wk.liveDate = this.value; };
     $("#wks").onchange = function () { wk.start = this.value; render(); };
     U.$$(".l-cls").forEach(function (c) { c.onchange = function () { wk.classIds = U.$$(".l-cls").filter(function (x) { return x.checked; }).map(function (x) { return x.value; }); }; });
     $("#wkv").onchange = function (e) {
@@ -978,6 +988,9 @@
       }).then(function () {
         return Promise.all((b.materials || []).map(function (m0) { var m = JSON.parse(JSON.stringify(m0)); if (!m.id) m.id = (b.id || "wk") + "-m" + (b.materials.indexOf(m0) + 1); m.classIds = wk.classIds.slice(); m.at = new Date().toISOString();
           m.openAt = m.openDay ? atDay(start, m.openDay, m.openTime || "00:00").toISOString() : (m.openAt || null); delete m.openDay; delete m.openTime; return S.saveMaterial(m); }));
+      }).then(function () {
+        if (!b.live) return null;
+        msg.textContent = "현장 강의 문항 저장"; return KHS.live.save(b.live, wk.classIds, liveDay(), lives);
       }).then(function () {
         U.toast("이번 주 자료를 모두 올렸어요"); bankView = null; wk = null; return loadAll();
       }).then(render, function (err) { btn.disabled = false; msg.textContent = "중간에 멈췄어요: " + ((err && err.message) || "연결을 확인해 주세요") + " · 다시 누르면 이어서 올려요"; });
