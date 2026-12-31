@@ -40,7 +40,7 @@ main.narrow > .tabs{background:var(--surface-low);box-shadow:var(--in);border:0;
 .tabs button[aria-selected="true"]{background:var(--surface);box-shadow:var(--up-sm);color:var(--primary)}
 .tabs button[aria-selected="true"]::after{display:none}
 .subnav button{border:0;border-radius:999px;background:var(--surface);box-shadow:var(--up-sm)}
-.subnav button[aria-pressed="true"]{color:var(--primary);box-shadow:var(--in)}
+.subnav button[aria-pressed="true"]{color:var(--primary);background:var(--surface-low);box-shadow:var(--in)}
 @media (max-width:720px){
   main.narrow > .tabs{left:12px;right:12px;bottom:calc(10px + env(safe-area-inset-bottom));border-radius:26px;padding:6px;background:rgba(237,238,241,.95);box-shadow:var(--up)}
   main.narrow > .tabs button{border-radius:20px}
