@@ -356,7 +356,15 @@
   // 강의 단계: 안 봄 → 보는 중 → 확인 문제 → (3일 뒤) 복습 퀴즈 → 끝
   var DAY = 86400000;
   function reviewDue(l, v) { return !!(v && v.quiz && v.quiz.wrong && v.quiz.wrong.length && !v.review && Date.now() - new Date(v.quiz.at) >= 3 * DAY); }
+  // 강의 전에 풀어야 할 주간 과제(그 지문 문항 범위). 한 번이라도 채점했으면 열린다
+  function asgLock(l) {
+    var na = l && l.needAssign; if (!na || !na.id) return null;
+    var s = subs[na.id]; if (s && s.attempts && s.attempts.length) return null;
+    var a = null; assignments.forEach(function (x) { if (x.id === na.id) a = x; });
+    return { na: na, a: a };
+  }
   function lecStage(l, v) {
+    if (asgLock(l)) return { k: "none", t: "과제 먼저" };
     if (!v) return { k: "none", t: "안 봄" };
     if (l.pre && !v.pre) return { k: "progress", t: "예습 남음" };
     if (!v.done) return { k: "progress", t: "보는 중" + (v.pct ? " " + v.pct + "%" : "") };
@@ -482,9 +490,47 @@
     // 지금 목차 강조
     var chs = st.chapters, cur = -1;
     for (var j = 0; j < chs.length; j++) if (t >= chs[j].t) cur = j;
-    if (cur !== st.curCh) { st.curCh = cur; U.$$("[data-ch]").forEach(function (b, idx) { b.setAttribute("aria-current", idx === cur ? "true" : "false"); }); }
-    var tn = $("#tlnow"); if (tn) tn.textContent = fmtT(t) + (dur ? ' / ' + fmtT(dur) : '');
+    if (cur !== st.curCh) { st.curCh = cur; U.$$("#chtrack .chseg").forEach(function (b, idx) { b.className = "chseg" + (idx === cur ? " on" : ""); }); }
+    chBar(t, dur);
     renderRec();
+  }
+  // 구간 막대: 구간마다 한 칸, 지금 위치 점. 커서를 올리거나 누르고 끌면 그 시각의 구간 제목이 뜨고, 눌러서 떼면 그 구간 처음으로 간다
+  function chBar(t, dur) {
+    var st = pstate, tr = $("#chtrack"); if (!st || !tr || !dur) return;
+    st.chDur = dur;
+    if (!st.chLaid) {
+      var chs = st.chapters; st.chLaid = true;
+      tr.innerHTML = chs.map(function (c, i) {
+        var e = i + 1 < chs.length ? chs[i + 1].t : dur, l = Math.max(0, Math.min(100, c.t / dur * 100)), w = Math.max(0, Math.min(100 - l, (e - c.t) / dur * 100));
+        return '<span class="chseg' + (i === st.curCh ? " on" : "") + '" style="left:' + l + '%;width:' + w + '%"></span>';
+      }).join("");
+      bindChBar();
+    }
+    var pos = $("#chpos"); if (pos) pos.style.left = Math.max(0, Math.min(100, t / dur * 100)) + "%";
+  }
+  function bindChBar() {
+    var bar = $("#chbar"), tip = $("#chtip"); if (!bar || !tip) return;
+    var dragging = false, last = null;
+    function at(x) {
+      var st = pstate, tr = $("#chtrack"); if (!st || !st.chDur || !tr) return null;
+      var r = tr.getBoundingClientRect(), f = Math.max(0, Math.min(1, (x - r.left) / (r.width || 1)));
+      var t = f * st.chDur, ch = null; st.chapters.forEach(function (c) { if (t >= c.t) ch = c; });
+      return { t: t, f: f, ch: ch || st.chapters[0], w: r.width };
+    }
+    function show(x) {
+      var a = at(x); if (!a || !a.ch) return; last = a;
+      tip.innerHTML = '<b>' + fmtT(a.t) + '</b> ' + esc(a.ch.title) + (a.ch.sum ? '<span>' + esc(a.ch.sum) + '</span>' : '');
+      tip.hidden = false;
+      var tw = tip.offsetWidth || 200, px = a.f * a.w - tw / 2; tip.style.left = Math.max(0, Math.min(a.w - tw, px)) + "px";
+    }
+    function hide() { tip.hidden = true; }
+    function go() { if (last && last.ch && player) player.seek(last.ch.t); }
+    bar.addEventListener("mousemove", function (e) { show(e.clientX); });
+    bar.addEventListener("mouseleave", hide);
+    bar.addEventListener("click", function (e) { if (dragging) return; show(e.clientX); go(); });
+    bar.addEventListener("touchstart", function (e) { dragging = true; if (e.touches[0]) show(e.touches[0].clientX); }, { passive: true });
+    bar.addEventListener("touchmove", function (e) { if (dragging && e.touches[0]) { show(e.touches[0].clientX); e.preventDefault(); } }, { passive: false });
+    bar.addEventListener("touchend", function (e) { if (!dragging) return; e.preventDefault(); go(); setTimeout(function () { dragging = false; hide(); }, 1200); });
   }
   function nextLecture(l) {
     var same = lectures.filter(function (x) { return x.series === l.series; });
@@ -506,9 +552,17 @@
     var chapters = PL.parseChapters(l.chapters);
     var nxt = nextLecture(l), checks = l.checks || [];
     v.checks = v.checks || {};
-    var preNeed = !!(l.pre && l.preRequired && !v.pre);
+    var preNeed = !!(l.pre && l.preRequired && !v.pre), lock = asgLock(l);
     var h = topbar() + '<main class="wrap narrow"><button class="btn ghost small" id="back" style="margin-top:12px">← 강의실</button>' +
       '<div class="detail-head"><span class="tag">' + esc(l.series) + '</span><h2>' + esc(l.title) + '</h2><p class="muted small">' + (l.minutes ? l.minutes + "분 · " : "") + U.fmtDate(l.at) + ' 올림</p></div>' + lecSteps(l, v);
+    if (lock) {
+      h += '<div class="qz lock"><b>① 주간 과제 먼저</b><p class="small muted" style="margin:6px 0 10px">이 강의는 주간 과제 <b>' + esc(lock.na.range ? "[" + lock.na.range + "] " : "") + esc(lock.na.title || "") + '</b>를 풀고 답을 입력해 한 번 채점해야 열려요. 강의는 여러분이 고른 답에서 출발해요.</p>' +
+        (lock.a ? '<button class="btn primary" id="goasg">과제 풀러 가기</button>' : '<p class="small">과제가 아직 열리지 않았어요. 과제가 열리면 먼저 풀어 주세요.</p>') + '</div></main>';
+      root.innerHTML = h; bindTop();
+      $("#back").onclick = function () { tab = "learn"; renderMain(); };
+      if ($("#goasg")) $("#goasg").onclick = function () { openTask(lock.na.id); };
+      return;
+    }
     if (preNeed) {
       h += preForm(l) + '</main>';
       root.innerHTML = h; bindTop();
@@ -516,6 +570,7 @@
       bindPre(l, v); return;
     }
     h += '<div class="video" id="vbox">' + (has ? '<div id="yt"></div>' : '<div class="ph">강의 영상이 아직 등록되지 않았어요.<br>(선생님이 영상을 올리면 여기에서 재생돼요)</div>') + '</div>';
+    if (has && chapters.length) h += '<div class="chbar" id="chbar"><div class="chtrack" id="chtrack"></div><i class="chpos" id="chpos"></i><div class="chtip" id="chtip" hidden></div></div>';
     if (has) {
       h += '<div class="vctl" id="vctl"><div class="vstat" id="vstat"><span class="pbar"><i style="width:' + (v.pct || 0) + '%"></i></span> 시청률 <b>' + (v.pct || 0) + '%</b>' + (v.done ? ' · 다 봄' : '') + '</div>';
       if (checks.length) h += '<div class="vrow" id="ckrow"></div>';
@@ -524,12 +579,7 @@
         '<div class="vrow"><span class="small muted">구간 반복</span><button class="chip" id="loopA">A 지점</button><button class="chip" id="loopB">B 지점</button><button class="chip" id="loopX" hidden>반복 끄기</button><span class="small muted" id="loopInfo"></span></div>' +
         '<div class="vrow"><button class="btn small" id="stuck">여기 이해 안 돼요</button><span class="small muted" id="stuckInfo">' + ((v.stuck || []).length ? '표시한 곳 ' + v.stuck.length + '개' : '누르면 지금 장면이 선생님께 표시돼요') + '</span></div></div>';
     }
-    var withSum = chapters.some(function (c) { return c.sum; });
-    if (chapters.length && withSum) h += '<h3 class="sub-title">설명 구간 <span class="small muted" id="tlnow">' + (v.dur ? '0:00 / ' + fmtT(v.dur) : '') + '</span></h3>' +
-      '<p class="small muted" style="margin:-6px 0 10px">누르면 그 설명부터 바로 나와요. 시험 전에 볼 부분만 골라 봐도 돼요.</p><div class="chapters timeline">' + chapters.map(function (c, i) {
-      return '<button data-ch="' + i + '"' + (has ? "" : " disabled") + '><span class="t">' + fmtT(c.t) + '</span><span class="tl-b"><b>' + esc(c.title) + '</b>' + (c.sum ? '<span class="tl-s">' + esc(c.sum) + '</span>' : '') + '</span></button>'; }).join("") + '</div>';
-    else if (chapters.length) h += '<h3 class="sub-title">목차</h3><div class="chapters">' + chapters.map(function (c, i) {
-      return '<button data-ch="' + i + '"' + (has ? "" : " disabled") + '><span class="t">' + fmtT(c.t) + '</span>' + esc(c.title) + '</button>'; }).join("") + '</div>';
+    // 설명 구간 목록 대신: 영상 아래 구간 막대에 커서를 올리면(휴대폰은 누르고 끌면) 그 구간 제목이 뜬다
     if (has) h += '<div class="card lrec" id="lrec">' + recCard(v) + '</div>';
     if (l.note) h += '<div class="note">' + esc(l.note) + '</div>';
     var fl = (l.files || []).map(function (f) { return '<a class="btn small" href="' + esc(f.url) + '" target="_blank" rel="noopener">' + esc(f.name) + '</a>'; }).join("");
@@ -641,6 +691,15 @@
         U.toast(it.n + "번 · 예습 때 고른 답 " + p + "번" + (p === it.answer ? ", 정답이에요" : " · 정답은 " + it.answer + "번이에요"));
       }
     });
+    // 해설에서 정답이 나오는 순간: 주간 과제 첫 채점 때 고른 답을 알려 준다
+    var na = l.needAssign, sb = na && na.reveal && subs[na.id];
+    if (sb && sb.attempts && sb.attempts.length) na.reveal.forEach(function (r) {
+      st.asgShown = st.asgShown || {};
+      if (!st.asgShown[r.ln] && playing && t >= r.t && t < r.t + 20) {
+        st.asgShown[r.ln] = true; var p = sb.attempts[0].answers[r.i];
+        if (p) U.toast(r.ln + "번 · 과제 첫 채점 때 고른 답 " + p + "번" + (p === r.answer ? ", 정답이에요" : " · 정답은 " + r.answer + "번이에요"));
+      }
+    });
     for (var i = 0; i < l.checks.length; i++) {
       var c = l.checks[i], rec = v.checks[c.n];
       // 아직 못 푼 문제는 그 시점에 멈춘다 (다시 보기로 되감았다가 돌아와도 다시 열린다)
@@ -728,9 +787,10 @@
   }
   // ---- 단계 표시 · 예습 · 정리 카드 · 한 줄 쓰기 ----
   function lecSteps(l, v) {
-    if (!l.pre && !l.summary && !l.write) return "";
-    var after = (!l.quiz || !l.quiz.length || v.quiz) && (!l.write || v.write);
-    var st = [["① 예습", l.pre ? (v.pre ? "done" : "now") : "skip"], ["② 영상", v.done ? "done" : (!l.pre || v.pre ? "now" : "")], ["③ 정리·확인", v.done ? (after ? "done" : "now") : ""]];
+    if (!l.pre && !l.summary && !l.write && !l.needAssign) return "";
+    var after = (!l.quiz || !l.quiz.length || v.quiz) && (!l.write || v.write), lk = asgLock(l);
+    var first = l.pre ? ["① 예습", v.pre ? "done" : "now"] : l.needAssign ? ["① 주간 과제", lk ? "now" : "done"] : ["", "skip"];
+    var st = [first, ["② 영상", v.done ? "done" : (!lk && (!l.pre || v.pre) ? "now" : "")], ["③ 정리·확인", v.done ? (after ? "done" : "now") : ""]];
     return '<div class="lsteps">' + st.filter(function (x) { return x[1] !== "skip"; }).map(function (x) { return '<span class="' + x[1] + '">' + (x[1] === "done" ? "✓ " : "") + x[0] + '</span>'; }).join('<i></i>') + '</div>';
   }
   function passageHtml(ps) {
@@ -1394,6 +1454,8 @@
       h += '<div class="attempts">' + s.attempts.map(function (t, i) { return '<span>' + (i + 1) + '차 ' + t.score + '점</span>'; }).join("") + '</div>';
       if (cool > 0) h += '<p class="cool">⏳ 다음 채점까지 <b id="cooldown">' + mmss(cool) + '</b> · 그동안 문제지를 다시 풀어 보세요. 대기가 끝나면 답을 고칠 수 있어요.</p>';
       h += '<p style="margin-top:10px"><button class="btn small" id="report">카톡 보고서 복사</button> <span class="small muted">선생님은 결과를 이미 보고 있어요. 부모님께 보낼 때 쓰세요.</span></p></div>';
+      var gate = null; lectures.forEach(function (l) { if (l.needAssign && l.needAssign.id === a.id) gate = l; });
+      if (gate) h += '<div class="card" style="margin-top:12px"><b>이 지문 강의가 열렸어요</b><p class="small muted" style="margin:4px 0 10px">' + esc(gate.title) + '</p><button class="btn primary small" id="golec" data-lid="' + esc(gate.id) + '">▶ 강의 보러 가기</button></div>';
       if (fin || s.done) h += skillHtml(a, s) + causeHtml(a, s) + riskHtml(a, s);
     }
     h += pre;
@@ -1482,6 +1544,7 @@
       if (l <= 0) { clearInterval(coolTimer); renderTask(); U.toast("다시 채점할 수 있어요"); return; }
       el.textContent = mmss(l); if (g0) g0.textContent = "대기 중 · " + mmss(l);
     }, 1000);
+    if ($("#golec")) $("#golec").onclick = function () { openLecture($("#golec").getAttribute("data-lid")); };
     U.$$("[data-ci]").forEach(function (b) {
       b.onclick = function () {
         var i = +b.getAttribute("data-ci"), k = b.getAttribute("data-k");

@@ -1091,7 +1091,7 @@
     $("#l-save").onclick = function () {
       var n = { title: $("#l-title").value.trim(), order: +$("#l-order").value || 0, note: $("#l-note").value.trim(), at: o.at || new Date().toISOString(),
         classIds: U.$$(".l-cls").filter(function (c) { return c.checked; }).map(function (c) { return c.value; }) };
-      if (o.id) n.id = o.id;
+      if (o.id) n.id = o.id; if (o.needAssign) n.needAssign = o.needAssign;
       n[group] = $("#l-group").value.trim() || (isL ? "강의" : "자료");
       if (!n.title) return U.toast("제목을 써 주세요");
       if (!n.classIds.length) return U.toast("반을 하나 이상 고르세요");
@@ -1108,6 +1108,7 @@
           if (pk.concepts) n.concepts = pk.concepts;
           if (pk.slug) n.slug = pk.slug;
           n.pre = pk.pre || null; n.preRequired = !!pk.preRequired; n.summary = pk.summary || null; n.write = pk.write || null;
+          if (pk.needAssign) n.needAssign = pk.needAssign;
           if (!$("#l-ch").value.trim() && pk.chapters) $("#l-ch").value = pk.chapters;
           if (!n.minutes && pk.minutes) n.minutes = pk.minutes;
         } else { n.pre = null; n.summary = null; n.write = null; n.captions = ""; n.captionsText = ""; n.checks = []; n.quiz = []; n.firstLock = false; }

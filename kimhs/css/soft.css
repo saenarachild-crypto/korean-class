@@ -244,3 +244,14 @@ input[type=checkbox],input[type=radio]{accent-color:var(--primary)}
 .ns-orbs i,.t-light .ns-orbs i{background:radial-gradient(circle at 34% 28%,#FFB07A 0,#F68D4E 45%,#E2611E 100%);box-shadow:0 16px 30px rgba(240,122,53,.35)}
 .ns-hint{color:var(--ink-3);opacity:.9}
 .ns-nav:focus-visible{outline:2px solid var(--primary);outline-offset:-6px}
+
+/* 강의 구간 막대(2026-12-31): 설명 구간 목록 대신. 커서를 올리거나 누르고 끌면 구간 제목이 뜬다 */
+.chbar{position:relative;height:24px;margin:-6px 8px 8px;cursor:pointer;touch-action:none;-webkit-user-select:none;user-select:none}
+.chtrack{position:absolute;left:0;right:0;top:9px;height:6px;border-radius:99px;background:var(--surface-low);box-shadow:var(--in)}
+.chseg{position:absolute;top:0;bottom:0;border-right:2px solid var(--bg)}
+.chseg.on{background:var(--primary-soft);border-radius:99px}
+.chpos{position:absolute;top:5px;left:0;width:14px;height:14px;margin-left:-7px;border-radius:50%;background:var(--primary);box-shadow:var(--up-sm);pointer-events:none}
+.chtip{position:absolute;bottom:28px;left:0;width:max-content;max-width:min(320px,100%);padding:9px 13px;border-radius:14px;background:var(--surface);box-shadow:var(--up);font-size:13px;line-height:1.45;color:var(--ink);pointer-events:none;z-index:5}
+.chtip[hidden]{display:none}
+.chtip b{color:var(--accent);margin-right:4px}
+.chtip span{color:var(--ink-2);margin-top:2px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
