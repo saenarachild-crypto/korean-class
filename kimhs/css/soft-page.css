@@ -1,0 +1,76 @@
+/* 공개 안내 페이지(help.html · privacy.html)용 — 홈페이지와 같은 세이지 + Soft UI.
+   style.css 다음, 각 페이지의 <style> 다음에 읽어 그 위에 덧칠한다. */
+html{background:var(--bg)}
+body{background:var(--bg);color:var(--ink);font-family:var(--sans);letter-spacing:-.01em}
+::selection{background:var(--primary);color:#fff}
+main a{color:var(--accent);text-decoration:none}
+main a:hover{text-decoration:underline}
+
+/* 머리글 */
+.topbar{position:sticky;top:0;z-index:30;background:rgba(226,231,225,.9);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border-bottom:0;padding-top:env(safe-area-inset-top,0)}
+.topbar .wrap{max-width:860px;min-height:62px;padding:0 22px;gap:12px}
+.topbar .brand{font-size:17px;font-weight:800;letter-spacing:-.03em;color:var(--ink)}
+.topbar .brand:hover{color:var(--ink)}
+.topbar .brand small{font-family:var(--sans);font-size:12px;font-weight:600;letter-spacing:0;color:var(--ink-3)}
+.topbar .btn.small{min-height:38px;padding:8px 18px;font-size:13px;font-weight:600;border:0;border-radius:999px;background:var(--surface);color:var(--ink);box-shadow:var(--up-sm);transition:transform .45s var(--spring),box-shadow .2s ease-out}
+.topbar .btn.small:hover{background:var(--surface);color:var(--ink);box-shadow:var(--up-sm)}
+.topbar .btn.small.primary{background:linear-gradient(180deg,#F68D4E,#EC6A25);color:#fff;box-shadow:var(--glow)}
+.topbar .btn.small.primary:hover{background:linear-gradient(180deg,#F79658,#E2611E);color:#fff}
+.topbar .btn.small:active{box-shadow:var(--in);transform:scale(.97)}
+.topbar .home-btn{white-space:nowrap}
+.topbar .home-btn svg{flex:none}
+
+/* 본문: 볼록한 큰 Soft 카드 하나 안에 내용 */
+main.wrap{max-width:860px;padding:clamp(24px,4vw,44px);margin-top:clamp(16px,2.4vw,24px);margin-bottom:32px;background:var(--surface);border-radius:32px;box-shadow:var(--up)}
+main.narrow{max-width:860px}
+.detail-head{margin:4px 0 24px}
+.detail-head .tag{display:inline-flex;align-items:center;font-family:var(--sans);font-size:12px;font-weight:700;letter-spacing:0;color:var(--accent);background:var(--primary-soft);border-radius:999px;padding:5px 12px;margin:0 0 10px;vertical-align:0}
+.detail-head h2{font-family:var(--sans);font-size:clamp(30px,5vw,44px);line-height:1.15;font-weight:800;letter-spacing:-.045em;color:var(--ink);margin:0 0 8px}
+.detail-head p{color:var(--ink-2);font-size:16px}
+.muted{color:var(--ink-2)}
+.small{font-size:13px}
+h2.sec-title,.doc h2{font-size:clamp(19px,2.4vw,22px);line-height:1.35;font-weight:800;letter-spacing:-.03em;color:var(--ink);margin:34px 0 14px}
+
+/* 안쪽 카드·표·버튼 */
+.card,.steps>div,.tw,.empty,.note{background:var(--surface-low);border:0;border-radius:18px;box-shadow:var(--in)}
+.card{padding:20px 22px}
+.list{gap:14px}
+.btn{border:0;border-radius:999px;background:var(--surface);box-shadow:var(--up-sm);color:var(--ink);font-weight:700;transition:transform .45s var(--spring),box-shadow .2s ease-out}
+.btn:hover{background:var(--surface);color:var(--ink);border:0}
+.btn:active{box-shadow:var(--in);transform:scale(.97)}
+.btn.primary{background:linear-gradient(180deg,#F68D4E,#EC6A25);color:#fff;box-shadow:var(--glow)}
+.btn.primary:hover{background:linear-gradient(180deg,#F79658,#E2611E);color:#fff}
+.tw{overflow-x:auto}
+.tw table{width:100%;font-size:14.5px}
+.tw th{font-family:var(--sans);font-size:12.5px;font-weight:600;letter-spacing:0;color:var(--ink-3);background:transparent;padding:12px 16px;border-bottom:1px solid var(--line)}
+.tw td{padding:12px 16px;border-bottom:1px solid var(--line);color:var(--ink-2);vertical-align:top}
+.tw tr:last-child td{border-bottom:0}
+.tw td b{color:var(--ink)}
+
+/* help.html: 따라 하기 */
+.tour{background:var(--surface-low);box-shadow:var(--in);border-radius:24px;padding:clamp(18px,3vw,28px) clamp(12px,3vw,20px);margin:10px 0 30px}
+.tour-ch button{border:0;background:var(--surface);box-shadow:var(--up-sm);color:var(--ink-2);font-weight:600;transition:transform .45s var(--spring),box-shadow .2s ease-out}
+.tour-ch button[aria-pressed="true"]{background:linear-gradient(180deg,#F68D4E,#EC6A25);color:#fff;box-shadow:var(--glow);font-weight:700}
+.tour-ch button:active{box-shadow:var(--in);transform:scale(.97)}
+.tour-cap{color:var(--ink)}
+.tour-cap small{color:var(--ink-3)}
+.tour-ctl button{border:0;background:var(--surface);box-shadow:var(--up-sm);color:var(--ink);transition:transform .45s var(--spring),box-shadow .2s ease-out}
+.tour-ctl button:active{box-shadow:var(--in);transform:scale(.95)}
+.tour-ctl button#tplay{background:linear-gradient(180deg,#F68D4E,#EC6A25);color:#fff;box-shadow:var(--glow)}
+.tour-bar{height:6px;border-radius:99px;background:var(--surface-low);box-shadow:var(--in)}
+.tour-bar i{background:linear-gradient(90deg,#F8AC7E,#F07A35)}
+.phone{box-shadow:var(--up)}
+.phone .scr{background:#EEF1ED}
+.finger{background:rgba(240,122,53,.25);border-color:rgba(240,122,53,.9);box-shadow:0 4px 14px rgba(240,122,53,.35)}
+.finger.press::after{border-color:rgba(240,122,53,.8)}
+.steps>div{padding:18px 20px 18px 60px}
+.steps>div::before{background:radial-gradient(circle at 34% 28%,#FFB07A 0,#F68D4E 45%,#E2611E 100%);color:#fff;font:700 13px/26px var(--sans);font-style:normal;box-shadow:0 4px 10px rgba(240,122,53,.35)}
+.steps h3{color:var(--ink)}
+.steps p{color:var(--ink-2)}
+.doc p,.doc li{color:var(--ink-2)}
+
+@media (max-width:700px){
+  .topbar .wrap{padding:0 18px}
+  main.wrap{margin-left:12px;margin-right:12px;padding:22px 18px;border-radius:26px;max-width:none}
+  .detail-head h2{font-size:clamp(28px,8vw,36px)}
+}

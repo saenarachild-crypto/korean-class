@@ -156,3 +156,21 @@ button.tile:active{box-shadow:var(--in)}
 .qz{box-shadow:var(--up)}
 .todo-row{background:var(--surface);border:0;box-shadow:var(--up-sm);border-radius:20px;transition:transform .45s var(--spring)}
 .todo-row:active{transform:scale(.98,.93);box-shadow:var(--in);transition-duration:.08s}
+
+/* ---------- 공지·홍보 스토리(앱 전체 화면 모달)도 세이지 Soft UI로 ---------- */
+.ns-ov,.ns-ov.t-light,.ns-ov.t-chrome{background:var(--bg);color:var(--ink)}
+.ns-ov::before{display:none}
+.ns-bars span,.t-light .ns-bars span{background:var(--surface-low);box-shadow:var(--in);height:4px;border-radius:99px}
+.ns-bars i{background:linear-gradient(90deg,#F8AC7E,#F07A35);border-radius:99px}
+.ns-top b{color:var(--ink)}
+.ns-count{font-family:var(--sans);font-style:normal;font-weight:600;opacity:.6}
+.ns-x{color:var(--ink)}
+.ns-kind,.ns-ov .ns-kind,.t-light .ns-kind{background:var(--primary-soft);color:var(--accent);font-weight:700}
+.ns-en{color:var(--ink-3);opacity:1}
+.ns-week{font-family:var(--sans);font-style:normal;font-weight:700;font-size:15px;color:var(--ink-2);opacity:1}
+.ns-title{color:var(--ink);font-weight:900;letter-spacing:-.05em}
+.ns-body p{color:var(--ink-2);opacity:1}
+.ns-cta,.t-light .ns-cta{background:linear-gradient(180deg,#F68D4E,#EC6A25);color:#fff;box-shadow:var(--glow);font-weight:700;border-radius:999px}
+.ns-orbs i,.t-light .ns-orbs i{background:radial-gradient(circle at 34% 28%,#FFB07A 0,#F68D4E 45%,#E2611E 100%);box-shadow:0 16px 30px rgba(240,122,53,.35)}
+.ns-hint{color:var(--ink-3);opacity:.9}
+.ns-nav:focus-visible{outline:2px solid var(--primary);outline-offset:-6px}
