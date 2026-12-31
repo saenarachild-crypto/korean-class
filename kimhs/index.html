@@ -442,8 +442,8 @@ footer a{color:var(--ap-ink);text-decoration:none}footer a:hover{text-decoration
   .mo .rv .prof-cv li:nth-child(1){transition-delay:.5s}.mo .rv .prof-cv li:nth-child(2){transition-delay:.58s}.mo .rv .prof-cv li:nth-child(3){transition-delay:.66s}.mo .rv .prof-cv li:nth-child(4){transition-delay:.74s}.mo .rv .prof-cv li:nth-child(5){transition-delay:.82s}
 }
 </style>
-<link rel="stylesheet" href="css/soft.css?v=20261231b">
-<link rel="stylesheet" href="css/soft-home.css?v=20261231a">
+<link rel="stylesheet" href="css/soft.css?v=20261231c">
+<link rel="stylesheet" href="css/soft-home.css?v=20261231c">
 </head>
 <body>
 <script>(function(){try{if(window.matchMedia&&!matchMedia('(prefers-reduced-motion: reduce)').matches&&'IntersectionObserver' in window)document.documentElement.className+=' mo';}catch(e){}})();</script>
@@ -507,7 +507,7 @@ footer a{color:var(--ap-ink);text-decoration:none}footer a:hover{text-decoration
           <button type="button" data-img="qna" aria-pressed="false"><b>질문 · 상담</b><span>모르는 문항을 바로 물어요</span></button>
           <button type="button" data-img="rec" aria-pressed="false"><b>내 기록</b><span>끝낸 과제와 강의 시청 시간</span></button>
         </div>
-        <div class="ap-phone"><img id="ap-img" src="img/app-todo.jpg?v=20261231b" alt="학생 앱 할 일 화면" width="780" height="1560" loading="lazy"></div>
+        <div class="ap-phone"><img id="ap-img" src="img/app-todo.jpg?v=20261231c" alt="학생 앱 할 일 화면" width="780" height="1560" loading="lazy"></div>
       </div>
     </div>
   </div>
@@ -535,10 +535,10 @@ footer a{color:var(--ap-ink);text-decoration:none}footer a:hover{text-decoration
       <span class="cap"><small>맛보기 강의 · 5분</small><b>미니모의고사 4회 · 고전 시가 [15~17] 만언사·사설시조</b></span>
     </button>
     <div class="shots">
-      <figure><img src="img/app-todo.jpg?v=20261231b" alt="학생 앱 할 일 화면: 이어서 볼 강의와 이번 주 과제" loading="lazy" width="780" height="1560"><figcaption><b>할 일</b></figcaption></figure>
-      <figure><img src="img/app-omr.jpg?v=20261231b" alt="OMR 채점 화면: 틀린 개수만 보여 줌" loading="lazy" width="780" height="1560"><figcaption><b>채점</b></figcaption></figure>
-      <figure><img src="img/app-qna.jpg?v=20261231b" alt="질문하기 화면" loading="lazy" width="780" height="1560"><figcaption><b>질문 · 상담</b></figcaption></figure>
-      <figure><img src="img/app-rec.jpg?v=20261231b" alt="내 기록 화면: 끝낸 과제와 강의 시청 시간" loading="lazy" width="780" height="1560"><figcaption><b>내 기록</b></figcaption></figure>
+      <figure><img src="img/app-todo.jpg?v=20261231c" alt="학생 앱 할 일 화면: 이어서 볼 강의와 이번 주 과제" loading="lazy" width="780" height="1560"><figcaption><b>할 일</b></figcaption></figure>
+      <figure><img src="img/app-omr.jpg?v=20261231c" alt="OMR 채점 화면: 틀린 개수만 보여 줌" loading="lazy" width="780" height="1560"><figcaption><b>채점</b></figcaption></figure>
+      <figure><img src="img/app-qna.jpg?v=20261231c" alt="질문하기 화면" loading="lazy" width="780" height="1560"><figcaption><b>질문 · 상담</b></figcaption></figure>
+      <figure><img src="img/app-rec.jpg?v=20261231c" alt="내 기록 화면: 끝낸 과제와 강의 시청 시간" loading="lazy" width="780" height="1560"><figcaption><b>내 기록</b></figcaption></figure>
     </div>
   </div>
 </section>
@@ -886,7 +886,7 @@ document.getElementById("sample").onclick = function () {
   $$(".ap-list button").forEach(function (b) {
     b.onclick = function () {
       $$(".ap-list button").forEach(function (x) { x.setAttribute("aria-pressed", x === b); });
-      var k = b.getAttribute("data-img"), img = $("#ap-img"); img.src = "img/app-" + k + ".jpg?v=20261231b"; img.alt = ALT[k]; restart(img, "sw");
+      var k = b.getAttribute("data-img"), img = $("#ap-img"); img.src = "img/app-" + k + ".jpg?v=20261231c"; img.alt = ALT[k]; restart(img, "sw");
     };
   });
 })();

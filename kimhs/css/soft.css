@@ -12,6 +12,7 @@
   --in:inset 4px 4px 9px rgba(146,160,148,.45),inset -4px -4px 9px rgba(255,255,255,.8);
   --glow:0 10px 22px rgba(240,122,53,.38),inset 0 2px 0 rgba(255,255,255,.35);
   --spring:cubic-bezier(.34,1.56,.64,1);
+  --ok:#2F7D5B; --warn:#B45309; --warn-soft:#FADBC6;
 }
 body{background:var(--bg)}
 ::selection{background:var(--primary);color:#fff}
@@ -42,7 +43,7 @@ main.narrow > .tabs{background:var(--surface-low);box-shadow:var(--in);border:0;
 .subnav button{border:0;border-radius:999px;background:var(--surface);box-shadow:var(--up-sm)}
 .subnav button[aria-pressed="true"]{color:var(--primary);background:var(--surface-low);box-shadow:var(--in)}
 @media (max-width:720px){
-  main.narrow > .tabs{left:12px;right:12px;bottom:calc(10px + env(safe-area-inset-bottom));border-radius:26px;padding:6px;background:rgba(237,238,241,.95);box-shadow:var(--up)}
+  main.narrow > .tabs{left:12px;right:12px;bottom:calc(10px + env(safe-area-inset-bottom));border-radius:26px;padding:6px;background:rgba(232,237,231,.94);box-shadow:var(--up)}
   main.narrow > .tabs button{border-radius:20px}
 }
 
@@ -125,6 +126,75 @@ button.tile:active{box-shadow:var(--in)}
 .tabs button[aria-selected="true"]{animation:goo .5s var(--spring)}
 @keyframes goo{0%{transform:scale(.8,1.15)}60%{transform:scale(1.06,.94)}100%{transform:none}}
 
+/* ---------- 남은 구(애플·모노크롬) 조각을 세이지 Soft UI로 정리 ---------- */
+/* 상태 알약: 진행 중=귤색 연한 면, 안 봄/미제출=오목한 세이지 */
+.pill{background:var(--surface-low);color:var(--ink-2);box-shadow:var(--in)}
+.pill.done{color:var(--primary)}
+.pill.progress{color:var(--accent);background:var(--primary-soft)}
+.pill.none{color:var(--ink-3);background:var(--surface-low)}
+/* 탭 아래 전환 버튼(질문/상담, 더보기 안의 칩)도 같은 알약 */
+.more-chips button{border:0;border-radius:999px;background:var(--surface);box-shadow:var(--up-sm);color:var(--ink-2);font-weight:600;padding:8px 14px;transition:transform .45s var(--spring),box-shadow .25s ease-out}
+.more-chips button[aria-pressed="true"]{color:var(--primary);background:var(--surface-low);box-shadow:var(--in)}
+.more-chips button:active{transform:scale(.96)}
+.more-card{border:0;border-radius:20px;background:var(--surface);box-shadow:var(--up-sm);color:var(--ink);font-weight:600;transition:transform .45s var(--spring),box-shadow .25s ease-out}
+.more-card:hover{box-shadow:var(--up);border:0}
+.more-card:active{transform:scale(.97);box-shadow:var(--in)}
+/* OMR 답안 구슬: 세이지 볼록 → 고른 답은 귤색 구슬(흰 숫자) */
+.omr{background:var(--surface);border:0;box-shadow:var(--up)}
+.omr button{background:var(--surface);border:0;box-shadow:var(--up-sm);color:var(--ink-2);font-weight:700}
+.omr button:hover:not(:disabled){color:var(--primary)}
+.omr button:active:not(:disabled){box-shadow:var(--in)}
+.omr button[aria-pressed="true"]{background:radial-gradient(circle at 34% 28%,#FFB07A 0,#F68D4E 42%,#E2611E 100%);border-color:transparent;color:#fff;text-shadow:none;box-shadow:0 4px 10px rgba(240,122,53,.42),inset 0 2px 3px rgba(255,255,255,.35)}
+.omr .row .conf{border-left-color:var(--line-soft)}
+.omr .row .conf button{background:var(--surface);color:var(--ink-3);border:0;border-radius:10px;box-shadow:var(--up-sm);font-weight:700}
+.omr .row .conf button:hover:not(:disabled){color:var(--primary)}
+.omr .row .conf button[aria-pressed="true"]{background:var(--surface-low);color:var(--primary);box-shadow:var(--in)}
+.yhead .conf button{background:var(--surface);color:var(--ink-3);border:0;border-radius:10px;box-shadow:var(--up-sm);font-weight:700}
+.yhead .conf button[aria-pressed="true"]{background:var(--surface-low);color:var(--primary);box-shadow:var(--in)}
+/* 안내·상태 조각 */
+.card.guide{background:var(--surface-low);box-shadow:var(--in);color:var(--ink-2)}
+.attrow div{background:var(--surface);box-shadow:var(--up-sm);border-radius:14px}
+.attrow .a-o{color:var(--ink)}.attrow .a-t{color:var(--accent)}.attrow .a-x{color:var(--ink-3)}
+table.att td.a-x{background:var(--primary-soft)}
+.wchip{background:var(--surface-low);border:0;box-shadow:var(--in);color:var(--ink-2)}
+.hl{outline:0;box-shadow:0 0 0 3px var(--primary)}
+input[type=checkbox],input[type=radio]{accent-color:var(--primary)}
+/* 상담 말풍선: 내 말은 귤색, 선생님 말은 세이지 */
+.bubble{border:0;background:var(--surface);box-shadow:var(--up-sm)}
+.bubble.me{background:linear-gradient(180deg,#F68D4E,#EC6A25);color:#fff;box-shadow:var(--glow)}
+.qa .a{background:var(--surface-low);border-left-color:var(--primary)}
+/* 영상 속 문제·확인 문제 */
+.ck-card{border:0;box-shadow:var(--up)}
+.ck-ch button{background:var(--surface);border:0;border-radius:16px;box-shadow:var(--up-sm)}
+.ck-ch button:hover{border:0;box-shadow:var(--up)}
+.ck-ch button span{background:var(--surface-low);border:0;box-shadow:var(--in);color:var(--ink-2);font-weight:700}
+.ck-hint{background:var(--primary-soft);color:var(--accent);border-radius:12px}
+.ck-done{background:var(--surface-low);box-shadow:var(--in);border-radius:12px}
+.ck-done.no{background:var(--primary-soft)}
+.ckdot{border:0;background:var(--surface);box-shadow:var(--up-sm)}
+.ckdot.on{background:var(--primary);color:#fff;box-shadow:var(--glow)}
+.ckdot.ok{background:var(--surface);color:var(--ok);box-shadow:var(--in)}
+.ckdot.no{background:var(--surface);color:var(--pen);box-shadow:var(--in)}
+.qz.lock{background:var(--surface-low);box-shadow:var(--in);border:0;color:var(--ink-3)}
+.qz-ch label{border:0;background:var(--surface);box-shadow:var(--up-sm);border-radius:14px}
+.qz-it.ok b{color:var(--ok)}.qz-it.no b{color:var(--pen)}
+.lsteps span{background:var(--surface-low);box-shadow:var(--in);color:var(--ink-3)}
+.lsteps span.now{background:linear-gradient(180deg,#F68D4E,#EC6A25);color:#fff;box-shadow:var(--glow)}
+.lsteps span.done{background:var(--surface);color:var(--ink-2);box-shadow:var(--up-sm)}
+.sumc div{background:var(--surface);color:var(--ink);box-shadow:var(--up);border-radius:20px}
+.sumc b{color:var(--accent)}
+.next-ov{background:rgba(30,35,32,.74)}
+.next-ov .btn.primary{background:linear-gradient(180deg,#F68D4E,#EC6A25);border-color:transparent;box-shadow:var(--glow)}
+.lrec-p{border:0;border-radius:14px;background:var(--surface-low);box-shadow:var(--in);color:var(--primary)}
+.lrec-g div{border:0;background:var(--surface-low);box-shadow:var(--in);border-radius:14px}
+.lrec-g div.on{border:0;box-shadow:var(--in),0 0 0 2px var(--primary)}
+.lrec-g b{font-family:var(--sans);font-weight:800;letter-spacing:-.03em}
+.es-kbtn{background:var(--surface);border:0;box-shadow:var(--up-sm);color:var(--ink-2)}
+.resume{background:var(--surface);color:var(--ink);border-radius:16px;box-shadow:var(--up)}
+.resume .chip{background:var(--surface-low);color:var(--ink);border:0;box-shadow:var(--up-sm)}
+.clock{font-family:var(--sans);font-style:normal;font-weight:800;letter-spacing:-.03em}
+.clock.soon{color:var(--accent)}.clock.over{color:var(--primary)}
+
 /* ---------- 선생님 관리 화면 ---------- */
 .tw{background:var(--surface);border:0!important;border-radius:var(--r);box-shadow:var(--up);overflow:auto}
 .tw table{border-collapse:separate;border-spacing:0}
@@ -135,7 +205,7 @@ button.tile:active{box-shadow:var(--in)}
 .stat{border-right:1px solid var(--line-soft)}
 .stat b{color:var(--ink)}
 .chip{border:0;background:var(--surface);box-shadow:var(--up-sm);border-radius:999px}
-.chip[aria-pressed="true"],.chip.on{color:var(--primary);box-shadow:var(--in)}
+.chip[aria-pressed="true"],.chip.on{color:var(--primary);background:var(--surface-low);border-color:transparent;box-shadow:var(--in)}
 .seg{background:var(--surface-low);box-shadow:var(--in);border:0;border-radius:999px;padding:5px}
 .seg button{border:0;border-radius:999px}
 .seg button[aria-pressed="true"],.seg button.on{background:var(--surface);box-shadow:var(--up-sm);color:var(--primary)}

@@ -59,8 +59,8 @@ h2.sec-title,.doc h2{font-size:clamp(19px,2.4vw,22px);line-height:1.35;font-weig
 .tour-ctl button#tplay{background:linear-gradient(180deg,#F68D4E,#EC6A25);color:#fff;box-shadow:var(--glow)}
 .tour-bar{height:6px;border-radius:99px;background:var(--surface-low);box-shadow:var(--in)}
 .tour-bar i{background:linear-gradient(90deg,#F8AC7E,#F07A35)}
-.phone{box-shadow:var(--up)}
-.phone .scr{background:#EEF1ED}
+.phone{background:var(--ink);box-shadow:var(--up)}
+.phone .scr{background:var(--bg)}
 .finger{background:rgba(240,122,53,.25);border-color:rgba(240,122,53,.9);box-shadow:0 4px 14px rgba(240,122,53,.35)}
 .finger.press::after{border-color:rgba(240,122,53,.8)}
 .steps>div{padding:18px 20px 18px 60px}
