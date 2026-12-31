@@ -365,6 +365,13 @@
   demo.listAllNotices = function () { return dList("notices"); };
   demo.saveNotice = dSave("notices", "id", "n");
   demo.deleteNotice = dDel("notices");
+  // 현장 강의(오늘 수업): 칸 하나만 덧붙여 저장하고, 바뀌면 바로 알려 준다 (데모는 1초마다 확인)
+  function dMerge(o, f) { Object.keys(f).forEach(function (k) { if (f[k] === null) delete o[k]; else if (typeof f[k] === "object" && !Array.isArray(f[k])) o[k] = dMerge(o[k] || {}, f[k]); else o[k] = f[k]; }); return o; }
+  function dWatch(read, cb) { var last = ""; function look() { var v = read(), j = JSON.stringify(v); if (j !== last) { last = j; cb(clone(v)); } } var t = setInterval(look, 1000); look(); return function () { clearInterval(t); }; }
+  demo.saveLive = function (aid, uid, sid, rec) { var d = load(), s = find(d.submissions, "id", aid + "_" + uid) || { id: aid + "_" + uid, aid: aid, uid: uid, live: {} }; s.live[sid] = clone(rec); s.updatedAt = nowIso(); upsert(d.submissions, "id", s); persist(); return Promise.resolve(); };
+  demo.mergeAssignment = function (id, f) { var a = find(load().assignments, "id", id); if (a) { dMerge(a, clone(f)); persist(); } return Promise.resolve(); };
+  demo.watchAssignment = function (id, cb) { return dWatch(function () { return find(load().assignments, "id", id); }, cb); };
+  demo.watchSubmissionsFor = function (aid, cb) { return dWatch(function () { return load().submissions.filter(function (s) { return s.aid === aid; }); }, cb); };
 
   /* ---------------- Firebase 모드 ---------------- */
   var fire = (function () {
@@ -460,6 +467,15 @@
       listAllSubmissions: function () { return docs(col("submissions")); },
       listMySubmissions: function (uid) { return docs(col("submissions").where("uid", "==", uid)); },
       saveSubmission: function (s) { s.id = s.aid + "_" + s.uid; s.updatedAt = nowIso(); return col("submissions").doc(s.id).set(s).then(function () { return s; }); },
+      // 현장 강의(오늘 수업): 보낸 칸 하나만 덧붙인다. 다른 칸이나 다른 기기에서 보낸 답을 덮지 않는다
+      saveLive: function (aid, uid, sid, rec) { var live = {}; live[sid] = rec; return col("submissions").doc(aid + "_" + uid).set({ id: aid + "_" + uid, aid: aid, uid: uid, live: live, updatedAt: nowIso() }, { merge: true }); },
+      // 넣은 칸만 고친다. null을 넣은 칸은 비운다
+      mergeAssignment: function (id, f) {
+        function conv(o) { var r = {}; Object.keys(o).forEach(function (k) { r[k] = o[k] === null ? firebase.firestore.FieldValue.delete() : typeof o[k] === "object" && !Array.isArray(o[k]) ? conv(o[k]) : o[k]; }); return r; }
+        return col("assignments").doc(id).set(conv(f), { merge: true });
+      },
+      watchAssignment: function (id, cb, err) { return col("assignments").doc(id).onSnapshot(function (d) { cb(d.exists ? d.data() : null); }, err || function () { /* 다음에 다시 */ }); },
+      watchSubmissionsFor: function (aid, cb, err) { return col("submissions").where("aid", "==", aid).onSnapshot(function (q) { var out = []; q.forEach(function (d) { out.push(d.data()); }); cb(out); }, err || function () { /* 다음에 다시 */ }); },
       updateMe: function (uid, fields) { return col("users").doc(uid).set(fields, { merge: true }); },
       getJoin: function (code) { return col("joins").doc(code).get().then(function (d) { return d.exists ? d.data() : null; }, function () { return null; }); },
       saveJoin: function (code, o) { return col("joins").doc(code).set(o); },
