@@ -25,6 +25,7 @@
   var preset = null, bank = null, bankView = null, bankSel = {};
   function loadBank() { if (bank) return Promise.resolve(bank); return fetch("bank.json?v=" + Date.now()).then(function (r) { return r.json(); }).then(function (d) { bank = d; return d; }); }
   var lives = [], liveKeys = []; // 현장 강의(오늘 수업): 반별 문항과 선생님만 읽는 정답
+  var infos = {}; // 학생이 가입할 때 적은 정보(js/signup.js)
   var offline = [], lessons = [], lesSel = "", lesEdit = null, offEdit = null;
   function loadAll() {
     return Promise.all([S.listClasses(), S.listUsers(), S.listAssignments(null), S.listAllSubmissions(), S.listLectures(null), S.listMaterials(null),
@@ -39,6 +40,7 @@
       allSubs = r[3];
       lectures = r[4].sort(function (a, b) { return a.series === b.series ? (a.order || 0) - (b.order || 0) : (a.series < b.series ? -1 : 1); });
       materials = r[5].sort(function (a, b) { return a.kind === b.kind ? (a.order || 0) - (b.order || 0) : (a.kind < b.kind ? -1 : 1); });
+      infos = {}; r[6] = r[6].filter(function (v) { if (v.kind !== "info") return true; infos[v.uid] = v; return false; });
       views = r[6]; questions = r[7].sort(function (a, b) { return a.at < b.at ? 1 : -1; }); faq = r[8];
       messages = r[9].sort(function (a, b) { return a.at < b.at ? -1 : 1; }); threads = r[10];
       if (!selAid || !asg(selAid)) selAid = pickDefault();
@@ -1645,6 +1647,10 @@
         }).join("") + '</div>';
     }
     h += inv;
+    var suOpt = { students: students, infos: infos, classes: classes, clsName: function (id) { return cls(id).name; }, appUrl: base + "app.html",
+      save: function (f, doc) { var s = stu(f.uid); s.name = f.name; s.parentPhone = f.parentPhone; return S.saveUser(s).then(function () { return S.saveView(doc); }); },
+      rerender: function () { loadAll().then(render); } };
+    h += KHS.signup.teacherHtml(suOpt);
     h += '<h2 class="sec-title">학생 ' + act.filter(function (s) { return s.status === "active"; }).length + '명</h2><div class="tw"><table><thead><tr><th>이름</th><th>반</th><th>학부모 연락처</th><th>동의</th><th>상태</th><th></th></tr></thead><tbody>' +
       act.map(function (s) {
         return '<tr data-uid="' + s.uid + '"><td><input type="text" data-name value="' + esc(s.name) + '" style="min-width:90px"></td><td style="white-space:normal"><div class="checks">' + classChecks(s) + '</div></td>' +
@@ -1655,6 +1661,7 @@
       }).join("") + '</tbody></table></div>';
     if (S.mode === "firebase") h += '<p class="small muted" style="margin-top:10px">초대 코드를 넣은 학생은 바로 위 목록에 들어와요. 코드 없이 로그인만 한 학생은 승인 대기에 나타나요.</p>';
     frame(h);
+    KHS.signup.teacherBind(suOpt);
     function collect(el, s) {
       s.name = el.querySelector("[data-name]").value.trim() || s.name;
       s.classIds = U.$$("[data-cls]", el).filter(function (c) { return c.checked; }).map(function (c) { return c.getAttribute("data-cls"); });
@@ -1664,7 +1671,7 @@
     }
     function byUid(uid) { for (var i = 0; i < students.length; i++) if (students[i].uid === uid) return students[i]; return null; }
     function inviteText(c) {
-      return "[김현석 국어] " + c.name + " 초대\n\n아래 링크를 누르고 '구글로 시작하기' → 구글 계정 고르기 → 끝!\n" + base + "app.html?code=" + (c.code || "") + "\n\n카톡에서 누르면 사파리·크롬으로 넘어가요. 안 넘어가면 ⋯ → 다른 브라우저로 열기\n(초대 코드: " + (c.code || "") + ")";
+      return "[김현석 국어] " + c.name + " 초대\n\n아래 링크를 누르고 '구글로 시작하기' → 구글 계정 고르기 → " + (KHS.signup.on() ? "내 정보 적기 → " : "") + "끝!\n" + base + "app.html?code=" + (c.code || "") + "\n\n카톡에서 누르면 사파리·크롬으로 넘어가요. 안 넘어가면 ⋯ → 다른 브라우저로 열기\n(초대 코드: " + (c.code || "") + ")";
     }
     U.$$("[data-inv]").forEach(function (el) {
       var c = cls(el.getAttribute("data-inv"));

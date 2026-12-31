@@ -1,0 +1,54 @@
+/* 가입 정보 (js/signup.js) */
+.su,.su-card,#su-t{word-break:keep-all;overflow-wrap:anywhere}
+.login.su{max-width:520px;margin:5vh auto;padding:0 16px 40px}
+.login.su h1,.login.su .lead{margin-left:6px;margin-right:6px}
+.login.su form.card{padding:22px 20px}
+.su-sec{margin-top:30px}
+.su-sec h2{margin:0;font-size:20px;font-weight:800;letter-spacing:-.03em}
+.su-two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.su-f{margin:14px 0 0;align-content:start}
+.su-lb{font-weight:600;font-size:14px}
+.su-f .hint,.su .hint{color:var(--ink-2);line-height:1.45}
+.su-f input,.su-f select{min-height:48px}
+.su-f textarea{min-height:112px;line-height:1.55}
+.su-f ::placeholder{color:#6B756E;opacity:1}
+.su-err{color:#B3261E;font-size:13px;font-weight:600}
+.su-err:empty{display:none}
+.su-f.bad input:not([type=radio]),.su-f.bad select,.su-f.bad textarea{box-shadow:var(--in),0 0 0 2px #B3261E}
+.su-opts{display:flex;flex-wrap:wrap;gap:8px}
+.su-opts label{position:relative;font-weight:600;font-size:15px}
+.su-opts input{position:absolute;opacity:0;inset:0;width:100%;height:100%;min-height:0;margin:0;cursor:pointer}
+.su-opts span{display:flex;align-items:center;min-height:46px;padding:0 16px;border-radius:999px;background:var(--surface);box-shadow:var(--up-sm)}
+.su-opts input:checked+span{background:var(--ink);color:#fff;box-shadow:none}
+.su-opts input:focus-visible+span{outline:3px solid var(--primary);outline-offset:2px}
+.su-f.bad .su-opts span{box-shadow:0 0 0 2px #B3261E}
+.su-code{text-transform:uppercase;letter-spacing:.25em;font-size:1.3rem!important;font-weight:700}
+.su-dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 14px;margin:12px 0;font-size:14px;line-height:1.55}
+.su-dl dt{font-weight:700;white-space:nowrap}
+.su-dl dd{margin:0;color:var(--ink-2);overflow-wrap:anywhere;white-space:pre-line}
+.su-agree{display:flex;gap:12px;align-items:center;min-height:52px;margin-top:14px;font-weight:700;font-size:15px;cursor:pointer}
+.su-agree input{width:24px;height:24px;flex:none;accent-color:var(--primary)}
+.su-go{width:100%;min-height:54px;font-size:17px;margin-top:18px}
+.su-back{width:100%;min-height:48px;margin-top:10px}
+.su-foot{text-align:center;margin-top:18px}
+.su-card{margin:0 0 22px}
+.su-card p{margin-top:6px;color:var(--ink-2)}
+.su-card>.btn.small,.su-btns{margin-top:12px}
+.su-btns{display:flex;gap:8px;flex-wrap:wrap}
+/* 선생님 화면 */
+#su-t .su-bar{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin:0 0 16px}
+#su-t .su-bar select{width:auto;min-width:170px;min-height:46px}
+.su-miss{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between;margin-bottom:18px}
+.su-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));gap:18px;align-items:start}
+.su-one{padding:18px 20px}
+.su-top{display:flex;gap:8px;align-items:center}
+.su-top b{font-size:18px}
+.su-top .btn{margin-left:auto;flex:none}
+.su-sch{margin-top:6px;font-weight:600}
+.su-gs{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:baseline;margin-top:8px}
+.su-g b{font-size:26px;letter-spacing:-.03em;color:var(--accent)}
+.su-tel{display:flex;flex-wrap:wrap;gap:4px 18px;margin-top:6px;font-size:15px}
+.su-tel a{font-weight:600;white-space:nowrap}
+.su-one .su-dl{grid-template-columns:1fr;gap:2px}
+.su-one .su-dl dd{margin-bottom:8px;color:var(--ink)}
+.su-edit{grid-column:1/-1}

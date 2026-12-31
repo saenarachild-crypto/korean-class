@@ -15,11 +15,12 @@
   // 초대 링크로 온 학생: '구글로 시작하기' 한 번에 동의까지 받고, 구글 이름이 한글 실명이면 이름 화면 없이 바로 들어간다
   function renderLogin() {
     var invited = !!savedCode();
-    var h = '<div class="login">' + U.compo() + '<h1>' + (invited ? '초대받았어요' : '김현석 국어') + '</h1><p class="lead">' + (invited ? '버튼 하나면 바로 수업에 들어가요.' : '과제 · 강의 · 질문') + '</p>';
+    var h = '<div class="login">' + U.compo() + '<h1>' + (invited ? '초대받았어요' : '김현석 국어') + '</h1><p class="lead">' + (invited ? (KHS.signup.on() ? '구글로 로그인하고 내 정보를 적으면 시작해요.' : '버튼 하나면 바로 수업에 들어가요.') : '과제 · 강의 · 질문') + '</p>';
     var gbtn = '<button class="btn primary" style="width:100%;min-height:56px;font-size:18px" id="g">구글로 시작하기</button>';
     if (invited) {
       h += U.inAppNotice() + '<div class="card" style="margin-top:16px">' + gbtn +
-        '<ol class="steps-mini"><li class="on">구글 계정 고르기</li><li>바로 오늘 할 일</li></ol>' + consentNote() + '</div>';
+        (KHS.signup.on() ? '<ol class="steps-mini"><li class="on">구글 계정</li><li>내 정보 적기</li><li>오늘 할 일</li></ol><p class="small muted" style="margin-top:14px">로그인하면 구글 이름과 이메일을 받아요. 다른 정보는 다음 화면에서 안내를 읽고 동의한 뒤에 모아요.</p>'
+          : '<ol class="steps-mini"><li class="on">구글 계정 고르기</li><li>바로 오늘 할 일</li></ol>' + consentNote()) + '</div>';
     } else if (S.mode === "firebase") {
       h += U.inAppNotice() + '<div class="card" style="margin-top:16px">' + gbtn +
         '<p class="small muted" style="margin-top:10px">이미 가입했다면 이 버튼만 누르면 돼요. 처음이라면 선생님이 카톡으로 보낸 초대 링크를 눌러 주세요.</p></div>';
@@ -30,7 +31,7 @@
     h += '<p class="small muted" style="text-align:center;margin-top:14px"><a href="help.html">처음 쓰는 법</a> · <a href="privacy.html">개인정보 처리방침</a> · <a href="index.html">소개 페이지</a></p></div>';
     root.innerHTML = h;
     if ($("#g")) $("#g").onclick = function () {
-      if (invited) markConsent();
+      if (invited && !KHS.signup.on()) markConsent();
       if (S.mode !== "firebase") return S.demoNewStudent("김새봄"); // 데모: 구글 이름이 '김새봄'인 새 학생으로
       S.signIn().catch(function (e) { U.toast(e.message); });
     };
@@ -75,6 +76,7 @@
   (function () { var m = /[?&]code=([A-Za-z0-9]{4,8})/.exec(location.search); if (m) try { localStorage.setItem("khs-join-code", m[1].toUpperCase()); } catch (e) { /* 무시 */ } })();
   /* 처음 가입: 코드·이름·동의를 한 화면에서 → 맞으면 바로 시작 */
   function renderJoin() {
+    if (KHS.signup.on()) return renderInfo("join");
     var code = savedCode();
     if (!looksName(me.name)) me.name = ""; // 영어·별명은 비워 두고 실명을 쓰게 한다
     var codeField = '<div class="field"><label for="icode">초대 코드</label><input type="text" id="icode" maxlength="8" autocapitalize="characters" autocomplete="off" placeholder="예: KA27" value="' + esc(code) + '" style="text-transform:uppercase;letter-spacing:.25em;font-size:1.3rem;font-weight:700"></div>';
@@ -96,11 +98,15 @@
     };
   }
   function joinErr(e) { var m = String(e && e.message || e); return m.indexOf("permission") >= 0 ? "저장하지 못했어요. 잠시 뒤 다시 눌러 주세요" : m; }
-  function doJoin(code, name, cAt, auto) {
+  function doJoin(code, name, cAt, auto, v) { // v: 새 가입 화면에서 적은 것
     return S.getJoin(code).then(function (j) {
       if (!j) throw new Error("코드가 맞지 않아요. 선생님께 받은 코드를 다시 확인해 주세요");
       var f = { name: name, consentAt: cAt, status: "active", classIds: [j.classId], joinCode: code, joinedAt: new Date().toISOString() };
+      if (v) f.parentPhone = v.parentPhone;
       return S.updateMe(me.uid, f).then(function () {
+        // 반에는 들어왔는데 정보만 저장이 안 됐으면, 첫 화면의 「내 정보를 적어 주세요」에서 쓰던 그대로 다시 저장한다
+        return v ? putInfo(v, true).catch(function () { /* 다시 물어본다 */ }) : null;
+      }).then(function () {
         for (var k in f) me[k] = f[k];
         try { localStorage.removeItem("khs-join-code"); localStorage.removeItem("khs-consent-at"); localStorage.setItem("khs-welcome-" + me.uid, auto ? "auto" : "1"); } catch (e) { /* 무시 */ }
         U.toast(j.name + "에 들어왔어요"); enter();
@@ -113,6 +119,7 @@
     doJoin(savedCode(), me.name.trim(), consentAt(), true).catch(function (e) { renderJoin(); U.toast(joinErr(e)); });
   }
   function renderConsentGate(next) {
+    if (KHS.signup.on()) return renderInfo("gate", next);
     root.innerHTML = '<div class="login">' + U.compo() + '<h1>시작하기 전에</h1><p class="lead">학습 기록을 모아 수업을 다듬어요. 한 번만 확인해 주세요.</p>' + consentHtml() + '</div>';
     bindConsent(next);
   }
@@ -173,6 +180,29 @@
     if (off) off.onclick = function () { KHS.push.disable(me).then(function () { U.toast("이 기기 알림을 껐어요"); renderMain(); }); };
   }
 
+  /* ---------- 가입 정보 (js/signup.js): 이름·부모님 번호는 users, 나머지는 본인과 선생님만 읽는 views 문서에 둔다 ---------- */
+  var info = null;
+  function putInfo(v, agreed) {
+    var o = KHS.signup.toDoc(v, info, me.uid, "student", agreed);
+    return S.saveView(o).then(function () { info = o; KHS.signup.clearDraft(me.uid); });
+  }
+  function renderInfo(mode, next) {
+    stopPlayer(); KHS.live.close();
+    function open() {
+      KHS.signup.page(root, { mode: mode, me: me, info: info, code: savedCode(),
+        out: mode === "join" || mode === "gate" ? function () { S.signOut(); } : null,
+        back: mode === "later" || mode === "edit" ? function () { renderMain(); window.scrollTo(0, 0); } : null,
+        submit: function (v, agreed, code) {
+          if (mode === "join") return doJoin(code, v.name, new Date().toISOString(), false, v);
+          var f = { name: v.name, parentPhone: v.parentPhone }; if (!me.consentAt) f.consentAt = new Date().toISOString();
+          return S.updateMe(me.uid, f).then(function () { for (var k in f) me[k] = f[k]; return putInfo(v, agreed); }).then(function () { U.toast("저장했어요"); if (next) next(); else { renderMain(); window.scrollTo(0, 0); } });
+        } });
+    }
+    if (mode !== "gate" || info) return open();
+    // 승인받고 처음 들어온 학생: 선생님이 대신 적어 둔 것이 있으면 채워 준다
+    S.listMyViews(me.uid).then(function (vs) { vs.forEach(function (v) { if (v.kind === "info") info = v; }); }, function () { /* 빈칸으로 */ }).then(open);
+  }
+
   /* ---------- 메인 ---------- */
   function topbar() {
     var pv = me.preview ? '<div class="pvbar"><b>선생님 미리보기</b><select id="pvcls" aria-label="미리 볼 반">' + classes.map(function (c) { return '<option value="' + c.id + '"' + (me.classIds[0] === c.id ? " selected" : "") + '>' + esc(c.name) + '</option>'; }).join("") +
@@ -197,6 +227,7 @@
       lectures = r[2].filter(function (l) { return !l.openAt || new Date(l.openAt).getTime() <= nowMs; })
         .sort(function (a, b) { return a.series === b.series ? (a.order || 0) - (b.order || 0) : (a.series < b.series ? -1 : 1); });
       materials = r[3].sort(function (a, b) { return a.kind === b.kind ? (a.order || 0) - (b.order || 0) : (a.kind < b.kind ? -1 : 1); });
+      info = null; r[4] = r[4].filter(function (v) { if (v.kind !== "info") return true; info = v; return false; });
       views = {}; r[4].forEach(function (v) { views[v.kind + "_" + v.ref] = v; });
       myQs = r[5].sort(byAtDesc); faq = r[6].sort(byAtDesc);
       msgs = r[7].sort(function (a, b) { return a.at < b.at ? -1 : 1; }); thread = r[8];
@@ -243,6 +274,7 @@
   }
   function renderMain() {
     stopPlayer(); KHS.live.close();
+    if (!me.preview && KHS.signup.must(info)) return renderInfo("gate");
     if (KHS.notices && KHS.notices.isOpen()) KHS.notices.close();
     var now = new Date();
     var todo = assignments.filter(function (a) { return U.subState(a, subs[a.id]) !== "done" && new Date(a.due) >= now; });
@@ -277,6 +309,7 @@
       if (notices.length) body = '<div id="nsrings"></div>' + body;
       body = welcomeCard() + body;
       if (!welcomeCard()) body = pushCard() + body;
+      body = KHS.signup.homeCard(me, info) + body;
       body = KHS.live.homeHtml(lives, liveSubs) + body; // 수업 날에는 「오늘 수업」이 맨 위
       var lecTodo = lectures.filter(function (l) { if (todayLec.indexOf(l) >= 0) return false; var k = lecStage(l, views["lec_" + l.id]).k; return k === "progress" || k === "quiz" || k === "review" || (k === "none" && l.dueAt && new Date(l.dueAt) < now); });
       if (lecTodo.length) body += '<h2 class="sec-title">강의 할 일</h2><div class="list">' + lecTodo.map(lecCard).join("") + '</div>';
@@ -298,7 +331,8 @@
       body += renderRecord(done) + analysis() + wrongNote() + lecWrongNote();
       body += '<h2 class="sec-title">끝낸 과제</h2>' + (done.length ? '<div class="list">' + done.map(taskCard).join("") + '</div>' : '<div class="empty">아직 끝낸 과제가 없어요.</div>');
       body += pushSetting();
-      if (!me.preview) body += '<div class="card" style="margin-top:24px"><b>학부모 연락처</b> <span class="small muted">선택 · 주간 학습 리포트를 받을 번호</span><div style="display:flex;gap:8px;margin-top:10px"><input type="tel" id="pp" value="' + esc(me.parentPhone || "") + '" placeholder="010-0000-0000" style="flex:1"><button class="btn small" id="ppsave">저장</button></div></div>';
+      if (!me.preview && KHS.signup.on()) body += KHS.signup.recordCard(me, info);
+      else if (!me.preview) body += '<div class="card" style="margin-top:24px"><b>학부모 연락처</b> <span class="small muted">선택 · 주간 학습 리포트를 받을 번호</span><div style="display:flex;gap:8px;margin-top:10px"><input type="tel" id="pp" value="' + esc(me.parentPhone || "") + '" placeholder="010-0000-0000" style="flex:1"><button class="btn small" id="ppsave">저장</button></div></div>';
     }
     var nt = todo.length + late.length, na = newAnswers(), nm = unreadTalk();
     root.innerHTML = topbar() + '<main class="wrap narrow"><div class="tabs" role="tablist">' +
@@ -316,6 +350,7 @@
     if (tab === "learn") bindLearn();
     if (tab === "qna") bindQna();
     if (tab === "talk") bindTalk();
+    KHS.signup.bindCards(me, function () { renderInfo(info && info.agreedAt ? "edit" : "later"); }, renderMain);
     if ($("#ppsave")) $("#ppsave").onclick = function () { var v = $("#pp").value.trim(); S.updateMe(me.uid, { parentPhone: v }).then(function () { me.parentPhone = v; U.toast("저장했어요"); }, function (e) { U.toast("저장 실패: " + e.message); }); };
   }
 
@@ -1762,7 +1797,7 @@
           $("#other").onclick = function () { S.signOut(); };
           return;
         }
-        if (u.status === "pending") return savedCode() && consentAt() && looksName(u.name) ? autoJoin() : renderJoin();
+        if (u.status === "pending") return !KHS.signup.on() && savedCode() && consentAt() && looksName(u.name) ? autoJoin() : renderJoin();
         if (u.status !== "active") { root.innerHTML = '<div class="login">' + U.compo() + '<h1>수강이 끝난 계정이에요</h1><p class="lead">다시 들으려면 선생님께 말씀해 주세요.</p><p style="text-align:center;margin-top:16px"><button class="btn" id="out">로그아웃</button></p></div>'; $("#out").onclick = function () { S.signOut(); }; return; }
         if (!u.consentAt) return renderConsentGate(enter);
         enter();
