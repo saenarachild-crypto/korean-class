@@ -666,7 +666,8 @@
     var note = (a.note || "").split("\n")[0];
     return "[김현석 국어] " + (a.week ? a.week + " · " : "") + a.title + "\n마감 " + U.fmtDate(a.due, true) + (note ? "\n" + note : "") + "\n바로 풀기 👇";
   }
-  function toLocalInput(iso) {
+  function toLocalInput(iso, dflt) { // 비어 있으면 빈칸. dflt일 때만 이번 금요일 밤 11시를 채운다(새 과제 마감)
+    if (!iso && !dflt) return "";
     var d = iso ? new Date(iso) : (function () { var x = new Date(); x.setDate(x.getDate() + (5 - x.getDay() + 7) % 7); x.setHours(23, 0, 0, 0); return x; })();
     function p(n) { return ("0" + n).slice(-2); }
     return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()) + "T" + p(d.getHours()) + ":" + p(d.getMinutes());
@@ -685,13 +686,13 @@
     var h = '<div class="card narrow" style="margin:0 auto"><h2 style="font-size:1.3rem">' + (editId ? "과제 수정" : "새 과제") + '</h2>' +
       '<div class="field"><label for="f-title">제목 <span class="req">*</span></label><input type="text" id="f-title" value="' + esc(a.title) + '" placeholder="예: 1월 2주차 주간과제"></div>' +
       '<div class="grid2"><div class="field"><label for="f-type">종류</label><select id="f-type">' +
-      (a.type === "yaksul" || a.yitems ? ["yaksul"] : ["omr", "video", "essay", "material"]).map(function (t) { return '<option value="' + t + '"' + (a.type === t ? " selected" : "") + '>' + U.typeLabel[t] + '</option>'; }).join("") + '</select></div>' +
+      (a.type === "yaksul" || a.yitems ? ["yaksul"] : a.type === "drill" ? ["drill"] : ["omr", "video", "essay", "material"]).map(function (t) { return '<option value="' + t + '"' + (a.type === t ? " selected" : "") + '>' + U.typeLabel[t] + '</option>'; }).join("") + '</select></div>' +
       '<div class="field"><label for="f-week">주차</label><input type="text" id="f-week" value="' + esc(a.week || "") + '" placeholder="예: 1월 2주차"></div></div>' +
       '<div class="field"><label>반 <span class="req">*</span></label><div class="checks">' + classes.map(function (c) {
         return '<label><input type="checkbox" class="f-cls" value="' + c.id + '"' + (a.classIds.indexOf(c.id) >= 0 ? " checked" : "") + '> ' + esc(c.name) + '</label>';
       }).join("") + '</div></div>' +
       '<div class="grid2"><div class="field"><label for="f-open">학생에게 열리는 때 (비우면 바로)</label><input type="datetime-local" id="f-open" value="' + toLocalInput(a.openAt) + '"></div>' +
-      '<div class="field"><label for="f-due">마감</label><input type="datetime-local" id="f-due" value="' + toLocalInput(a.due) + '"></div></div>' +
+      '<div class="field"><label for="f-due">마감</label><input type="datetime-local" id="f-due" value="' + toLocalInput(a.due, true) + '"></div></div>' +
       '<div id="omr-fields"><div class="field"><label for="f-key">정답 <span class="req">*</span></label><span class="hint">번호 순서대로 1~5를 띄어 쓰거나 붙여 쓰세요. 예: 3142523145</span>' +
       '<input type="text" id="f-key" value="' + esc((a.items || []).map(function (i) { return i.answer; }).join("")) + '"></div>' +
       '<div class="field"><label for="f-area">영역 구분</label><span class="hint">예: 독서:1-17, 문학:18-34 (비우면 구분 없음)</span><input type="text" id="f-area" value="' + esc((a.items && a.items.length) ? areasText(a.items) : "") + '"></div>' +
@@ -731,7 +732,7 @@
       var cids = U.$$(".f-cls").filter(function (c) { return c.checked; }).map(function (c) { return c.value; });
       if (!title) return U.toast("제목을 써 주세요");
       if (!cids.length) return U.toast("반을 하나 이상 고르세요");
-      var na = { id: a.id, title: title, type: t, classIds: cids, week: $("#f-week").value.trim(), due: new Date($("#f-due").value).toISOString(),
+      var na = { id: a.id, title: title, type: t, classIds: cids, week: $("#f-week").value.trim(), due: new Date($("#f-due").value).toISOString(), openAt: $("#f-open").value ? new Date($("#f-open").value).toISOString() : null,
         videoUrl: $("#f-video").value.trim(), note: $("#f-note").value.trim(), items: [], files: [] };
       $("#f-files").value.split("\n").forEach(function (line) {
         var p = line.split("|").map(function (x) { return x.trim(); });
@@ -747,14 +748,13 @@
         });
         for (var i = 0; i < key.length; i++) {
           var it0 = { n: i + 1, answer: +key.charAt(i), area: areaMap[i + 1] || "" };
-          if (a.items && a.items.length === key.length && a.items[i].ln) it0.ln = a.items[i].ln; // 독서 1~·문학 1~처럼 번호가 다시 시작하는 과제
+          if (a.items && a.items.length === key.length) for (var ik in a.items[i]) if (!(ik in it0)) it0[ik] = a.items[i][ik]; // 시험지 번호(ln)·풀이법 태그·비틀기 이름은 그대로
           na.items.push(it0);
         }
         if (a.src) na.src = a.src;
         if (a.selfPlan) na.selfPlan = a.selfPlan;
         na.maxAttempts = +$("#f-max").value || 3; na.cooldownMin = +$("#f-cool").value || 0; na.selfRequired = $("#f-self").checked;
         na.timeLimit = +$("#f-time").value || 0;
-        na.openAt = $("#f-open") && $("#f-open").value ? new Date($("#f-open").value).toISOString() : null;
         na.readings = $("#f-read").value.split("\n").map(function (line) { var p = line.split("|"); return p.length > 1 ? { qRange: p[0].trim(), title: p.slice(1).join("|").trim() } : (line.trim() ? { qRange: "", title: line.trim() } : null); }).filter(Boolean);
         var o1 = $("#f-opt1").value.replace(/[^1-5]/g, ""), o2 = $("#f-opt2").value.replace(/[^1-5]/g, "");
         if (o1 || o2) {
@@ -783,6 +783,7 @@
         na.maxAttempts = +$("#y-max").value || 3; na.cooldownMin = +$("#y-cool").value || 0;
         if (a.src) na.src = a.src;
       }
+      if (editId && t === a.type) for (var ok in a) if (!(ok in na)) na[ok] = a[ok]; // 이 화면에 칸이 없는 값(focus·쪽지 문항 등)은 그대로 둔다
       if (!na.id && a.fixedId) na.id = a.fixedId;
       if (!na.id) delete na.id;
       S.saveAssignment(na).then(function (saved) { U.toast("저장했어요" + (t === "omr" ? " · " + na.items.length + "문항" : "")); editId = null; selAid = saved.id; return loadAll(); }).then(render);
@@ -892,34 +893,90 @@
 
   /* ---------- 이번 주 한꺼번에 올리기 ----------
      Claude가 만든 주간 묶음 파일(…_주간묶음.json) 하나와 강의 영상 파일들을 고르면
-     과제·강의(요일별 공개)·공지·자료를 한 번에 올린다. */
+     과제·강의·공지·자료를 한 번에 올린다.
+     일주일치 강의는 1일차 0시에 한꺼번에 열리고, 마지막 일차 다음 날 07:00까지 본다.
+     강의마다 openDay·openTime·dueDay·dueTime(N일차)을 적으면 그대로 따른다. */
   var wk = null;
   function addDays(d, n) { var x = new Date(d.getTime()); x.setDate(x.getDate() + n); return x; }
   function wkAssigns(b) { return (b.assignments || []).concat(b.assignment ? [b.assignment] : []); }
   function atDay(start, day, hm) { var d = addDays(start, day - 1), p = String(hm || "00:00").split(":"); d.setHours(+p[0] || 0, +p[1] || 0, 0, 0); return d; }
   function ymdLocal(d) { return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2); }
-  function liveDay() { return wk.liveDate || (wk.start ? ymdLocal(addDays(new Date(wk.start + "T00:00:00"), (wk.bundle.live.day || 4) - 1)) : ""); }
+  function liveDay() { return wk.liveDate || (wk.start ? ymdLocal(addDays(new Date(wk.start + "T00:00:00"), (wk.bundle.live.day == null ? 4 : wk.bundle.live.day) - 1)) : ""); } // day 0 = 1일차 전날(수업 먼저, 다음 날 과제)
+  /* 반마다 따로 저장: 같은 묶음을 다른 반에 올려도 먼저 올린 반의 날짜·기록을 건드리지 않는다.
+     그 반이 이미 쓰는 이름(w1-d1-lit)이면 그대로 덮고, 아니면 뒤에 반을 붙인다(w1-d1-lit-c1618). 과제↔강의 연결도 같은 이름으로 바뀐다. */
+  function wkNames(b) { // 묶음 안의 이름표. l 강의, a 과제, n 공지, m 자료
+    var p = b.id || "wk", x = { l: [], a: [], n: [], m: [] };
+    (b.lectures || []).forEach(function (l, i) { x.l.push(l.id || p + "-" + (i + 1)); });
+    wkAssigns(b).forEach(function (a, i) { x.a.push(a.id || p + (i ? "-a" + (i + 1) : "-omr")); });
+    (b.notices || []).forEach(function (n, i) { x.n.push(n.id || p + "-n" + (i + 1)); });
+    (b.materials || []).forEach(function (m, i) { x.m.push(m.id || p + "-m" + (i + 1)); });
+    return x;
+  }
+  function wkList(k) { return { l: lectures, a: assignments, n: notices, m: materials }[k]; }
+  function wkDoc(k, id) { return wkList(k).filter(function (x) { return x.id === id; })[0]; }
+  function wkOnly(k, id, cid) { var o = wkDoc(k, id); return !!o && (o.classIds || []).join() === cid; }
+  function wkId(b, k, base, cid) {
+    if (wkOnly(k, base, cid)) return base;
+    if (!wkDoc(k, base + "-" + cid) && !wkDoc(k, base)) { // 이름이 비어 있으면: 이 묶음의 짝(강의나 과제)을 이미 이 반이 쓰는지 본다
+      var x = wkNames(b), ls = x.l.concat(wkAssigns(b).map(function (a) { return a.sol && a.sol.lid; })), as = x.a.concat((b.lectures || []).map(function (l) { return l.needAssign && l.needAssign.id; }));
+      if (ls.some(function (id) { return id && wkOnly("l", id, cid); }) || as.some(function (id) { return id && wkOnly("a", id, cid); })) return base;
+    }
+    return base + "-" + cid;
+  }
+  function wkLec(b, l, start) { // 강의가 열리는 때와 볼 마감
+    var last = Math.max.apply(null, b.lectures.map(function (x) { return +x.day || 1; }));
+    return { open: atDay(start, l.openDay != null ? l.openDay : 1, l.openTime || "00:00"), due: atDay(start, l.dueDay != null ? l.dueDay : last + 1, l.dueTime || "07:00") };
+  }
+  function wkShared(b, cids) { // 여러 반이 한 문서를 같이 쓰는 예전 자료: 날짜를 나눌 수 없으니 올리기 전에 알린다
+    var x = wkNames(b), out = [];
+    ["l", "a", "n", "m"].forEach(function (k) { x[k].forEach(function (id) { var o = wkDoc(k, id); if (o && (o.classIds || []).length > 1 && o.classIds.some(function (c) { return cids.indexOf(c) >= 0; })) out.push(o); }); });
+    return out;
+  }
+  function wkVideo(l, base) { // 다른 반에 올릴 때 이미 올려 둔 영상을 다시 쓴다
+    if (/^lectures\//.test(l.videoFile || "")) return l.videoFile;
+    var o = lectures.filter(function (x) { return /^lectures\//.test(x.videoFile || "") && (x.id === base || x.base === base || (l.slug && x.slug === l.slug)); }).sort(function (p, q) { return (p.at || "") < (q.at || "") ? 1 : -1; })[0];
+    return o ? o.videoFile : "";
+  }
+  function wkMiss(b) { var x = wkNames(b).l; return b.lectures.filter(function (l, i) { return !wk.files[l.video] && !wkVideo(l, x[i]); }); }
+  function wkOld(b, cids) { // 고른 반에 이미 있는 같은 주차 자료 가운데 이번에 덮이지 않는 것
+    var W = (wkAssigns(b)[0] || {}).week || (b.live || {}).week || (String(b.week || "").match(/\d+주차/) || [""])[0], x = wkNames(b), out = [];
+    if (!W) return out;
+    ["a", "l", "n", "m"].forEach(function (k) {
+      var mine = []; cids.forEach(function (c) { x[k].forEach(function (id) { mine.push(wkId(b, k, id, c)); }); });
+      wkList(k).forEach(function (o) {
+        if (mine.indexOf(o.id) >= 0 || !(o.classIds || []).some(function (c) { return cids.indexOf(c) >= 0; })) return;
+        if (o.week === W || o.group === W || String(o.title || "").indexOf(W) === 0) out.push({ k: k, o: o });
+      });
+    });
+    return out;
+  }
   function renderWeek() {
     var b = wk && wk.bundle, files = (wk && wk.files) || {};
     var h = '<p><button class="btn ghost small" id="wback">← 강의·자료</button></p><h2 class="sec-title">이번 주 한꺼번에 올리기</h2>' +
-      '<p class="small muted">Claude가 만든 <b>주간 묶음 파일</b>(…_주간묶음.json)과 강의 영상(mp4)을 고르면 과제·강의·공지·자료가 한 번에 올라가요. 강의는 요일마다 0시에 열리고 다음 날 아침 7시가 볼 마감이에요.</p>' +
+      '<p class="small muted">Claude가 만든 <b>주간 묶음 파일</b>(…_주간묶음.json)과 강의 영상(mp4)을 고르면 과제·강의·공지·자료가 한 번에 올라가요. 일주일치 강의는 1일차 0시에 한꺼번에 열리고, 볼 마감은 아래 표에 나와요.</p>' +
       '<div class="card" style="padding:16px;margin-top:12px"><div class="field"><label>① 주간 묶음 파일</label><label class="btn small" for="wkf">묶음 파일 고르기</label><input type="file" id="wkf" accept=".json,application/json" hidden> <span class="small muted" id="wkfn">' + (b ? esc(b.week || "") : "") + '</span></div>';
     if (b) {
       var first = wk.start || b.start || "";
-      h += '<div class="field"><label for="wks">② 첫날(1일차)</label><span class="hint">1일차 강의가 열리는 날이에요. 보통 화요일</span><input type="date" id="wks" value="' + esc(first) + '"></div>' +
-        '<div class="field"><label>③ 반</label>' + lecClassBoxes(wk.classIds || []) + '</div>' +
+      h += '<div class="field"><label for="wks">② 첫날(1일차)</label><span class="hint">1일차 강의와 과제가 열리는 날이에요. 현장 강의를 먼저 하는 반은 수업 다음 날</span><input type="date" id="wks" value="' + esc(first) + '"></div>' +
+        '<div class="field"><label>③ 반</label><span class="hint">날짜가 다른 반은 한 반씩 올려요. 먼저 올린 반의 날짜와 기록은 그대로예요</span>' + lecClassBoxes(wk.classIds || []) + '</div>' +
         '<div class="field"><label>④ 강의 영상 ' + (b.lectures || []).length + '개</label><label class="btn small" for="wkv">영상 파일 고르기 (여러 개)</label><input type="file" id="wkv" accept="video/*" multiple hidden></div>';
       var start = first ? new Date(first + "T00:00:00") : null;
-      h += '<div class="tw"><table><thead><tr><th>일차</th><th>열리는 날</th><th>강의</th><th>영상</th></tr></thead><tbody>' + (b.lectures || []).map(function (l) {
-        var f = files[l.video];
-        return '<tr><td class="num">' + l.day + '</td><td>' + (start ? U.fmtDate(addDays(start, l.day - 1).toISOString()) : "-") + '</td><td style="white-space:normal">' + esc(l.title) + '</td><td>' + (l.videoFile && /^lectures\//.test(l.videoFile) ? '<span class="pill done">올라가 있음</span>' : f ? '<span class="pill done">' + esc(f.name) + '</span>' : '<span class="pill none">' + esc(l.video || "") + ' 필요</span>') + '</td></tr>';
+      h += '<div class="tw"><table><thead><tr><th>일차</th><th>열리는 때</th><th>볼 마감</th><th>강의</th><th>영상</th></tr></thead><tbody>' + (b.lectures || []).map(function (l, i) {
+        var f = files[l.video], at = start && wkLec(b, l, start);
+        return '<tr><td class="num">' + l.day + '</td><td>' + (at ? U.fmtDate(at.open.toISOString(), true) : "-") + '</td><td>' + (at ? U.fmtDate(at.due.toISOString(), true) : "-") + '</td><td style="white-space:normal">' + esc(l.title) + '</td><td>' + (f ? '<span class="pill done">' + esc(f.name) + '</span>' : wkVideo(l, wkNames(b).l[i]) ? '<span class="pill done">올라가 있음</span>' : '<span class="pill none">' + esc(l.video || "") + ' 필요</span>') + '</td></tr>';
       }).join("") + '</tbody></table></div>';
-      var sched = wkAssigns(b).map(function (a) { return { k: "과제", t: a.title, o: a.openDay ? atDay(start || new Date(), a.openDay, a.openTime || "00:00") : null, d: atDay(start || new Date(), a.dueDay || 5, a.dueTime || "23:00") }; })
-        .concat((b.materials || []).map(function (m) { return { k: "자료", t: m.title, o: m.openDay ? atDay(start || new Date(), m.openDay, m.openTime || "00:00") : null, d: null }; }));
+      var sched = wkAssigns(b).map(function (a) { return { k: "과제", t: a.title, o: a.openDay != null ? atDay(start || new Date(), a.openDay, a.openTime || "00:00") : null, d: atDay(start || new Date(), a.dueDay || 5, a.dueTime || "23:00") }; })
+        .concat((b.materials || []).map(function (m) { return { k: "자료", t: m.title, o: m.openDay != null ? atDay(start || new Date(), m.openDay, m.openTime || "00:00") : null, d: null }; }));
       h += '<h3 style="margin-top:16px;font-size:1rem">과제·자료</h3><div class="tw"><table><thead><tr><th>종류</th><th>이름</th><th>열리는 때</th><th>마감</th></tr></thead><tbody>' + sched.map(function (x) {
         return '<tr><td>' + x.k + '</td><td style="white-space:normal">' + esc(x.t) + '</td><td>' + (start ? (x.o ? U.fmtDate(x.o.toISOString(), true) : "바로") : "-") + '</td><td>' + (start && x.d ? U.fmtDate(x.d.toISOString(), true) : "") + '</td></tr>'; }).join("") +
-        '</tbody></table></div><p class="small muted">공지 ' + (b.notices || []).length + '개도 함께 올라가요.</p>';
+        '</tbody></table></div><p class="small" style="margin-top:8px"><b>올라갈 것</b> 강의 ' + (b.lectures || []).length + ' · 과제 ' + wkAssigns(b).length + ' · 공지 ' + (b.notices || []).length + ' · 자료 ' + (b.materials || []).length + (b.live ? ' · 현장 강의 문항' : '') + '</p>' +
+        (wkAssigns(b).length ? '' : '<p class="small late">이 묶음에는 과제가 없어요. 고른 파일이 맞는지 확인해 주세요.</p>');
       if (b.live) h += '<div class="field"><label for="wklive">⑤ 현장 강의 날</label><span class="hint">이날 학생 앱에 「오늘 수업」(' + esc(b.live.title) + ' · 보내기 ' + b.live.sends.length + '칸)이 떠요. 반마다 다르면 올린 뒤 더보기 › 현장 강의에서 고쳐요</span><input type="date" id="wklive" value="' + esc(liveDay()) + '"></div>';
+      var olds = wkOld(b, wk.classIds || []);
+      if (olds.length) h += '<h3 style="margin-top:16px;font-size:1rem">고른 반에 이미 있는 같은 주차 자료 ' + olds.length + '개</h3><p class="small muted">이번에 올려도 그대로 남아요. 겹치는 예전 자료면 지우세요.</p><div class="tw"><table><thead><tr><th>종류</th><th>이름</th><th>반</th><th>열리는 때</th><th></th></tr></thead><tbody>' + olds.map(function (x, i) {
+        var o = x.o, n = x.k === "a" ? allSubs.filter(function (s) { return s.aid === o.id; }).length : 0, other = o.classIds.some(function (c) { return wk.classIds.indexOf(c) < 0; });
+        return '<tr><td>' + { a: "과제", l: "강의", n: "공지", m: "자료" }[x.k] + '</td><td style="white-space:normal">' + esc(o.title) + (n ? ' <span class="small muted">답을 낸 학생 ' + n + '명</span>' : '') + '</td><td>' + esc(o.classIds.map(function (c) { return cls(c).name; }).join(", ")) + '</td><td>' + (o.openAt ? U.fmtDate(o.openAt, true) : o.start ? esc(o.start.slice(5).replace("-", "/")) : "바로") + '</td><td>' + (other ? '<span class="small muted">다른 반도 써요</span>' : '<button class="btn small danger" data-wko="' + i + '">지우기</button>') + '</td></tr>';
+      }).join("") + '</tbody></table></div>';
       h +=
         '<button class="btn primary" id="wkgo" style="margin-top:12px">올리기</button><p class="small" id="wkmsg" style="margin-top:8px"></p>';
     }
@@ -936,10 +993,15 @@
     if (!b) return;
     if ($("#wklive")) $("#wklive").onchange = function () { wk.liveDate = this.value; };
     $("#wks").onchange = function () { wk.start = this.value; render(); };
-    U.$$(".l-cls").forEach(function (c) { c.onchange = function () { wk.classIds = U.$$(".l-cls").filter(function (x) { return x.checked; }).map(function (x) { return x.value; }); }; });
+    U.$$(".l-cls").forEach(function (c) { c.onchange = function () { wk.classIds = U.$$(".l-cls").filter(function (x) { return x.checked; }).map(function (x) { return x.value; }); render(); }; });
+    U.$$("[data-wko]").forEach(function (t) { t.onclick = function () {
+      var x = wkOld(b, wk.classIds)[+t.getAttribute("data-wko")];
+      if (!t.getAttribute("data-armed")) { t.setAttribute("data-armed", "1"); t.textContent = "한 번 더 누르면 삭제"; return; }
+      t.disabled = true; ({ a: S.deleteAssignment, l: S.deleteLecture, n: S.deleteNotice, m: S.deleteMaterial })[x.k](x.o.id).then(function () { U.toast("지웠어요: " + x.o.title); return loadAll(); }).then(render, function (e) { t.disabled = false; U.toast("지우지 못했어요: " + e.message); });
+    }; });
     $("#wkv").onchange = function (e) {
       [].forEach.call(e.target.files, function (f) { wk.files[f.name] = f; });
-      var miss = b.lectures.filter(function (l) { return !(l.videoFile && /^lectures\//.test(l.videoFile)) && !wk.files[l.video]; });
+      var miss = wkMiss(b);
       U.toast(miss.length ? "아직 " + miss.length + "개 영상이 비어 있어요" : "영상이 모두 골라졌어요");
       render();
     };
@@ -947,47 +1009,53 @@
       var btn = this, msg = $("#wkmsg");
       if (!wk.start) return U.toast("첫날을 골라 주세요");
       if (!wk.classIds.length) return U.toast("반을 하나 이상 고르세요");
-      var miss = b.lectures.filter(function (l) { return !(l.videoFile && /^lectures\//.test(l.videoFile)) && !wk.files[l.video]; });
+      var miss = wkMiss(b);
       if (miss.length) return U.toast("영상이 빠졌어요: " + miss.map(function (l) { return l.video; }).join(", "));
+      var sh = wkShared(b, wk.classIds);
+      if (sh.length) { msg.textContent = "여러 반이 함께 쓰는 예전 자료가 있어 반마다 날짜를 나눌 수 없어요: " + sh[0].title + (sh.length > 1 ? " 등 " + sh.length + "개" : "") + ". 그 자료를 지우거나 반을 하나만 남긴 뒤 다시 올려 주세요."; return; }
       btn.disabled = true;
-      var start = new Date(wk.start + "T00:00:00"), done = 0, total = b.lectures.length;
+      var start = new Date(wk.start + "T00:00:00"), done = 0, total = b.lectures.length * wk.classIds.length, names = wkNames(b);
       var chain = Promise.resolve();
-      wk.saved = wk.saved || {};
-      b.lectures.forEach(function (l, idx) {
-        var lid = l.id || ((b.id || "wk") + "-" + (idx + 1));
+      wk.saved = wk.saved || {}; wk.paths = wk.paths || {};
+      var ids = {}; wk.classIds.forEach(function (c) { ["l", "a", "n", "m"].forEach(function (k) { names[k].forEach(function (id) { ids[k + id + "|" + c] = wkId(b, k, id, c); }); }); });
+      function idOf(k, base, c) { return ids[k + base + "|" + c] || wkId(b, k, base, c); }
+      function each(k, list, make, save) { // 반마다 하나씩 만들어 저장
+        var ps = []; wk.classIds.forEach(function (c) { (list || []).forEach(function (o0, i) {
+          var o = JSON.parse(JSON.stringify(o0)); o.base = names[k][i]; o.id = idOf(k, o.base, c); o.classIds = [c]; make(o, c); ps.push(save(o)); }); });
+        return Promise.all(ps);
+      }
+      wk.classIds.forEach(function (c) { b.lectures.forEach(function (l, idx) {
+        var base = names.l[idx], lid = idOf("l", base, c);
         chain = chain.then(function () {
           if (wk.saved[lid]) { done++; return; }
-          var up = l.videoFile && /^lectures\//.test(l.videoFile) ? Promise.resolve(l.videoFile) :
-            S.uploadMedia(wk.files[l.video], function (p) { msg.textContent = "영상 올리는 중 " + (done + 1) + "/" + total + " · " + p + "%"; });
+          var up = wk.paths[base] ? Promise.resolve(wk.paths[base]) : !wk.files[l.video] ? Promise.resolve(wkVideo(l, base)) :
+            S.uploadMedia(wk.files[l.video], function (p) { msg.textContent = "영상 올리는 중 " + (idx + 1) + "/" + b.lectures.length + " · " + p + "%"; });
           return up.then(function (path) {
-            var n = JSON.parse(JSON.stringify(l)); delete n.video; delete n.day; n.id = lid;
-            n.videoFile = path; n.classIds = wk.classIds.slice(); n.at = new Date().toISOString();
-            n.openAt = addDays(start, l.day - 1).toISOString();
-            var due = addDays(start, l.day); due.setHours(7, 0, 0, 0); n.dueAt = due.toISOString();
+            wk.paths[base] = path;
+            var n = JSON.parse(JSON.stringify(l)); delete n.video; delete n.day; n.id = lid; n.base = base;
+            n.videoFile = path; n.classIds = [c]; n.at = new Date().toISOString();
+            if (n.needAssign && n.needAssign.id) n.needAssign.id = idOf("a", n.needAssign.id, c);
+            var at = wkLec(b, l, start); n.openAt = at.open.toISOString(); n.dueAt = at.due.toISOString();
+            ["openDay", "openTime", "dueDay", "dueTime"].forEach(function (k) { delete n[k]; });
             if (n.firstLock !== false) n.firstLock = true;
             done++; msg.textContent = "강의 저장 " + done + "/" + total;
             return S.saveLecture(n).then(function () { wk.saved[lid] = path; });
           });
         });
-      });
+      }); });
       chain = chain.then(function () {
-        var list = wkAssigns(b);
-        return Promise.all(list.map(function (a0, i) {
-          var a = JSON.parse(JSON.stringify(a0)); if (!a.id) a.id = (b.id || "wk") + (i ? "-a" + (i + 1) : "-omr"); a.classIds = wk.classIds.slice();
+        msg.textContent = "과제 저장";
+        return each("a", wkAssigns(b), function (a, c) {
           a.due = atDay(start, a.dueDay || 5, a.dueTime || "23:00").toISOString();
-          a.openAt = a.openDay ? atDay(start, a.openDay, a.openTime || "00:00").toISOString() : null;
+          a.openAt = a.openDay != null ? atDay(start, a.openDay, a.openTime || "00:00").toISOString() : null;
+          if (a.sol && a.sol.lid) a.sol.lid = idOf("l", a.sol.lid, c);
           ["dueDay", "dueTime", "openDay", "openTime"].forEach(function (k) { delete a[k]; });
-          msg.textContent = "과제 저장"; return S.saveAssignment(a);
-        }));
+        }, S.saveAssignment);
       }).then(function () {
-        return Promise.all((b.notices || []).map(function (n0) {
-          var n = JSON.parse(JSON.stringify(n0)); if (!n.id) n.id = (b.id || "wk") + "-n" + (b.notices.indexOf(n0) + 1); n.classIds = wk.classIds.slice(); n.at = new Date().toISOString();
-          n.start = n.start || ymdLocal(addDays(start, -1)); n.end = n.end || ymdLocal(addDays(start, 5));
-          return S.saveNotice(n);
-        }));
+        return each("n", b.notices, function (n) { n.at = new Date().toISOString(); n.start = n.start || ymdLocal(addDays(start, -1)); n.end = n.end || ymdLocal(addDays(start, 5)); }, S.saveNotice);
       }).then(function () {
-        return Promise.all((b.materials || []).map(function (m0) { var m = JSON.parse(JSON.stringify(m0)); if (!m.id) m.id = (b.id || "wk") + "-m" + (b.materials.indexOf(m0) + 1); m.classIds = wk.classIds.slice(); m.at = new Date().toISOString();
-          m.openAt = m.openDay ? atDay(start, m.openDay, m.openTime || "00:00").toISOString() : (m.openAt || null); delete m.openDay; delete m.openTime; return S.saveMaterial(m); }));
+        return each("m", b.materials, function (m) { m.at = new Date().toISOString();
+          m.openAt = m.openDay != null ? atDay(start, m.openDay, m.openTime || "00:00").toISOString() : (m.openAt || null); delete m.openDay; delete m.openTime; }, S.saveMaterial);
       }).then(function () {
         if (!b.live) return null;
         msg.textContent = "현장 강의 문항 저장"; return KHS.live.save(b.live, wk.classIds, liveDay(), lives);
@@ -1060,7 +1128,7 @@
       ((o.checks || o.quiz) ? '<p class="small muted" style="margin-top:4px">지금: 영상 속 문제 ' + (o.checks || []).length + '개 · 확인 문제 ' + (o.quiz || []).length + '개' + (o.firstLock ? ' · 첫 시청 건너뛰기 제한' : '') + '</p>' : '') + '</div>' +
       '<div class="field"><label for="l-url">유튜브 링크 (영상 파일이 없을 때)</label><span class="hint">유튜브 스튜디오에서 \'일부 공개\'로 올린 영상 주소</span><input type="url" id="l-url" value="' + esc(o.videoUrl) + '"></div>' +
       '<div class="field"><label for="l-min">길이(분)</label><input type="number" id="l-min" value="' + esc(o.minutes) + '"></div>' +
-      '<div class="field"><label for="l-open">학생에게 열리는 때 (비우면 바로)</label><span class="hint">요일별 강의: 화요일 강의는 화요일 0시로 두면 그날 홈의 「오늘의 강의」에 떠요</span><input type="datetime-local" id="l-open" value="' + toLocalInput(o.openAt) + '"></div>' +
+      '<div class="field"><label for="l-open">학생에게 열리는 때 (비우면 바로)</label><span class="hint">열린 날부터 볼 마감까지 학생 첫 화면 맨 위에 떠요</span><input type="datetime-local" id="l-open" value="' + toLocalInput(o.openAt) + '"></div>' +
       '<div class="field"><label for="l-due">볼 마감 (선택)</label><input type="datetime-local" id="l-due" value="' + toLocalInput(o.dueAt) + '"></div>' +
       '<div class="field"><label for="l-ch">목차</label><span class="hint">한 줄에 하나: 05:30 화자와 정서 — 학생이 눌러서 그 장면으로 이동해요. 뒤에 || 를 쓰고 한두 줄 설명을 붙이면 학생 화면에 「설명 구간」으로 보여요 (예: 05:30 화자와 정서 || 화자가 처한 상황과 정서의 변화를 정리함)</span><textarea id="l-ch" placeholder="00:00 도입&#10;05:30 화자와 정서&#10;18:20 기출 적용">' + esc(o.chapters || "") + '</textarea></div>' +
       '<div class="field"><label for="l-files">함께 볼 자료</label><span class="hint">한 줄에 하나: 이름 | 주소</span><textarea id="l-files">' + esc((o.files || []).map(function (f) { return f.name + " | " + f.url; }).join("\n")) + '</textarea></div>';

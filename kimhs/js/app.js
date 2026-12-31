@@ -120,8 +120,9 @@
   var deep = (function () { var q = {}; location.search.replace(/[?&]([alnm])=([^&#]+)/g, function (_, k, v) { q[k] = decodeURIComponent(v); }); return q; })();
   function openDeep() {
     var d = deep; deep = {};
-    if (d.a && assignments.some(function (x) { return x.id === d.a; })) return openTask(d.a);
-    if (d.a) { var up = upcoming.filter(function (x) { return x.id === d.a; })[0]; U.toast(up ? U.fmtDate(up.openAt, true) + "에 열려요" : "아직 열리지 않은 과제예요. 선생님이 과제를 내면 이 QR로 바로 열려요"); }
+    function isA(x) { return x.id === d.a || x.base === d.a; } // base: 반마다 따로 올린 과제의 공통 이름
+    var da = d.a && assignments.filter(isA)[0]; if (da) return openTask(da.id);
+    if (d.a) { var up = upcoming.filter(isA)[0]; U.toast(up ? U.fmtDate(up.openAt, true) + "에 열려요" : "아직 열리지 않은 과제예요. 선생님이 과제를 내면 이 QR로 바로 열려요"); }
     if (d.l) { var lm = null; lectures.forEach(function (x) { if (x.id === d.l || x.slug === d.l) lm = x; }); if (lm) return openLecture(lm.id); U.toast("아직 열리지 않은 강의예요. 선생님이 강의를 올리면 이 QR로 바로 열려요"); }
     if (d.m) { tab = "learn"; renderMain(); var el = document.querySelector('[data-mid="' + d.m + '"]'); if (el) { el.scrollIntoView(); el.classList.add("hl"); } return; }
     if (d.n) { var i = -1; notices.forEach(function (x, j) { if (x.id === d.n) i = j; }); if (i >= 0) KHS.notices.play(notices, i, { onSeen: nsMark }); }
@@ -232,6 +233,8 @@
       '<div class="meta">마감 ' + U.fmtDate(a.due, true) + ' · <span class="' + d.cls + '">' + d.label + '</span></div>' +
       '<div class="state">' + stateHtml(a) + '</div></button>';
   }
+  // 이번 주 강의: 일주일치가 한꺼번에 열린 강의(이틀 넘게 볼 수 있는 것). 볼 마감까지 첫 화면에 남는다
+  function weekLecs() { var now = new Date(); return lectures.filter(function (l) { return l.openAt && l.dueAt && new Date(l.dueAt) > now && new Date(l.dueAt) - new Date(l.openAt) > 2 * DAY; }); }
   function openLive(id) {
     var d = lives.filter(function (x) { return x.id === id; })[0]; if (!d) return;
     stopPlayer();
@@ -260,9 +263,17 @@
           '<div class="meta"><span class="pbar"><i style="width:' + (cv.pct || 0) + '%"></i></span> ' + (cv.pct || 0) + '% · ' + KHS.player.fmtTime(cv.pos) + '부터</div></button>' + body; }
       // 오늘의 강의: 오늘 열린 강의(요일별 공개). 다 보면 '다 봄'으로 남는다
       var td0 = new Date(); td0.setHours(0, 0, 0, 0);
-      var todayLec = lectures.filter(function (l) { return l.openAt && new Date(l.openAt) >= td0; });
+      var wkL = weekLecs(), todayLec = lectures.filter(function (l) { return l.openAt && new Date(l.openAt) >= td0 && wkL.indexOf(l) < 0; });
       if (todayLec.length) body = '<h2 class="sec-title">오늘의 강의 ' + todayLec.filter(function (l) { var v = views["lec_" + l.id]; return v && v.done; }).length + ' / ' + todayLec.length + '</h2>' +
         '<p class="small muted" style="margin:-4px 0 10px">' + (todayLec[0].dueAt ? U.fmtDate(todayLec[0].dueAt, true) + '까지 보면 돼요' : '오늘 안에 보면 돼요') + '</p><div class="list">' + todayLec.map(lecCard).join("") + '</div>' + body;
+      if (wkL.length) { // 아직 안 본 앞의 2편만 펼치고 나머지는 접어 둔다
+        var isD = function (l) { var v = views["lec_" + l.id]; return !!(v && v.done); }, wkN = wkL.filter(function (l) { return !isD(l); }), wkTop = wkN.slice(0, 2), wkRest = wkN.slice(2).concat(wkL.filter(isD));
+        var wkDue = wkN.concat(wkL).map(function (l) { return l.dueAt; }).slice(0, wkN.length || wkL.length).sort()[0];
+        body = '<h2 class="sec-title">이번 주 강의 ' + (wkL.length - wkN.length) + ' / ' + wkL.length + '</h2><p class="small muted" style="margin:-4px 0 10px">' + (wkN.length ? U.fmtDate(wkDue, true) + '까지 보면 돼요' : '이번 주 강의를 모두 봤어요') + '</p>' +
+          (wkTop.length ? '<div class="list">' + wkTop.map(lecCard).join("") + '</div>' : '') +
+          (wkRest.length ? '<details class="wnmore" style="margin-bottom:20px"><summary class="btn small">' + (wkTop.length ? '나머지 ' : '') + wkRest.length + '편 보기</summary><div class="list" style="margin-top:8px">' + wkRest.map(lecCard).join("") + '</div></details>' : '') + body;
+        todayLec = todayLec.concat(wkL); // 아래 「강의 할 일」「새로 올라온 강의」에 겹쳐 나오지 않게
+      }
       if (notices.length) body = '<div id="nsrings"></div>' + body;
       body = welcomeCard() + body;
       if (!welcomeCard()) body = pushCard() + body;
@@ -1124,8 +1135,8 @@
       return '<span class="' + cls + '"><i></i>' + dn + '</span>'; }).join("");
     var mins = 0; Object.keys(views).forEach(function (k) { var v = views[k]; if (v.kind !== "lec") return; Object.keys(v.days || {}).forEach(function (d) { if (d >= U.ymd(ws)) mins += (v.days[d] || 0) / 60; }); });
     // 오늘 볼 강의: 오늘 열린 강의 + 일주일 안에 올라와 아직 다 안 본 강의
-    var lecT = lectures.filter(function (l) { var v = views["lec_" + l.id], o = new Date(l.openAt || l.at);
-      return (l.openAt && o >= td0) || (!(v && v.done) && now - o < 7 * 86400000); });
+    var wkL = weekLecs(), lecT = lectures.filter(function (l) { var v = views["lec_" + l.id], o = new Date(l.openAt || l.at);
+      return wkL.indexOf(l) >= 0 || (l.openAt && o >= td0) || (!(v && v.done) && now - o < 7 * 86400000); });
     var lecDone = lecT.filter(function (l) { var v = views["lec_" + l.id]; return v && v.done; }).length;
     var nextLec = lecT.filter(function (l) { var v = views["lec_" + l.id]; return !(v && v.done); })[0];
     // 오늘 할 과제: 마감 지난 것 + 오늘(내일 0시 전) 마감
@@ -1145,7 +1156,7 @@
     var h = '<section class="dash">' +
       '<div class="dash-top"><div><p class="dash-hi">' + (me.name && me.name !== "미리보기" ? esc(U.callName(me.name)) + ' · ' : '') + hi + '</p>' +
       '<p class="dash-date">' + (now.getMonth() + 1) + '/' + now.getDate() + ' <span>' + wk + '요일</span></p></div>' +
-      ring(todayTotal ? todayDone / todayTotal : (days[today] ? 1 : 0), todayTotal ? todayDone + "/" + todayTotal : "–", "오늘 진도") + '</div>';
+      ring(todayTotal ? todayDone / todayTotal : (days[today] ? 1 : 0), todayTotal ? todayDone + "/" + todayTotal : "–", wkL.length ? "이번 주 진도" : "오늘 진도") + '</div>';
     // 지금 할 일 하나(주황 알약)
     // 주황 버튼은 두 상태: 보던 강의가 있으면 「보는 중 · 이어 보기」, 아니면 「지금 볼 강의 열기」(오늘 마감 과제가 먼저면 과제)
     var go = null;
@@ -1155,7 +1166,7 @@
     else if (nextLec) go = '<button class="dash-go" data-lid="' + nextLec.id + '"><i></i><span>지금 볼 강의 · ' + esc(nextLec.title) + '</span><em>열기 ▶</em></button>';
     if (go) h += go;
     h += '<div class="dash-tiles">' +
-      '<button class="tile" data-goto="learn"><span class="t-k">오늘 볼 강의</span><b>' + lecT.length + '<small>편</small></b><span class="t-s">' + (lecT.length ? '다 본 강의 ' + lecDone + '편' : '새 강의가 없어요') + '</span>' +
+      '<button class="tile" data-goto="learn"><span class="t-k">' + (wkL.length ? '이번 주 강의' : '오늘 볼 강의') + '</span><b>' + lecT.length + '<small>편</small></b><span class="t-s">' + (lecT.length ? '다 본 강의 ' + lecDone + '편' : '새 강의가 없어요') + '</span>' +
         '<span class="t-bar"><i style="width:' + (lecT.length ? Math.round(lecDone / lecT.length * 100) : 0) + '%"></i></span></button>' +
       '<div class="tile"><span class="t-k">오늘 할 과제</span><b>' + taskT.length + '<small>개</small></b><span class="t-s">' + (late.length ? '마감 지난 것 ' + late.length + '개' : taskT.length ? '오늘 마감' : todo.length ? '다음: ' + U.dday(next.due).label : '남은 과제 없음') + '</span></div>' +
       '<div class="tile"><span class="t-k">남은 시간</span><b class="t-time">' + leftTxt + '</b><span class="t-s">' + leftSub + '</span></div>' +
