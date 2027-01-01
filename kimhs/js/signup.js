@@ -17,15 +17,14 @@
   SU.F = [
     { k: "name", s: 0, t: "이름", hint: "출석부에 이 이름으로 보여요", ph: "예: 홍길동", ac: "name", max: 40 },
     { k: "school", s: 0, t: "학교", hint: "졸업했으면 학교 이름 뒤에 「졸업」을 붙여요", ph: "예: ○○고등학교", max: 40 },
-    { k: "track", s: 0, t: "계열", opt: [["인문", "인문"], ["자연", "자연"], ["예체능", "예체능"], ["미정", "아직 못 정했어요"]] },
-    { k: "phone", s: 0, t: "본인 전화번호", tel: 1, ac: "tel" },
-    { k: "parentPhone", s: 0, t: "부모님 전화번호", tel: 1, hint: "주간 학습 리포트와 과제 미제출 안내를 이 번호로 보내요. 부모님께 미리 말씀드려 주세요" },
+    { k: "major", s: 0, t: "희망 학과", hint: "아직 못 정했으면 「미정」이라고 써요", ph: "예: 경영학과", max: 60 },
+    { k: "phone", s: 0, t: "본인 전화번호", tel: 1, ac: "tel", hint: "수업과 과제 안내, 학습 리포트, 상담 안내, 수업 공지를 이 번호로 보내요" },
+    { k: "parentPhone", s: 0, t: "부모님 전화번호", tel: 1, hint: "주간 학습 리포트, 과제 미제출 안내, 상담 안내, 수업 공지를 이 번호로 보내요. 부모님께 미리 말씀드려 주세요" },
     { k: "korGrade", s: 1, t: "국어 등급", sel: GR, half: 1 },
     { k: "mathGrade", s: 1, t: "수학 등급", sel: GR, half: 1 },
     { k: "exam", s: 1, t: "어느 시험 등급인가요?", hint: "가장 최근에 본 모의고사나 수능이요", ph: "예: 2027학년도 수능, 10월 고2 모의고사", max: 60 },
-    { k: "elective", s: 1, t: "국어 선택 과목", hint: "2028학년도 수능에는 국어 선택 과목이 없어요. 고른 적이 없으면 「선택 과목이 없어요」를 눌러요", opt: [["화법과 작문", "화법과 작문"], ["언어와 매체", "언어와 매체"], ["없음", "선택 과목이 없어요"]] },
-    { k: "history", s: 2, t: "국어를 어떻게 공부해 왔나요?", area: 1, max: 1000, ph: "예: 고1 때는 학원에서 문학을 배웠고, 고2부터는 혼자 기출을 풀었어요." },
-    { k: "help", s: 2, t: "어떤 부분에 도움이 필요한가요?", area: 1, max: 1000, ph: "예: 독서 지문이 길면 시간이 모자라요. 고전시가가 어려워요." }
+    { k: "history", s: 2, t: "국어를 어떻게 공부해 왔나요?", hint: "선생님이 알 수 있게 최대한 상세하게 써 주세요.", area: 1, max: 1000, ph: "예: 고1 때는 학원에서 문학을 배웠고, 고2부터는 혼자 기출을 풀었어요." },
+    { k: "help", s: 2, t: "어떤 부분에 도움이 필요한가요?", hint: "선생님이 알 수 있게 최대한 상세하게 써 주세요.", area: 1, max: 1000, ph: "예: 독서 지문이 길면 시간이 모자라요. 고전시가가 어려워요." }
   ];
   function fld(k) { for (var i = 0; i < SU.F.length; i++) if (SU.F[i].k === k) return SU.F[i]; }
   SU.show = function (k, o) {
@@ -40,16 +39,15 @@
     var e = {};
     if (!/^[가-힣]{2,10}$/.test(v.name) && !/^[A-Za-z][A-Za-z .'-]{2,38}$/.test(v.name)) e.name = "실명을 띄어쓰기 없이 써 주세요";
     if (!/[가-힣A-Za-z]{2}/.test(v.school)) e.school = "학교 이름을 써 주세요";
-    if (!v.track) e.track = "계열을 골라 주세요";
+    if (!/[가-힣A-Za-z]{2}/.test(v.major)) e.major = "희망 학과를 써 주세요. 못 정했으면 「미정」이라고 써요";
     if (telBad(v.phone)) e.phone = "010으로 시작하는 휴대폰 번호를 끝까지 써 주세요";
     if (telBad(v.parentPhone)) e.parentPhone = "010으로 시작하는 휴대폰 번호를 끝까지 써 주세요";
     else if (v.phone === v.parentPhone) e.parentPhone = "본인 번호와 같아요. 부모님 번호를 써 주세요";
     if (v.korGrade === "") e.korGrade = "등급을 골라 주세요";
     if (v.mathGrade === "") e.mathGrade = "등급을 골라 주세요";
     if (v.exam.length < 2 && !(v.korGrade === "0" && v.mathGrade === "0")) e.exam = "시험 이름을 써 주세요";
-    if (!v.elective) e.elective = "하나를 골라 주세요";
-    if (v.history.replace(/\s/g, "").length < 10) e.history = "선생님이 알 수 있게 10자 넘게 써 주세요";
-    if (v.help.replace(/\s/g, "").length < 10) e.help = "선생님이 알 수 있게 10자 넘게 써 주세요";
+    if (v.history.replace(/\s/g, "").length < 10) e.history = "선생님이 알 수 있게 최대한 상세하게 써 주세요.";
+    if (v.help.replace(/\s/g, "").length < 10) e.help = "선생님이 알 수 있게 최대한 상세하게 써 주세요.";
     if (loose) Object.keys(e).forEach(function (k) { if (k !== "name" && !(fld(k).tel && v[k])) delete e[k]; });
     return e;
   };
@@ -109,8 +107,8 @@
   /* ---------- 동의 안내 ---------- */
   SU.consentHtml = function () {
     return '<div class="su-sec" role="group" aria-labelledby="su-agree-t"><h2 id="su-agree-t">개인정보 안내</h2><dl class="su-dl">' +
-      '<dt>모으는 것</dt><dd>위에 적은 정보와 구글 계정 이메일, 과제·채점·강의 시청·질문·상담 기록</dd>' +
-      '<dt>쓰는 곳</dt><dd>수강생 확인, 수업과 상담 준비, 학생과 부모님께 연락(주간 학습 리포트, 과제 미제출 안내)</dd>' +
+      '<dt>모으는 것</dt><dd>위에 적은 정보와 구글 계정 이메일, 과제·채점·강의 시청·현장 수업 출석·질문·상담 기록</dd>' +
+      '<dt>쓰는 곳</dt><dd>수강생과 출석 확인, 수업과 상담 준비, 학생과 부모님께 연락(학생: 수업과 과제 안내, 학습 리포트, 상담 안내, 수업 공지, 급한 연락 / 부모님: 주간 학습 리포트, 과제 미제출 안내, 상담 안내, 수업 공지)</dd>' +
       '<dt>보관</dt><dd>수강하는 동안과 그만둔 뒤 1년. 요청하면 바로 지워요</dd>' +
       '<dt>보는 사람</dt><dd>본인과 김현석 선생님. 다른 학생에게는 보이지 않아요</dd></dl>' +
       '<p class="small muted">동의하지 않을 수 있어요. 그러면 앱으로 수업을 들을 수 없으니 선생님께 말씀해 주세요. 만 14세가 안 됐으면 부모님 동의를 먼저 받아야 해요. <a href="privacy.html" target="_blank" rel="noopener">처리방침 전문</a></p>' +
@@ -156,14 +154,14 @@
     if (me.preview) return "";
     if (!SU.on()) { // 처리방침 약속: 시행 전에 앱에서 알린다
       try { if (localStorage.getItem(seenKey(me.uid))) return ""; } catch (e) { /* 무시 */ }
-      return '<section class="card su-card"><b>개인정보 처리방침이 ' + md(SU.START) + '부터 바뀌어요</b><p class="small">그날부터 학교, 계열, 전화번호, 등급, 국어 공부 이야기를 앱에 적게 돼요.</p><div class="su-btns"><a class="btn small" href="privacy.html" target="_blank" rel="noopener">바뀌는 점 보기</a><button class="btn small" data-su-seen>확인했어요</button></div></section>';
+      return '<section class="card su-card"><b>개인정보 처리방침이 ' + md(SU.START) + '부터 바뀌어요</b><p class="small">그날부터 학교, 희망 학과, 전화번호, 등급, 국어 공부 이야기를 앱에 적게 되고, 현장 수업 출석도 앱으로 확인해요.</p><div class="su-btns"><a class="btn small" href="privacy.html" target="_blank" rel="noopener">바뀌는 점 보기</a><button class="btn small" data-su-seen>확인했어요</button></div></section>';
     }
     if (!SU.needs(info)) return "";
     return '<section class="card su-card"><b>내 정보를 적어 주세요</b><p class="small">학교와 연락처, 최근 등급, 어려운 부분을 알려 주면 선생님이 수업과 상담을 맞춰 준비해요.</p><button class="btn primary su-go" data-su-open>지금 적기</button></section>';
   };
   SU.recordCard = function (me, info) {
     if (SU.needs(info)) return SU.homeCard(me, info);
-    return '<section class="card su-card"><b>내 정보</b><p class="small">' + esc([info.school, SU.show("track", info), "국어 " + SU.show("korGrade", info), "수학 " + SU.show("mathGrade", info)].join(" · ")) + '<br>본인 ' + esc(info.phone) + '<br>부모님 ' + esc(me.parentPhone || "없음") + '</p><button class="btn small" data-su-open>보기·고치기</button></section>';
+    return '<section class="card su-card"><b>내 정보</b><p class="small">' + esc([info.school, "희망 " + info.major, "국어 " + SU.show("korGrade", info), "수학 " + SU.show("mathGrade", info)].join(" · ")) + '<br>본인 ' + esc(info.phone) + '<br>부모님 ' + esc(me.parentPhone || "없음") + '</p><button class="btn small" data-su-open>보기·고치기</button></section>';
   };
   SU.bindCards = function (me, open, rerender) {
     U.$$("[data-su-open]").forEach(function (b) { b.onclick = open; });
@@ -190,7 +188,7 @@
     top += '<button class="btn small" data-su-edit aria-label="' + esc(s.name) + ' 정보 ' + (i ? "고치기" : "대신 적기") + '">' + (i ? "고치기" : "대신 적기") + '</button></div>';
     if (!i) return '<div class="card su-one" data-suid="' + esc(s.uid) + '">' + top + '<p class="small muted">아직 적지 않았어요.' + (s.parentPhone ? ' 부모님 ' + a(s.parentPhone) : "") + '</p></div>';
     function g(t, k) { return '<span class="su-g">' + t + ' <b>' + (i[k] ? i[k] : "–") + '</b>' + (i[k] ? "등급" : "") + '</span>'; }
-    return '<div class="card su-one" data-suid="' + esc(s.uid) + '">' + top + '<p class="su-sch">' + esc([i.school, i.track === "미정" ? "계열 미정" : i.track, i.elective === "없음" ? "선택 과목 없음" : i.elective].filter(Boolean).join(" · ")) + '</p>' +
+    return '<div class="card su-one" data-suid="' + esc(s.uid) + '">' + top + '<p class="su-sch">' + esc([i.school, i.major ? "희망 " + i.major : ""].filter(Boolean).join(" · ")) + '</p>' +
       '<div class="su-gs">' + g("국어", "korGrade") + g("수학", "mathGrade") + '<span class="small muted">' + esc(i.exam || "") + '</span></div>' +
       '<p class="su-tel"><span>본인 ' + a(i.phone) + '</span><span>부모님 ' + a(s.parentPhone) + '</span></p>' +
       '<dl class="su-dl"><dt>공부한 내력</dt><dd>' + esc(i.history || "없음") + '</dd><dt>도움이 필요한 부분</dt><dd>' + esc(i.help || "없음") + '</dd></dl>' +
