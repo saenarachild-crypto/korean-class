@@ -1,0 +1,52 @@
+/* 현장 출석: soft.css 다음에 읽는다 */
+.at-card{background:var(--surface);border-radius:var(--r);box-shadow:var(--up);padding:20px 18px 16px;margin:0 0 16px}
+.at-card>b{display:block;font-size:20px;font-weight:800;letter-spacing:-.03em}
+.at-card .btn{width:100%;min-height:64px;margin-top:14px;font-size:20px;font-weight:800}
+.at-card p{margin-top:8px;font-size:14px;color:var(--ink-2)}
+.at-card .at-msg{min-height:22px;margin:10px 2px 0;font-size:14px;font-weight:600;color:#A8321F}
+.at-card .at-msg:empty{min-height:0;margin:0}
+.at-done{display:flex;gap:12px;align-items:flex-start;background:var(--surface-low);border-radius:18px;box-shadow:var(--in);padding:14px 16px;margin:0 0 16px}
+.at-done i{flex:none;width:26px;height:26px;border-radius:50%;background:var(--ok);color:#fff;font-style:normal;font-weight:800;font-size:15px;line-height:26px;text-align:center}
+.at-done.late i{background:#B4470F}.at-done.absent i{background:var(--ink-2)}
+.at-done b{font-size:16px;line-height:26px}
+.at-done p{font-size:13.5px;color:var(--ink-2);margin-top:2px;line-height:1.6}
+/* 선생님 */
+.at-strip{display:flex;align-items:center;gap:12px;width:100%;border:0;border-radius:18px;background:var(--surface);box-shadow:var(--up-sm);padding:14px 20px;margin:-8px 0 20px;min-height:52px;text-align:left;color:var(--ink);font-size:15px}
+.at-strip span{flex:1;color:var(--ink-2)}
+.at-strip em{font-style:normal;font-weight:700;color:#B4470F;white-space:nowrap}
+.at-h,.at-top h2{font-size:22px;font-weight:800;letter-spacing:-.03em}
+.at-lead{margin:4px 0 18px}
+.at-top{margin:8px 0 16px}
+.at-cls{display:flex;flex-wrap:wrap;gap:10px;margin:0 0 16px}
+.at-cls button{border:0;border-radius:999px;background:var(--surface);box-shadow:var(--up-sm);padding:10px 18px;min-height:44px;font-weight:700;font-size:14px;color:var(--ink-2)}
+.at-cls button[aria-pressed="true"]{background:var(--surface-low);box-shadow:var(--in);color:var(--ink)}
+.at-tab th,.at-tab td{text-align:center;white-space:nowrap}
+.at-tab th:first-child,.at-tab td:first-child{text-align:left}
+.at-tab th button{border:0;background:none;font:inherit;color:var(--accent);padding:6px 8px;min-height:44px;text-decoration:underline;text-underline-offset:3px}
+.at-tab small{display:block;font-size:12px;font-weight:500;color:var(--ink-2)}
+.at-tab td.here{font-weight:600}.at-tab td.late{font-weight:700;color:#B4470F}.at-tab td.absent{font-weight:700;color:#A8321F}.at-tab td.wait{color:var(--ink-2)}
+.at-late{display:flex;gap:8px;align-items:center;margin:0 4px 30px;font-size:14px;color:var(--ink-2)}
+.at-late select{width:auto;min-height:44px}
+.at-sum{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px;margin:0 4px 4px}
+.at-sum p{font-size:17px}.at-sum b{font-size:32px;font-weight:800;letter-spacing:-.03em}.at-sum span{color:var(--ink-2);font-size:15px}
+.at-rows{padding:4px 16px}
+.at-row{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line-soft)}
+.at-row:first-child{border-top:0}
+.at-row .who{flex:1;min-width:0}
+.at-row .who b{display:block;font-size:16px}
+.at-row .who span{display:block;font-size:13px;color:var(--ink-2);line-height:1.45}
+.at-row .set{display:flex;gap:6px;flex:none}
+.at-row .set button{border:0;border-radius:14px;background:var(--surface);box-shadow:var(--up-sm);min-width:50px;min-height:44px;font-size:14px;font-weight:600;color:var(--ink-2)}
+.at-row .set button[aria-pressed="true"]{box-shadow:none;color:#fff;background:var(--ok)}
+.at-row .set .late[aria-pressed="true"]{background:#B4470F}.at-row .set .absent[aria-pressed="true"]{background:var(--ink-2)}
+.at-row .set button:disabled{opacity:.5}
+.at-foot{margin:16px 4px 30px}
+.at-hist{list-style:none;padding:0;margin:0}
+.at-hist li{display:flex;justify-content:space-between;gap:12px;padding:9px 2px;border-top:1px solid var(--line-soft);font-size:15px}
+.at-hist li:first-child{border-top:0}.at-hist .late b{color:#B4470F}.at-hist .absent b{color:#A8321F}
+@media (max-width:380px){.at-rows{padding:4px 12px}.at-row .set{gap:4px}.at-row .set button{min-width:44px;font-size:13px}}
+.at-row .who b,.at-hist li{color:var(--ink)}
+
+.at-check{padding:14px 18px;margin:12px 0}.at-check p{font-size:14px;color:var(--ink-2);margin-top:2px}
+.at-check,.at-rows,.at-tab{max-width:760px}
+.at-check>b{font-size:17px}.at-check p b{color:var(--ink);margin-right:4px}.at-check p{font-size:15px}

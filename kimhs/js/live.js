@@ -93,9 +93,9 @@
     var today = docs.filter(function (d) { return d.date === t; }), past = docs.filter(function (d) { return d.date < t && d.date >= wk; }).sort(function (a, b) { return a.date < b.date ? 1 : -1; });
     return today.map(function (d) {
       var n = L.sentCount(d, subs[d.id]);
-      return '<button class="lv-home" data-live="' + esc(d.id) + '"><span class="k"><i></i>오늘 수업</span><b>' + esc(d.week) + ' 현장 강의</b><span class="s">' + esc(d.title) + (d.time ? ' · ' + esc(d.time) : '') + '</span><em>' + (n ? "보낸 답 " + n + " / " + d.sends.length : "답 보내기") + ' →</em></button>';
+      return '<button class="lv-home" data-live="' + esc(d.id) + '"><span class="k"><i></i>오늘 수업</span><b>' + esc(d.week) + ' 현장 강의</b><span class="s">' + esc(d.title) + (d.time ? ' · ' + esc(d.time) : '') + '</span><em>' + KHS.attend.homeLabel(d, subs[d.id], n ? "보낸 답 " + n + " / " + d.sends.length : "답 보내기") + ' →</em></button>';
     }).join("") + past.map(function (d) {
-      return '<button class="task lv-past" data-live="' + esc(d.id) + '"><h3><span class="tag">지난 수업</span>' + esc(d.week) + ' 현장 강의</h3><div class="meta">' + U.fmtDate(d.date + "T12:00:00") + ' · 보낸 답과 정답 다시 보기</div><div class="state"><span class="pill none">' + L.sentCount(d, subs[d.id]) + ' / ' + d.sends.length + '</span></div></button>';
+      return '<button class="task lv-past" data-live="' + esc(d.id) + '"><h3><span class="tag">지난 수업</span>' + esc(d.week) + ' 현장 강의</h3><div class="meta">' + U.fmtDate(d.date + "T12:00:00") + ' · ' + KHS.attend.pastLabel(d, subs[d.id]) + '보낸 답과 정답 다시 보기</div><div class="state"><span class="pill none">' + L.sentCount(d, subs[d.id]) + ' / ' + d.sends.length + '</span></div></button>';
     }).join("");
   };
   function dkey() { return "khs-live-" + st.doc.id + "-" + st.me.uid; }
@@ -115,12 +115,13 @@
     try { st.draft = JSON.parse(localStorage.getItem(dkey()) || "{}") || {}; } catch (e) { st.draft = {}; }
     st.doc.sends.forEach(function (s) { if (!st.draft[s.id]) st.draft[s.id] = sent(s) ? clone(sent(s).v) : {}; });
     st.open = firstOpen();
-    $("#root").innerHTML = o.head + '<main class="wrap narrow lv"><button class="btn ghost small" id="lvback" style="margin-top:12px">← 처음 화면</button><div class="lv-head"><p class="k">오늘 수업</p><h2>' + esc(o.doc.week) + ' 현장 강의</h2><p class="muted small">' + esc(o.doc.title) + ' · ' + U.fmtDate(o.doc.date + "T12:00:00") + '</p><p class="lv-prog" id="lvprog"></p></div><div id="lvlist"></div>' +
+    $("#root").innerHTML = o.head + '<main class="wrap narrow lv"><button class="btn ghost small" id="lvback" style="margin-top:12px">← 처음 화면</button><div class="lv-head"><p class="k">오늘 수업</p><h2>' + esc(o.doc.week) + ' 현장 강의</h2><p class="muted small">' + esc(o.doc.title) + ' · ' + U.fmtDate(o.doc.date + "T12:00:00") + '</p><p class="lv-prog" id="lvprog"></p></div><div id="lvatt"></div><div id="lvlist"></div>' +
       '<p class="small muted lv-foot">답은 선생님만 봐요. 정답이 공개되기 전까지는 고쳐서 다시 보낼 수 있어요.</p></main>';
     o.bind(); $("#lvback").onclick = function () { L.close(); o.back(); };
     var list = $("#lvlist");
     list.onclick = onClick;
     draw(); window.scrollTo(0, 0);
+    KHS.attend.mount($("#lvatt"), { doc: st.doc, sub: st.sub, me: st.me, done: function () { var el = st && $("#lv-" + st.open); if (el) window.scrollTo({ top: el.getBoundingClientRect().top + window.pageYOffset - 70, behavior: "smooth" }); } });
     st.tick = setInterval(tickClocks, 500);
     st.off = S.watchAssignment(st.doc.id, function (d) {
       if (!st || !d || !d.sends) return;
@@ -131,6 +132,7 @@
   };
   L.close = function () { if (!st) return; if (st.off) st.off(); clearInterval(st.tick); st = null; };
   function draw() {
+    if (KHS.attend.redraw) KHS.attend.redraw();
     var n = L.sentCount(st.doc, st.sub), all = st.doc.sends.length;
     $("#lvprog").innerHTML = '<span class="t-bar"><i style="width:' + Math.round(n / all * 100) + '%"></i></span><span>보낸 답 <b>' + n + '</b> / ' + all + '</span>';
     $("#lvlist").innerHTML = st.doc.sends.map(sendHtml).join("");
@@ -232,7 +234,7 @@
   L.todayHtml = function (ctx) {
     var t = ymd(new Date());
     return ctx.lives.filter(function (d) { return d.date === t; }).map(function (d) {
-      return '<button class="lv-home" data-tlive="' + esc(d.id) + '"><span class="k"><i></i>오늘 수업</span><b>' + esc(d.week) + ' 현장 강의 · ' + esc(ctx.cls(d.classIds[0]).name) + '</b><span class="s">' + esc(d.title) + (d.time ? " · " + esc(d.time) : "") + '</span><em>반 답 보기 →</em></button>';
+      return '<button class="lv-home" data-tlive="' + esc(d.id) + '"><span class="k"><i></i>오늘 수업</span><b>' + esc(d.week) + ' 현장 강의 · ' + esc(ctx.cls(d.classIds[0]).name) + '</b><span class="s">' + esc(d.title) + (d.time ? " · " + esc(d.time) : "") + '</span><em>반 답 보기 →</em></button>' + KHS.attend.stripHtml(ctx, d);
     }).join("");
   };
   // ctx: { lives, keys, students, cls, classBoxes, frame, reload }

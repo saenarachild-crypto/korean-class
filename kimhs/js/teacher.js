@@ -33,6 +33,7 @@
     return Promise.all([S.listClasses(), S.listUsers(), S.listAssignments(null), S.listAllSubmissions(), S.listLectures(null), S.listMaterials(null),
       S.listAllViews(), S.listAllQuestions(), S.listFaq(null), S.listAllMessages(), S.listThreads(), S.listAllNotices(),
       S.listOffline().catch(function () { return []; }), S.listLessons().catch(function () { return []; })]).then(function (r) {
+      r[13] = KHS.attend.take(r[3], r[13]);
       lives = r[2].filter(KHS.live.isLive); r[2] = r[2].filter(function (a) { return !KHS.live.isLive(a); }); r[3] = r[3].filter(function (x) { return !x.live; });
       liveKeys = r[13].filter(function (x) { return x.kind === "livekey"; }); r[13] = r[13].filter(function (x) { return x.kind !== "livekey"; });
       contactDocs = r[13].filter(function (x) { return /^contact/.test(x.kind || ""); }); r[13] = r[13].filter(function (x) { return !/^contact/.test(x.kind || ""); });
@@ -66,13 +67,13 @@
       '<main class="wrap"><div class="tabs" role="tablist">' + tb("today", "오늘" + (todayCount() ? " " + todayCount() : "")) + tb("status", "과제 현황") + tb("students", "학생" + (pend ? " " + pend : "")) + tb("contact", "연락") +
       '<button role="tab" data-t="more" aria-selected="' + (tab === "more" || isMore(tab)) + '">더보기</button></div>' + (isMore(tab) ? moreChips() : "") + body + '</main>';
     $("#out").onclick = function () { S.signOut(); };
-    U.$$(".tabs button, .more-chips button").forEach(function (b) { b.onclick = function () { tab = b.getAttribute("data-t"); editId = null; learnEdit = null; nEdit = null; pushData = null; lesEdit = null; offEdit = null; bankView = null; manage = false; if (tab === "live") KHS.live.tGo(null); render(); }; });
+    U.$$(".tabs button, .more-chips button").forEach(function (b) { b.onclick = function () { tab = b.getAttribute("data-t"); editId = null; learnEdit = null; nEdit = null; pushData = null; lesEdit = null; offEdit = null; bankView = null; manage = false; if (tab === "live") KHS.live.tGo(null); if (tab === "came") KHS.attend.go(null); render(); }; });
   }
   function openQ() { return questions.filter(function (q) { return q.status === "open"; }).length; }
   function unreadThreads() { return threads.filter(function (t) { return t.lastFrom === "student" && (!t.teacherReadAt || t.teacherReadAt < t.lastAt); }); }
   function stu(uid) { for (var i = 0; i < students.length; i++) if (students[i].uid === uid) return students[i]; return { uid: uid, name: "(알 수 없음)", classIds: [] }; }
   // 자주 안 쓰는 화면은 '더보기'로 접는다
-  var MORE = [["live", "현장 강의"], ["assign", "과제 만들기"], ["learn", "강의·자료"], ["news", "공지"], ["push", "알림"], ["qna", "질문"], ["talk", "상담"], ["helper", "AI 도우미"], ["attend", "출결"], ["lessons", "오프라인 수업"], ["report", "학부모 리포트"], ["data", "데이터"]];
+  var MORE = [["live", "현장 강의"], ["came", "현장 출석"], ["assign", "과제 만들기"], ["learn", "강의·자료"], ["news", "공지"], ["push", "알림"], ["qna", "질문"], ["talk", "상담"], ["helper", "AI 도우미"], ["attend", "온라인 출결"], ["lessons", "오프라인 수업"], ["report", "학부모 리포트"], ["data", "데이터"]];
   function isMore(t) { for (var i = 0; i < MORE.length; i++) if (MORE[i][0] === t) return true; return false; }
   function moreLabel(t) {
     if (t === "qna" && openQ()) return "질문 " + openQ();
@@ -85,7 +86,7 @@
   function renderMore() {
     frame('<p class="small muted" style="margin-bottom:14px">자주 쓰지 않는 화면이에요. 평소에는 「오늘」만 보면 돼요.</p><div class="more-grid">' + MORE.map(function (m) {
       return '<button class="more-card" data-t="' + m[0] + '"><b>' + esc(moreLabel(m[0])) + '</b></button>'; }).join("") + '</div>');
-    U.$$(".more-card").forEach(function (b) { b.onclick = function () { tab = b.getAttribute("data-t"); if (tab === "live") KHS.live.tGo(null); render(); window.scrollTo(0, 0); }; });
+    U.$$(".more-card").forEach(function (b) { b.onclick = function () { tab = b.getAttribute("data-t"); if (tab === "live") KHS.live.tGo(null); if (tab === "came") KHS.attend.go(null); render(); window.scrollTo(0, 0); }; });
   }
   /* ---------- 오늘: 선생님이 할 일만 ---------- */
   function renderToday() {
@@ -130,19 +131,21 @@
     { id: "cnesK", name: "수능 국어 B반", academy: "", schedule: "온라인", order: 2, code: newCode() },
     { id: "cnesN", name: "인문 논술반", academy: "", schedule: "온라인", order: 3, code: newCode() }
   ];
-  function liveCtx() { return { lives: lives, keys: liveKeys, students: students, cls: cls, classBoxes: lecClassBoxes, frame: frame, reload: function () { return loadAll().then(render); } }; }
+  function liveCtx() { return { lives: lives, classes: classes, keys: liveKeys, students: students, cls: cls, classBoxes: lecClassBoxes, frame: frame, reload: function () { return loadAll().then(render); } }; }
   // 학생 한눈에 보기(js/roster.js): 오늘 챙길 학생 · 학생 명단 · 학생 한 명
   var manage = false; // 학생 탭 안의 초대·승인·반 바꾸기 화면
   function rosterCtx() {
     return { students: students, classes: classes, assignments: assignments, lectures: lectures, subs: allSubs, views: views, infos: infos, questions: questions, messages: messages, threads: threads,
-      cls: cls, stu: stu, notices: notices, contact: contactDocs, report: reportOf, watchList: watchList, qtags: QTAGS, frame: frame, liveHtml: KHS.live.todayHtml(liveCtx()), attend: function (st) { return attOf(st, U.weeks(8)); },
+      cls: cls, stu: stu, notices: notices, contact: contactDocs, report: reportOf, watchList: watchList, qtags: QTAGS, frame: frame, liveHtml: KHS.live.todayHtml(liveCtx()), liveCtx: liveCtx(), attend: function (st) { return attOf(st, U.weeks(8)); },
       essays: function () { var n = 0, aid = null; assignments.forEach(function (a) { if (a.type !== "essay") return; var k = targets(a).filter(function (st) { return KHS.essay.waiting(sub(a.id, st.uid)); }).length; if (k) { n += k; aid = aid || a.id; } }); return { n: n, aid: aid }; },
       reload: function () { return loadAll().then(function () { if (tab === "today" || tab === "contact" || (tab === "students" && !manage)) { var y = window.pageYOffset; render(); window.scrollTo(0, y); } KHS.roster.refresh(rosterCtx()); }); },
       goLive: function (id) { tab = "live"; KHS.live.tGo(id); render(); window.scrollTo(0, 0); },
       go: function (t, o) { o = o || {}; if (t === "contact") KHS.contact.open(o); tab = t; manage = !!o.manage; if (o.bank) bankView = o.bank; if (o.aid) selAid = o.aid; if (o.cls) { repClass = o.cls; repWeek = null; } render(); window.scrollTo(0, 0); } };
   }
+  KHS.attend.bindStrip(function (id) { tab = "came"; KHS.attend.go(id); render(); window.scrollTo(0, 0); });
   function render() {
     KHS.live.tStop();
+    KHS.attend.stop();
     if (!classes.length) {
       frame('<div class="card narrow" style="margin:0 auto"><h2 style="font-size:1.2rem">처음 설정</h2><p style="margin-top:8px">아직 반이 없어요. 기본 반 3개를 만들까요? (이름은 나중에 바꿀 수 있어요)</p><ul>' +
         DEFAULT_CLASSES.map(function (c) { return '<li>' + esc(c.name) + ' · ' + esc(c.schedule) + '</li>'; }).join("") +
@@ -169,6 +172,7 @@
     if (tab === "attend") return renderAttend();
     if (tab === "lessons") return renderLessons();
     if (tab === "live") return KHS.live.teacher(liveCtx());
+    if (tab === "came") return KHS.attend.teacher(liveCtx());
     return renderReport();
   }
 
@@ -396,7 +400,7 @@
       classes.map(function (c) { return '<option value="' + c.id + '"' + (c.id === attCls ? " selected" : "") + '>' + esc(c.name) + '</option>'; }).join("") + '</select></div>' +
       '<div class="field" style="margin:0"><label for="attw">기간</label><select id="attw">' + [4, 8, 12, 20].map(function (n) { return '<option value="' + n + '"' + (n === attWeeks ? " selected" : "") + '>최근 ' + n + '주</option>'; }).join("") + '</select></div>' +
       '<span style="flex:1"></span><button class="btn" id="attcsv">출결표 복사 (엑셀 붙여넣기)</button></div>' +
-      '<p class="small muted" style="margin:12px 0">한 주(월~일)에 마감인 과제를 다 냈으면 <b>○ 출석</b>, 일부만 냈거나 강의·채점·질문을 했으면 <b>△ 부분</b>, 아무것도 안 했으면 <b>✕ 결석</b>이에요. 칸에 마우스를 올리면 자세히 보여요. 가입 전 주는 비워 두고, 출석률은 끝난 주만 셈해요.</p>';
+      '<p class="small muted" style="margin:12px 0">과제와 강의로 저절로 매겨요. 수업에 왔는지는 「현장 출석」에서 봐요. 한 주(월~일)에 마감인 과제를 다 냈으면 <b>○ 출석</b>, 일부만 냈거나 강의·채점·질문을 했으면 <b>△ 부분</b>, 아무것도 안 했으면 <b>✕ 결석</b>이에요. 칸에 마우스를 올리면 자세히 보여요. 가입 전 주는 비워 두고, 출석률은 끝난 주만 셈해요.</p>';
     h += '<div class="tw"><table class="att"><thead><tr><th>학생</th>' + weeks.map(function (w) { return '<th class="num">' + w.label + '</th>'; }).join("") + '<th class="num">출석률</th></tr></thead><tbody>' +
       (rows.map(function (r) {
         return '<tr><td>' + esc(r.st.name) + '</td>' + r.att.map(function (c) {

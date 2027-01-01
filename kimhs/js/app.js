@@ -1205,7 +1205,7 @@
     if (me.preview) return "";
     var vs = Object.keys(views).map(function (k) { return views[k]; });
     var att = U.attendance({ student: me, assignments: assignments, weeks: U.weeks(8), sub: function (aid) { return subs[aid]; }, views: vs, questions: myQs });
-    return '<h2 class="sec-title">출결 <span class="small muted">최근 8주 · 과제와 강의로 자동 표시</span></h2><div class="attrow">' + att.map(function (c) {
+    return '<h2 class="sec-title">온라인 출결 <span class="small muted">최근 8주 · 과제와 강의로 자동 표시</span></h2><div class="attrow">' + att.map(function (c) {
       return '<div class="a-' + c.status + '"><b>' + U.attMark[c.status] + '</b><span>' + c.label + '</span></div>';
     }).join("") + '</div><p class="small muted" style="margin-top:6px">○ 그 주 과제를 다 냄 · △ 일부만 냄 · ✕ 아무것도 안 함</p>';
   }
