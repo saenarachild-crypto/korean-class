@@ -1,5 +1,0 @@
-<!DOCTYPE html><meta charset="utf-8"><meta name="robots" content="noindex"><title>화면 확인</title><style>body{margin:0;background:#888;display:flex;gap:16px;padding:10px}iframe{border:0;background:#fff;height:800px}</style>
-<iframe id="a" style="width:360px"></iframe><iframe id="b" style="width:390px"></iframe><script>
-var q=new URLSearchParams(location.search),p=q.get("p")||"index.html",y=q.get("y")||"";
-["a","b"].forEach(function(i){var f=document.getElementById(i);f.onload=function(){if(y)setTimeout(function(){var d=f.contentDocument,e=d.querySelector(y);d.documentElement.style.scrollBehavior="auto";if(e)f.contentWindow.scrollTo(0,e.getBoundingClientRect().top+f.contentWindow.scrollY-80)},800)};f.src=p});
-</script>
