@@ -349,7 +349,7 @@
     var h = '<div class="rs-back" data-x></div><div class="rs-sheet" role="dialog" aria-modal="true" aria-label="' + esc(st.name) + ' 학생"><div class="rs-nav"><button class="btn small" data-x>‹ 닫기</button><span class="sp"></span>' +
       (at >= 0 && o.length > 1 ? '<button class="btn small" data-step="-1"' + (at ? "" : " disabled") + '>이전 학생</button><button class="btn small" data-step="1"' + (at < o.length - 1 ? "" : " disabled") + '>다음 학생</button>' : "") + '</div>';
     h += '<header class="rs-id"><h1>' + esc(st.name || "(이름 없음)") + '</h1><p>' + esc(st.classIds.length ? stuCls(st) : st.requestClass ? clsName(st.requestClass) + " 신청" : "반 없음") + (st.status === "pending" ? " · 승인 대기" : st.status === "left" ? " · 퇴원" : "") + '</p></header>';
-    if (st.status === "active") h += '<div class="rs-now rs-lv-' + r.lv + '"><b>' + r.name + '</b><span>' + esc(r.why.length ? r.why.join(" · ") : r.lv === "ok" ? "오늘까지 할 것을 다 했어요" : "이번 주 과제가 아직 안 열렸어요") + (r.act.last ? ' · 마지막 공부 ' + ago(r.act.last) : "") + (contacted(st) ? " · " + U.fmtDate(st.contactAt) + " 연락함" : "") + '</span></div>';
+    if (st.status === "active") h += '<div class="rs-now rs-lv-' + r.lv + '"><b>' + r.name + '</b><span>' + esc(r.why.length ? r.why.join(" · ") : r.lv === "ok" ? "밀린 과제가 없어요" : "이번 주 과제가 아직 안 열렸어요") + (r.act.last ? ' · 마지막 공부 ' + ago(r.act.last) : "") + (contacted(st) ? " · " + U.fmtDate(st.contactAt) + " 연락함" : "") + '</span></div>';
     var qs = openQs(open), ms = I.m[open] || [];
     if (qs.length) h += '<section><h2>답을 기다리는 질문</h2>' + qs.map(function (q) { return qBlock(q, "s"); }).join("") + '</section>';
     if (unread(open)) h += '<section><h2>새 메시지</h2>' + chat(st, ms, "su") + '</section>';

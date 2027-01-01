@@ -11,7 +11,7 @@
 .rs-tile.zero b,.rs-tile.zero span{color:var(--ink-3)}
 .rs-tile:active{box-shadow:var(--in)}
 .rs-two{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:36px;align-items:start}
-.rs-side{display:grid;gap:14px}
+.rs-side{display:grid;gap:14px}.rs-side h2{line-height:36px;margin:0 4px -2px}
 .rs-side h2,.rs-h h2,.rs-sheet h2{font-size:18px;font-weight:700}
 .rs-main section{margin-bottom:34px}
 .rs-h{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:36px;margin:0 4px 12px}
@@ -38,7 +38,7 @@
 .rs-class:active,.rs-up:active{box-shadow:var(--in)}
 .rs-class .t{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 10px;font-size:14px;color:var(--ink-2)}
 .rs-class .t b{font-size:16px;color:var(--ink)}
-.rs-class .bar{display:flex;gap:3px;height:12px}
+.rs-class .bar{display:flex;width:100%;gap:3px;height:12px}
 .rs-class .bar i{border-radius:4px}
 .rs-class .bar .care{background:var(--primary)}.rs-class .bar .slow{background:#F5B78F}.rs-class .bar .ok{background:var(--rs-done)}.rs-class .bar .idle{background:var(--surface-mid)}
 .rs-class .k{display:flex;flex-wrap:wrap;gap:2px 12px;font-size:13px;color:var(--ink-2)}
