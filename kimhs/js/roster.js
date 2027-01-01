@@ -194,14 +194,24 @@
   }
 
   /* ---------- 오늘 ---------- */
+  // 밀린 학생(챙기기와 조금 늦음). 이틀 안에 연락한 학생은 따로 둔다. 「오늘」과 「과제 현황」이 함께 쓴다
+  function lateOf() {
+    var all = active().map(function (s) { return { st: s, r: status(s) }; }).filter(function (x) { return x.r.lv === "care" || x.r.lv === "slow"; })
+      .sort(function (x, y) { return RANK[x.r.lv] - RANK[y.r.lv] || y.r.open - x.r.open || (x.st.name < y.st.name ? -1 : 1); });
+    return { late: all.filter(function (x) { return !contacted(x.st); }), told: all.filter(function (x) { return contacted(x.st); }) };
+  }
+  R.late = function (ctx) { use(ctx); return lateOf(); };
+  R.copyLate = function (ctx) {
+    use(ctx); var late = lateOf().late;
+    if (KHS.contact) return X.go("contact", { kind: "late", cls: "" });
+    U.copy(late.map(function (x) { var k = "tn" + x.st.uid; return "[" + x.st.name + "]\n" + (draft[k] != null ? draft[k] : nudge(x.st, x.r)); }).join("\n\n")).then(function (ok) { U.toast(ok ? late.length + "명 문구를 복사했어요" : "복사하지 못했어요"); });
+  };
   R.today = function (ctx) {
     use(ctx);
     var pend = X.students.filter(function (s) { return s.status === "pending"; });
     var qs = X.questions.filter(function (q) { return q.status === "open"; }).sort(function (a, b) { return a.at < b.at ? -1 : 1; });
     var ms = active().filter(function (s) { return unread(s.uid); });
-    var all = active().map(function (s) { return { st: s, r: status(s) }; }).filter(function (x) { return x.r.lv === "care" || x.r.lv === "slow"; })
-      .sort(function (x, y) { return RANK[x.r.lv] - RANK[y.r.lv] || y.r.open - x.r.open || (x.st.name < y.st.name ? -1 : 1); });
-    var late = all.filter(function (x) { return !contacted(x.st); }), told = all.filter(function (x) { return contacted(x.st); });
+    var L = lateOf(), late = L.late, told = L.told;
     var ess = X.essays(), who = {};
     pend.concat(ms).forEach(function (s) { who[s.uid] = 1; }); qs.forEach(function (q) { who[q.uid] = 1; }); late.forEach(function (x) { who[x.st.uid] = 1; });
     var n = Object.keys(who).length, d = new Date();
@@ -250,7 +260,7 @@
     U.$$("[data-cls]", root).forEach(function (b) { b.onclick = function () { pick = b.getAttribute("data-cls"); X.go("students"); }; });
     U.$$("[data-spread]", root).forEach(function (b) { b.onclick = function () { var k = b.getAttribute("data-spread"); spread[k] = !spread[k]; var y = window.pageYOffset; R.today(X); window.scrollTo(0, y); }; });
     U.$$("[data-read]", root).forEach(function (b) { b.onclick = function () { done("읽음으로 표시했어요", S.saveThread({ uid: b.getAttribute("data-read"), teacherReadAt: new Date().toISOString() })); }; });
-    if ($("#rscopy")) $("#rscopy").onclick = function () { if (KHS.contact) return X.go("contact", { kind: "late", cls: "" }); U.copy(late.map(function (x) { var k = "tn" + x.st.uid; return "[" + x.st.name + "]\n" + (draft[k] != null ? draft[k] : nudge(x.st, x.r)); }).join("\n\n")).then(function (ok) { U.toast(ok ? late.length + "명 문구를 복사했어요" : "복사하지 못했어요"); }); };
+    if ($("#rscopy")) $("#rscopy").onclick = function () { R.copyLate(X); };
     function approve(s, el) {
       var nm = el.querySelector("[data-name]"), on = el.querySelector('[data-cl][aria-pressed="true"]');
       if (nm) { if (!nm.value.trim()) { U.toast("이름을 적어 주세요"); return null; } s.name = nm.value.trim(); }

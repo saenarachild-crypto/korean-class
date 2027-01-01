@@ -458,23 +458,12 @@
     });
     return out;
   }
-  function watchHtml() {
-    var w = watchList(); if (!w.length) return "";
-    return '<div class="card watch"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><b>챙길 학생 ' + w.length + '명</b><span class="small muted">4일 넘게 기록이 없거나, 점수가 계속 떨어지거나, 강의 보충 학습까지 안 된 학생</span><span style="flex:1"></span><button class="btn small" id="watchmsg">개별 안부 문구 복사</button></div>' +
-      '<div class="watch-list">' + w.map(function (x) { return '<span class="wchip"><b>' + esc(x.st.name) + '</b> ' + esc(x.why.join(" · ")) + '</span>'; }).join("") + '</div></div>';
+  function watchHtml() { // 「오늘」의 밀린 학생과 같은 셈(js/roster.js)
+    var L = KHS.roster.late(rosterCtx()), w = L.late; if (!w.length) return "";
+    return '<div class="card watch"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><b>공부가 밀린 학생 ' + w.length + '명</b><span class="small muted">「오늘」 화면과 같은 학생이에요' + (L.told.length ? ". 이미 연락한 " + L.told.length + "명은 뺐어요" : "") + '</span><span style="flex:1"></span><button class="btn small" id="watchmsg">' + (KHS.contact ? "골라서 보내기" : "문구 모두 복사") + '</button></div>' +
+      '<div class="watch-list">' + w.map(function (x) { return '<span class="wchip"><b>' + esc(x.st.name) + '</b> ' + esc(x.r.why.join(" · ")) + '</span>'; }).join("") + '</div></div>';
   }
-  function bindWatch() {
-    var b = $("#watchmsg"); if (!b) return;
-    b.onclick = function () {
-      var txt = watchList().map(function (x) {
-        var n = U.callName(x.st.name);
-        return "[" + x.st.name + "]\n" + n + ", 요즘 어떻게 지내? " + (x.why[0].indexOf("하락") >= 0 ? "최근 과제 점수가 조금 내려가서 걱정돼서 연락했어. 막히는 부분 있으면 질문 탭에 남겨 줘." :
-          /보충|연속 '하'/.test(x.why[0]) ? "강의 보충 학습이 아직 남아 있더라. 강의실에서 그 강의를 열면 다시 볼 장면이랑 문제가 바로 나와. 10분이면 끝나니까 오늘 해 보고, 그래도 모르겠으면 질문 남겨 줘." :
-          "며칠째 공부 기록이 안 보여서 연락했어. 오늘 과제 하나만 열어 보자!") + "\n" + U.appUrl();
-      }).join("\n\n");
-      U.share(txt);
-    };
-  }
+  function bindWatch() { var b = $("#watchmsg"); if (b) b.onclick = function () { KHS.roster.copyLate(rosterCtx()); }; }
   function renderStatus() {
     if (!assignments.length) { frame(watchHtml() + '<div class="empty">등록한 과제가 없어요. "과제" 탭에서 만들어 주세요.</div>'); bindWatch(); return; }
     var a = asg(selAid);
