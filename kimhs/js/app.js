@@ -3,6 +3,7 @@
   var S = KHS.store, U = KHS.u, $ = U.$, esc = U.esc;
   var me = null, classes = [], assignments = [], upcoming = [], subs = {}, tab = "todo";
   var lectures = [], materials = [], views = {}, myQs = [], faq = [], msgs = [], thread = null, notices = [], nsAuto = false;
+  var allLecs = []; // 아직 안 열린 강의까지(도우미가 마감을 계산할 때만 쓴다)
   var lives = [], liveSubs = {}; // 현장 강의(오늘 수업)는 과제와 섞이지 않게 따로 둔다
   var root = $("#root");
   if (S.mode === "firebase") U.escapeInApp();
@@ -136,8 +137,35 @@
   }
   function enter() {
     tab = "todo";
-    S.listClasses().then(function (c) { classes = c; return loadAll(); }).then(loadPush).then(function () { markSeen(); renderMain(); openDeep(); })
+    S.listClasses().then(function (c) { classes = c; return loadAll(); }).then(loadPush).then(loadHelper).then(function () { markSeen(); renderMain(); openDeep(); })
       .catch(function (e) { root.innerHTML = '<div class="login"><div class="card">과제를 불러오지 못했어요: ' + esc(e.message) + '</div></div>'; });
+  }
+
+  /* ---------- AI 도우미 (js/helper.js): 지금 상황을 넘기고, 누른 곳으로 데려다준다 ---------- */
+  var helpFill = "";
+  function helpBusy() { // 시험 보는 중이면 "exam"(도우미 숨김), 채점 전에 고른 답이 있으면 "picks"
+    if ($("#dgo")) return "exam";
+    if ($("#root .es-wide")) return "picks";
+    if (!$("#omr") || !cur) return "";
+    var s = subs[cur.id] || {}, tr = s.attempts || [], last = tr.length ? tr[tr.length - 1].answers : [];
+    if (cur.timeLimit && !tr.length) return "exam";
+    return !finished(cur, s) && answers.some(function (v, i) { return v && v !== last[i]; }) ? "picks" : "";
+  }
+  function helpGo(t) { stopPlayer(); KHS.live.close(); tab = t; renderMain(); window.scrollTo(0, 0); }
+  function loadHelper() {
+    if (!KHS.helper) return null;
+    return KHS.helper.load().then(function () {
+      if (!KHS.helper.enabledFor(me.classIds)) return;
+      KHS.helper.mount({ page: "app", ctx: function () { return { now: new Date(), me: me, className: classNames(me.classIds), assignments: assignments, upcoming: upcoming, subs: subs, lectures: lectures, allLecs: allLecs, views: views, materials: materials, lives: lives, liveSubs: liveSubs, stage: function (l) { return lecStage(l, views["lec_" + l.id]); } }; },
+        api: { busy: helpBusy, live: openLive, tab: helpGo,
+          task: function (id) { stopPlayer(); KHS.live.close(); if (!assignments.some(function (a) { return a.id === id; })) return helpGo("todo"); openTask(id); },
+          lecture: function (id) { stopPlayer(); KHS.live.close(); openLecture(id); },
+          ask: function (text) { helpFill = text; helpGo("qna"); if ($("#qtext")) { $("#qtext").value = helpFill; $("#qtext").focus(); } },
+          send: function (r) { var at = new Date().toISOString(); // 「선생님께 → 상담」의 상담 신청과 같은 곳에 저장한다
+            return S.sendMessage({ uid: me.uid, from: "student", kind: "request", topic: r.topic, slots: r.slots, text: r.text, at: at, via: "helper" })
+              .then(function () { return S.saveThread({ uid: me.uid, name: me.name, lastAt: at, lastFrom: "student", studentReadAt: at, open: true }); })
+              .then(function () { return loadAll().catch(function () { /* 보낸 것은 저장됐다. 목록은 다음에 새로 읽는다 */ }); }); } } });
+    }, function () { return null; });
   }
 
   /* ---------- 알림 받기 (선생님이 알림을 켠 반만) ---------- */
@@ -224,6 +252,7 @@
       r[3] = r[3].filter(function (m) { return !m.openAt || new Date(m.openAt).getTime() <= nowT; });
       subs = {}; r[1].forEach(function (s) { subs[s.aid] = s; });
       var nowMs = Date.now();
+      allLecs = r[2];
       lectures = r[2].filter(function (l) { return !l.openAt || new Date(l.openAt).getTime() <= nowMs; })
         .sort(function (a, b) { return a.series === b.series ? (a.order || 0) - (b.order || 0) : (a.series < b.series ? -1 : 1); });
       materials = r[3].sort(function (a, b) { return a.kind === b.kind ? (a.order || 0) - (b.order || 0) : (a.kind < b.kind ? -1 : 1); });
@@ -310,6 +339,7 @@
       body = welcomeCard() + body;
       if (!welcomeCard()) body = pushCard() + body;
       body = KHS.signup.homeCard(me, info) + body;
+      if (KHS.helper) body = KHS.helper.homeHtml() + body; // AI 도우미의 오늘 안내
       body = KHS.live.homeHtml(lives, liveSubs) + body; // 수업 날에는 「오늘 수업」이 맨 위
       var lecTodo = lectures.filter(function (l) { if (todayLec.indexOf(l) >= 0) return false; var k = lecStage(l, views["lec_" + l.id]).k; return k === "progress" || k === "quiz" || k === "review" || (k === "none" && l.dueAt && new Date(l.dueAt) < now); });
       if (lecTodo.length) body += '<h2 class="sec-title">강의 할 일</h2><div class="list">' + lecTodo.map(lecCard).join("") + '</div>';
@@ -1783,6 +1813,7 @@
     S.init().then(function () {
       S.onAuth(function (u) {
         me = u;
+        if (KHS.helper && (!u || !me || !me.uid)) KHS.helper.unmount(); // 로그아웃하면 도우미와 나눈 말도 지운다
         if (!u) return renderLogin();
         if (u.error) { root.innerHTML = '<div class="login"><div class="card">로그인 정보를 불러오지 못했어요: ' + esc(u.error) + '</div></div>'; return; }
         if (u.role === "teacher") {
@@ -1827,7 +1858,7 @@
       me = { uid: u.uid, name: "미리보기", role: "student", status: "active", classIds: pick ? [pick] : [], consentAt: new Date().toISOString(), preview: true };
       tab = "todo";
       return loadAll();
-    }).then(function () { renderMain(); }).catch(function (e) { root.innerHTML = '<div class="login"><div class="card">미리보기를 열지 못했어요: ' + esc(e.message) + '</div></div>'; });
+    }).then(loadHelper).then(function () { renderMain(); }).catch(function (e) { root.innerHTML = '<div class="login"><div class="card">미리보기를 열지 못했어요: ' + esc(e.message) + '</div></div>'; });
   }
   boot();
 })();

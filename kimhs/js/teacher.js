@@ -67,7 +67,7 @@
   function unreadThreads() { return threads.filter(function (t) { return t.lastFrom === "student" && (!t.teacherReadAt || t.teacherReadAt < t.lastAt); }); }
   function stu(uid) { for (var i = 0; i < students.length; i++) if (students[i].uid === uid) return students[i]; return { uid: uid, name: "(알 수 없음)", classIds: [] }; }
   // 자주 안 쓰는 화면은 '더보기'로 접는다
-  var MORE = [["live", "현장 강의"], ["assign", "과제 만들기"], ["learn", "강의·자료"], ["news", "공지"], ["push", "알림"], ["qna", "질문"], ["talk", "상담"], ["attend", "출결"], ["lessons", "오프라인 수업"], ["report", "학부모 리포트"], ["data", "데이터"]];
+  var MORE = [["live", "현장 강의"], ["assign", "과제 만들기"], ["learn", "강의·자료"], ["news", "공지"], ["push", "알림"], ["qna", "질문"], ["talk", "상담"], ["helper", "AI 도우미"], ["attend", "출결"], ["lessons", "오프라인 수업"], ["report", "학부모 리포트"], ["data", "데이터"]];
   function isMore(t) { for (var i = 0; i < MORE.length; i++) if (MORE[i][0] === t) return true; return false; }
   function moreLabel(t) {
     if (t === "qna" && openQ()) return "질문 " + openQ();
@@ -145,6 +145,7 @@
     if (tab === "push") return renderPush();
     if (tab === "qna") return renderQna();
     if (tab === "talk") return renderTalk();
+    if (tab === "helper") return KHS.helperTeacher.render({ frame: frame, classes: classes, messages: messages, threads: threads, stu: stu, clsName: function (id) { return cls(id).name; }, current: function () { return tab === "helper"; }, openTalk: function (uid) { tab = "talk"; talkUid = uid; renderTalk(); window.scrollTo(0, 0); } });
     if (tab === "data") return renderData();
     if (tab === "attend") return renderAttend();
     if (tab === "lessons") return renderLessons();

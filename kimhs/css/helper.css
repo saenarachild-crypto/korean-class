@@ -1,0 +1,65 @@
+/* AI 도우미. 색과 그림자는 style.css·soft.css의 변수를 그대로 쓴다 */
+.hp-fab{position:fixed;right:max(20px,calc(50vw - 520px));bottom:calc(24px + env(safe-area-inset-bottom,0px));z-index:45;display:flex;align-items:center;gap:8px;min-height:48px;padding:0 18px 0 14px;border:0;border-radius:999px;background:var(--ink);color:#fff;font:700 15px/1 var(--sans,inherit);box-shadow:0 8px 20px rgba(30,35,32,.28);cursor:pointer}
+.hp-fab[hidden]{display:none}
+.hp-fab.top{position:absolute;bottom:auto!important;min-height:44px;background:var(--surface);color:var(--ink);box-shadow:var(--up-sm,0 2px 8px rgba(0,0,0,.12));z-index:15}
+.hp-fab svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.hp-fab:focus-visible,.hp-sheet button:focus-visible{outline:3px solid var(--primary);outline-offset:2px}
+@media (max-width:720px){.hp-fab{right:14px;bottom:calc(92px + env(safe-area-inset-bottom,0px));padding:0 15px 0 12px;font-size:14px}.hp-fab.home{bottom:calc(18px + env(safe-area-inset-bottom,0px))}}
+
+/* 첫 화면 카드 */
+.hp-card{padding:20px 22px;margin:0 0 22px}
+.hp-k{display:flex;flex-wrap:wrap;gap:2px 10px;align-items:baseline;margin:0 0 6px;font-size:13px;color:var(--ink-2)}
+.hp-k b{color:var(--ink);font-size:14px}
+.hp-t{margin:0;font-size:16px;line-height:1.6;word-break:keep-all;overflow-wrap:anywhere}
+.hp-ol{margin:12px 0 0;padding-left:22px}
+.hp-ol li{margin-top:7px;line-height:1.45}.hp-ol b{font-weight:600}
+.hp-ol small,.hp-steps small{display:block;color:var(--ink-2);font-size:13px;font-weight:400}
+.hp-row{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+.hp-row .btn{min-height:44px}
+
+/* 대화창: 휴대폰은 아래에서 올라오고, 넓은 화면은 오른쪽에 뜬다 */
+.hp-lock{overflow:hidden}
+.hp-ov{position:fixed;inset:0;z-index:120;background:rgba(30,35,32,.42);display:flex;align-items:flex-end;justify-content:center}
+.hp-sheet{width:100%;max-width:560px;height:min(88vh,760px);height:min(88dvh,760px);display:flex;flex-direction:column;background:var(--bg);color:var(--ink);border-radius:26px 26px 0 0;overflow:hidden}
+.hp-sheet header{display:flex;gap:12px;align-items:flex-start;justify-content:space-between;padding:18px 18px 12px 22px}
+.hp-sheet h2{margin:0;font-size:18px}.hp-sheet header p{margin:3px 0 0;font-size:13px;line-height:1.45;color:var(--ink-2);word-break:keep-all}
+.hp-x{flex:none;width:44px;height:44px;border:0;border-radius:50%;background:var(--surface);color:var(--ink);font-size:16px;cursor:pointer}
+.hp-log{flex:1;overflow-y:auto;overscroll-behavior:contain;position:relative;padding:6px 18px 18px;display:flex;flex-direction:column;gap:14px}
+.hp-log>*{flex:none}
+.hp-q{align-self:flex-end;max-width:84%;background:var(--ink);color:#fff;border-radius:18px 18px 5px 18px;padding:10px 15px}
+.hp-q p,.hp-a>p{margin:0;font-size:15.5px;line-height:1.6;overflow-wrap:anywhere;word-break:keep-all}
+.hp-a,.hp-form{background:var(--surface);border-radius:5px 20px 20px 20px;padding:15px 17px;max-width:100%}
+.hp-a .hp-k{font-size:13px;margin-bottom:6px}
+.hp-a.risk{background:#fff}
+.hp-a .hp-src,.hp-src{margin:12px 0 0;font-size:12.5px;line-height:1.45;color:var(--ink-2)}
+.hp-wait{color:var(--ink-2)}
+.hp-steps{list-style:none;margin:12px 0 0;padding:0;counter-reset:s;border-top:1px solid var(--line)}
+.hp-steps li{border-bottom:1px solid var(--line)}
+.hp-steps button,.hp-steps div{position:relative;display:block;width:100%;min-height:48px;padding:11px 24px 11px 28px;border:0;background:none;color:inherit;font:inherit;font-size:15px;line-height:1.45;text-align:left;box-sizing:border-box}
+.hp-steps button{cursor:pointer}
+.hp-steps li{counter-increment:s}
+.hp-steps button::before,.hp-steps div::before{content:counter(s);position:absolute;left:2px;top:11px;font-weight:700;color:var(--accent)}
+.hp-steps .done button::before,.hp-steps .done div::before{content:"✓";color:var(--ok)}
+.hp-steps .done b{font-weight:500;color:var(--ink-2)}
+.hp-steps b{font-weight:600}.hp-steps i{position:absolute;right:4px;top:50%;transform:translateY(-50%);font-style:normal;color:var(--ink-2);font-size:20px}
+.hp-notes{margin:12px 0 0;padding-left:18px;font-size:14px;line-height:1.55;color:var(--ink-2)}
+.hp-notes li{margin-top:5px;word-break:keep-all}
+.hp-foot{padding:10px 18px calc(14px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--line)}
+.hp-chips{display:flex;gap:8px;overflow-x:auto;margin:0 -18px 10px;padding:0 18px 2px;scrollbar-width:none}
+.hp-chips::-webkit-scrollbar{display:none}
+.hp-chips button{flex:none;min-height:40px;padding:0 14px;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--ink);font:inherit;font-size:14px;cursor:pointer}
+.hp-foot form{display:flex;gap:8px}.hp-foot input{flex:1;min-width:0;min-height:48px;padding:0 16px;font-size:16px;border:0;border-radius:14px;color:var(--ink);background:var(--surface-low)}
+.hp-foot form .btn{flex:none;min-height:48px;padding:0 20px}
+.hp-form h3{margin:0 0 10px;font-size:16px}
+.hp-form label{display:block;margin-top:12px;font-size:14.5px;font-weight:600;line-height:1.5}
+.hp-form label small{font-weight:400;color:var(--ink-2);margin-left:4px}
+.hp-form input[type=text],.hp-form textarea{display:block;width:100%;box-sizing:border-box;margin-top:6px;padding:12px 14px;font:inherit;font-weight:400;font-size:16px;border:0;border-radius:14px;color:var(--ink);background:var(--surface-low);resize:vertical}
+.hp-form .hp-ck{display:flex;gap:9px;align-items:flex-start;font-weight:400}.hp-ck input{margin-top:4px;width:18px;height:18px;flex:none}
+.hp-form dl{margin:0;display:grid;grid-template-columns:72px 1fr;gap:8px 10px;font-size:15px}.hp-form dt{color:var(--ink-2)}.hp-form dd{margin:0;overflow-wrap:anywhere}.hp-pre{white-space:pre-wrap}
+.hp-err{margin:12px 0 0;color:#B3261E;font-size:14px;font-weight:600}
+@media (min-width:900px){.hp-ov{align-items:flex-end;justify-content:flex-end;padding:24px;background:rgba(30,35,32,.25)}.hp-sheet{max-width:420px;border-radius:26px;height:min(86vh,720px)}}
+@media (prefers-reduced-motion:no-preference){.hp-sheet{animation:hpUp .28s cubic-bezier(.2,.8,.2,1)}@keyframes hpUp{from{transform:translateY(24px);opacity:.4}}}
+
+/* 선생님 화면 */
+.hp-req{display:grid;gap:6px;padding:16px 18px}.hp-req .hp-row{margin-top:6px}.hp-req p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
+.hp-set label{display:flex;gap:9px;align-items:center;min-height:36px}
