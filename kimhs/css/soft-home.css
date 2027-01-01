@@ -19,7 +19,6 @@ body{background:var(--bg)}
 .head .cta .btn-k:hover{background:linear-gradient(180deg,#F79658,#E2611E);box-shadow:var(--glow)}
 .btn-o{border-radius:999px;background:var(--surface);box-shadow:var(--up-sm);border:0}
 .totop{background:var(--surface);box-shadow:var(--up-sm)}
-.prof-ph{box-shadow:var(--up)}
 .quick a{transition:transform .45s var(--spring)}.quick a:active{transform:scale(.94,.88);transition-duration:.08s}
 .tr{animation:melt .9s .1s var(--spring) both}
 .quick a svg{animation:melt .7s var(--spring) both}
@@ -27,8 +26,9 @@ body{background:var(--bg)}
 /* ===== 머리글: 글자 메뉴 없이 로고와 로그인만 ===== */
 .top{position:sticky;top:0;z-index:40;background:rgba(226,231,225,.9);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border-bottom:0}
 .top .in{max-width:1024px;min-height:62px;padding:10px 22px;display:flex;align-items:center;gap:12px}
-.top .logo{font-size:17px;font-weight:800;letter-spacing:-.03em;color:var(--ink)}
-.top .logo:hover{color:var(--accent)}
+.top .logo{display:inline-flex;align-items:center;min-height:48px;transition:transform .45s var(--spring)}
+.top .logo img{display:block;width:auto;height:48px}
+.top .logo:active{transform:scale(.96)}
 .top .hlogin{margin-left:auto;font-size:13px;font-weight:600;color:var(--ink);border:0;padding:9px 18px;border-radius:999px;background:var(--surface);box-shadow:var(--up-sm);text-decoration:none;transition:transform .45s var(--spring),box-shadow .2s ease-out}
 .top .hlogin:hover{color:var(--accent)}
 .top .hlogin:active{box-shadow:var(--in);transform:scale(.96)}
@@ -104,16 +104,18 @@ body{background:var(--bg)}
 }
 
 /* 선생님 */
-.prof{border-top:0;padding-top:0;grid-template-columns:minmax(0,240px) minmax(0,1fr);gap:clamp(20px,4vw,44px)}
+.prof{border-top:0;padding-top:0;grid-template-columns:minmax(0,320px) minmax(0,1fr);gap:clamp(20px,4vw,44px)}
 .prof::before{content:none!important}
-.prof-ph{box-shadow:var(--up);background:var(--surface-low)}
+/* 선생님 칸의 로고 */
+.prof-logo{margin:0;box-sizing:border-box;width:100%;aspect-ratio:4/3;padding:26px;display:flex;align-items:center;justify-content:center;border-radius:30px;background:var(--surface);box-shadow:var(--up)}
+.prof-logo img{display:block;width:100%;height:auto}
 .prof-tx h3{color:var(--ink)}
 .prof-role{color:var(--ink-2)}
 .prof-cv{border-top:1px solid var(--line)}
 .prof-cv li{border-bottom:1px solid var(--line);color:var(--ink)}
 .prof-cv em{color:var(--ink-3)}
 .prof-cv li.now em{color:var(--accent)}
-@media (max-width:640px){.prof{grid-template-columns:1fr;justify-items:center;text-align:center}}
+@media (max-width:640px){.prof{grid-template-columns:1fr;justify-items:center;text-align:center}.prof-logo{max-width:340px;aspect-ratio:auto;padding:30px 26px}}
 
 /* 마지막 초대 안내 */
 .join{margin-top:clamp(16px,2.4vw,24px);background:var(--surface);color:var(--ink);text-align:center;border-radius:32px;box-shadow:var(--up);padding:clamp(40px,5.6vw,64px) 24px}
