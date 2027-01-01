@@ -27,6 +27,7 @@
   function loadBank() { if (bank) return Promise.resolve(bank); return fetch("bank.json?v=" + Date.now()).then(function (r) { return r.json(); }).then(function (d) { bank = d; return d; }); }
   var lives = [], liveKeys = []; // 현장 강의(오늘 수업): 반별 문항과 선생님만 읽는 정답
   var infos = {}; // 학생이 가입할 때 적은 정보(js/signup.js)
+  var contactDocs = []; // 연락 기록과 연동 설정(js/contact.js)
   var offline = [], lessons = [], lesSel = "", lesEdit = null, offEdit = null;
   function loadAll() {
     return Promise.all([S.listClasses(), S.listUsers(), S.listAssignments(null), S.listAllSubmissions(), S.listLectures(null), S.listMaterials(null),
@@ -34,6 +35,7 @@
       S.listOffline().catch(function () { return []; }), S.listLessons().catch(function () { return []; })]).then(function (r) {
       lives = r[2].filter(KHS.live.isLive); r[2] = r[2].filter(function (a) { return !KHS.live.isLive(a); }); r[3] = r[3].filter(function (x) { return !x.live; });
       liveKeys = r[13].filter(function (x) { return x.kind === "livekey"; }); r[13] = r[13].filter(function (x) { return x.kind !== "livekey"; });
+      contactDocs = r[13].filter(function (x) { return /^contact/.test(x.kind || ""); }); r[13] = r[13].filter(function (x) { return !/^contact/.test(x.kind || ""); });
       offline = r[12].sort(function (a, b) { return (a.order || 0) - (b.order || 0); }); lessons = r[13].sort(function (a, b) { return a.date < b.date ? 1 : -1; });
       notices = r[11].sort(function (a, b) { return (b.start || "") < (a.start || "") ? -1 : 1; });
       classes = r[0]; students = r[1].sort(function (a, b) { return a.name < b.name ? -1 : 1; });
@@ -61,7 +63,7 @@
     var pend = students.filter(function (s) { return s.status === "pending"; }).length;
     root.innerHTML = '<header class="topbar"><div class="wrap"><a class="brand" href="index.html">' + U.mark() + '김현석 국어<small>선생님</small></a><span class="sp"></span>' +
       '<a class="btn small" href="' + (S.mode === "firebase" ? "app.html?preview=1" : "app.html") + '">학생 화면' + (S.mode === "firebase" ? " 미리보기" : "") + '</a><button class="btn small" id="out">로그아웃</button></div></header>' +
-      '<main class="wrap"><div class="tabs" role="tablist">' + tb("today", "오늘" + (todayCount() ? " " + todayCount() : "")) + tb("status", "과제 현황") + tb("students", "학생" + (pend ? " " + pend : "")) +
+      '<main class="wrap"><div class="tabs" role="tablist">' + tb("today", "오늘" + (todayCount() ? " " + todayCount() : "")) + tb("status", "과제 현황") + tb("students", "학생" + (pend ? " " + pend : "")) + tb("contact", "연락") +
       '<button role="tab" data-t="more" aria-selected="' + (tab === "more" || isMore(tab)) + '">더보기</button></div>' + (isMore(tab) ? moreChips() : "") + body + '</main>';
     $("#out").onclick = function () { S.signOut(); };
     U.$$(".tabs button, .more-chips button").forEach(function (b) { b.onclick = function () { tab = b.getAttribute("data-t"); editId = null; learnEdit = null; nEdit = null; pushData = null; lesEdit = null; offEdit = null; bankView = null; manage = false; if (tab === "live") KHS.live.tGo(null); render(); }; });
@@ -133,11 +135,11 @@
   var manage = false; // 학생 탭 안의 초대·승인·반 바꾸기 화면
   function rosterCtx() {
     return { students: students, classes: classes, assignments: assignments, lectures: lectures, subs: allSubs, views: views, infos: infos, questions: questions, messages: messages, threads: threads,
-      cls: cls, stu: stu, watchList: watchList, qtags: QTAGS, frame: frame, liveHtml: KHS.live.todayHtml(liveCtx()), attend: function (st) { return attOf(st, U.weeks(8)); },
+      cls: cls, stu: stu, notices: notices, contact: contactDocs, report: reportOf, watchList: watchList, qtags: QTAGS, frame: frame, liveHtml: KHS.live.todayHtml(liveCtx()), attend: function (st) { return attOf(st, U.weeks(8)); },
       essays: function () { var n = 0, aid = null; assignments.forEach(function (a) { if (a.type !== "essay") return; var k = targets(a).filter(function (st) { return KHS.essay.waiting(sub(a.id, st.uid)); }).length; if (k) { n += k; aid = aid || a.id; } }); return { n: n, aid: aid }; },
-      reload: function () { return loadAll().then(function () { if (tab === "today" || (tab === "students" && !manage)) { var y = window.pageYOffset; render(); window.scrollTo(0, y); } KHS.roster.refresh(rosterCtx()); }); },
+      reload: function () { return loadAll().then(function () { if (tab === "today" || tab === "contact" || (tab === "students" && !manage)) { var y = window.pageYOffset; render(); window.scrollTo(0, y); } KHS.roster.refresh(rosterCtx()); }); },
       goLive: function (id) { tab = "live"; KHS.live.tGo(id); render(); window.scrollTo(0, 0); },
-      go: function (t, o) { o = o || {}; tab = t; manage = !!o.manage; if (o.bank) bankView = o.bank; if (o.aid) selAid = o.aid; if (o.cls) { repClass = o.cls; repWeek = null; } render(); window.scrollTo(0, 0); } };
+      go: function (t, o) { o = o || {}; if (t === "contact") KHS.contact.open(o); tab = t; manage = !!o.manage; if (o.bank) bankView = o.bank; if (o.aid) selAid = o.aid; if (o.cls) { repClass = o.cls; repWeek = null; } render(); window.scrollTo(0, 0); } };
   }
   function render() {
     KHS.live.tStop();
@@ -152,6 +154,7 @@
     if (KHS.roster && tab === "today") return KHS.roster.today(rosterCtx());
     if (KHS.roster && tab === "students" && !manage) return KHS.roster.board(rosterCtx());
     if (tab === "today") return renderToday();
+    if (tab === "contact") return KHS.contact.render(rosterCtx());
     if (tab === "more") return renderMore();
     if (tab === "status") return renderStatus();
     if (tab === "assign") return renderAssign();
@@ -1730,6 +1733,13 @@
   }
 
   /* ---------- 학부모 리포트 ---------- */
+  var repAsk = false;
+  function reportOf(cid, week) { // 그 반의 리포트 글 만드는 함수들. 화면은 그리지 않는다
+    var c0 = repClass, w0 = repWeek, r; repClass = cid; repWeek = week || null; repAsk = true;
+    try { r = renderReport() || null; if (r) { r.week = repWeek; r.cls = cls(cid).name; var c1 = repClass, w1 = repWeek, f = r.text; r.text = function (st, cmt) { var a = repClass, b = repWeek; repClass = c1; repWeek = w1; try { return f(st, cmt); } finally { repClass = a; repWeek = b; } }; } }
+    finally { repAsk = false; repClass = c0; repWeek = w0; }
+    return r;
+  }
   function renderReport() {
     if (!repClass && classes.length) repClass = classes[0].id;
     var weeks = [];
@@ -1739,6 +1749,7 @@
     var studs = students.filter(function (s) { return s.status === "active" && s.classIds.indexOf(repClass) >= 0; });
     var h = '<div class="grid2" style="max-width:640px"><div class="field"><label for="rc">반</label><select id="rc">' + classes.map(function (c) { return '<option value="' + c.id + '"' + (c.id === repClass ? " selected" : "") + '>' + esc(c.name) + '</option>'; }).join("") + '</select></div>' +
       '<div class="field"><label for="rw">주차</label><select id="rw">' + weeks.map(function (w) { return '<option' + (w === repWeek ? " selected" : "") + '>' + esc(w) + '</option>'; }).join("") + '</select></div></div>';
+    if (repAsk && (!list.length || !studs.length)) return null;
     if (!list.length || !studs.length) { frame(h + '<div class="empty">이 반·주차에 과제나 학생이 없어요.</div>'); bindRep(); return; }
     h += '<p class="small muted">학생마다 한마디를 쓰면 리포트에 붙어요. 복사해서 학부모님께 문자나 카톡으로 보내세요.</p><div class="list">' +
       studs.map(function (st) {
@@ -1746,7 +1757,7 @@
           '<pre class="msg" data-msg></pre><div class="field"><label>선생님 한마디</label><input type="text" data-cmt placeholder="예: 문학 〈보기〉 문항이 좋아졌어요. 독서 시간 배분만 잡으면 됩니다."></div>' +
           '<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn small" data-draft>한마디 초안 쓰기</button><button class="btn small primary" data-copy>이 리포트 복사</button></div></div>';
       }).join("") + '</div><p style="margin-top:12px"><button class="btn primary" id="copyAll">전체 복사</button></p>';
-    frame(h); bindRep();
+    if (!repAsk) { frame(h); bindRep(); }
     // 이 주차의 7일: 가장 늦은 마감일까지
     var endD = new Date(Math.max.apply(null, list.map(function (a) { return +new Date(a.due); }))); if (endD > new Date()) endD = new Date();
     var startD = new Date(endD); startD.setDate(startD.getDate() - 6);
@@ -1808,6 +1819,7 @@
       if (cmt) t += "\n선생님 한마디: " + cmt + "\n";
       return t;
     }
+    if (repAsk) return { text: text, draft: draft, stats: stats, list: list };
     U.$$("[data-uid]").forEach(function (el) {
       var st = null; students.forEach(function (x) { if (x.uid === el.getAttribute("data-uid")) st = x; });
       var pre = el.querySelector("[data-msg]"), inp = el.querySelector("[data-cmt]");

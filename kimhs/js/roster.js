@@ -224,7 +224,7 @@
         '<div class="rs-acts"><button class="btn primary small" data-reply="' + k + '" data-uid="' + esc(st.uid) + '">답장 보내기</button><button class="btn small" data-read="' + esc(st.uid) + '">답장 없이 읽음으로 표시</button></div></div>' : "") + '</div>';
     }).join("") + '</div></section>';
     if (ess.n) h += '<section><div class="rs-h"><h2>첨삭할 논술 답안</h2><button class="btn small" id="rsess">' + ess.n + '편 첨삭하기</button></div></section>';
-    if (late.length) h += '<section id="rs-late"><div class="rs-h"><h2>공부가 밀린 학생</h2><button class="btn small" id="rscopy">문구 모두 복사</button></div><div class="rs-list tight">' + late.map(function (x) {
+    if (late.length) h += '<section id="rs-late"><div class="rs-h"><h2>공부가 밀린 학생</h2><button class="btn small" id="rscopy">' + (KHS.contact ? "골라서 보내기" : "문구 모두 복사") + '</button></div><div class="rs-list tight">' + late.map(function (x) {
       return '<div class="rs-item rs-lv-' + x.r.lv + '"><div class="rs-top">' + whoBtn(x.st, x.r.why.join(" · ") + " · " + stuCls(x.st)) + openBtn("l" + x.st.uid, "문구 보내기") + '</div>' + (spread["l" + x.st.uid] ? nudgeBox(x.st, x.r, "t") : "") + '</div>';
     }).join("") + '</div></section>';
     if (told.length) h += '<details class="rs-told"><summary>이미 연락한 학생 ' + told.length + '명</summary><div class="rs-list tight">' + told.map(function (x) { return '<div class="rs-item"><div class="rs-top">' + whoBtn(x.st, U.fmtDate(x.st.contactAt, true) + " 연락함 · " + x.r.why.join(" · ")) + '</div></div>'; }).join("") + '</div></details>';
@@ -250,7 +250,7 @@
     U.$$("[data-cls]", root).forEach(function (b) { b.onclick = function () { pick = b.getAttribute("data-cls"); X.go("students"); }; });
     U.$$("[data-spread]", root).forEach(function (b) { b.onclick = function () { var k = b.getAttribute("data-spread"); spread[k] = !spread[k]; var y = window.pageYOffset; R.today(X); window.scrollTo(0, y); }; });
     U.$$("[data-read]", root).forEach(function (b) { b.onclick = function () { done("읽음으로 표시했어요", S.saveThread({ uid: b.getAttribute("data-read"), teacherReadAt: new Date().toISOString() })); }; });
-    if ($("#rscopy")) $("#rscopy").onclick = function () { U.copy(late.map(function (x) { var k = "tn" + x.st.uid; return "[" + x.st.name + "]\n" + (draft[k] != null ? draft[k] : nudge(x.st, x.r)); }).join("\n\n")).then(function (ok) { U.toast(ok ? late.length + "명 문구를 복사했어요" : "복사하지 못했어요"); }); };
+    if ($("#rscopy")) $("#rscopy").onclick = function () { if (KHS.contact) return X.go("contact", { kind: "late", cls: "" }); U.copy(late.map(function (x) { var k = "tn" + x.st.uid; return "[" + x.st.name + "]\n" + (draft[k] != null ? draft[k] : nudge(x.st, x.r)); }).join("\n\n")).then(function (ok) { U.toast(ok ? late.length + "명 문구를 복사했어요" : "복사하지 못했어요"); }); };
     function approve(s, el) {
       var nm = el.querySelector("[data-name]"), on = el.querySelector('[data-cl][aria-pressed="true"]');
       if (nm) { if (!nm.value.trim()) { U.toast("이름을 적어 주세요"); return null; } s.name = nm.value.trim(); }
@@ -314,6 +314,7 @@
     $("#rsfind").oninput = function () { find = this.value.trim(); filter(); }; filter();
     U.$$("[data-room]", root).forEach(function (b) {
       b.onclick = function () {
+        if (KHS.contact) return X.go("contact", { page: "room", kind: "late" });
         var id = b.getAttribute("data-room"), w = weekOf(id), names = act.filter(function (s) { return s.classIds.indexOf(id) >= 0 && status(s, id).behind; }).map(function (s) { return s.name + "(" + status(s, id).first.d.n + "일차부터)"; });
         if (!w || !names.length) return U.toast("이 반에는 밀린 학생이 없어요");
         U.share("[김현석 국어] " + w.label + " 과제\n아직 안 푼 학생: " + names.join(", ") + "\n오늘 안에 풀고 채점해 주세요 👇", U.appUrl());
@@ -425,4 +426,5 @@
     if (draft[nk] == null) S.getNote(st.uid).then(function (n) { if (n && draft[nk] == null && ta.isConnected && !ta.value) ta.value = n.text; });
     $("#rsnote").onclick = function () { S.saveNote({ uid: st.uid, text: ta.value, at: new Date().toISOString() }).then(function () { delete draft[nk]; U.toast("메모를 저장했어요"); }, function (e) { U.toast("저장하지 못했어요: " + e.message); }); };
   }
+  R.api = { use: use, active: active, status: status, weekOf: weekOf, setState: setState, overdue: overdue, areaOf: areaOf, nudge: nudge }; // 연락 화면(js/contact.js)이 같은 방식으로 세게
 })();
