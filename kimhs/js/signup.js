@@ -126,7 +126,7 @@
     if (saved) SU.F.forEach(function (f) { if (saved[f.k]) v[f.k] = String(saved[f.k]); });
     var join = o.mode === "join", first = join || o.mode === "gate", hasCode = join && o.code, btn = first ? "동의하고 시작하기" : agreed ? "저장" : "동의하고 저장";
     var codeField = '<div class="field"><label for="su-code">초대 코드</label><input type="text" id="su-code" maxlength="8" autocapitalize="characters" autocomplete="off" placeholder="예: KA27" value="' + (hasCode ? "" : esc(o.code || "")) + '" class="su-code"></div>';
-    root.innerHTML = '<div class="login su">' + U.compo() + '<h1>' + (first ? "반가워요" : "내 정보") + '</h1><p class="lead">' + (first ? "선생님이 수업을 맞춰 준비할 수 있게 정확히 적어 주세요." : agreed ? "바뀐 것이 있으면 고쳐 주세요." : "선생님이 수업과 상담을 맞춰 준비할 수 있게 적어 주세요.") + '</p>' +
+    root.innerHTML = '<div class="login su">' + (U.homeLogo ? U.homeLogo("big") : "") + U.compo() + '<h1>' + (first ? "반가워요" : "내 정보") + '</h1><p class="lead">' + (first ? "선생님이 수업을 맞춰 준비할 수 있게 정확히 적어 주세요." : agreed ? "바뀐 것이 있으면 고쳐 주세요." : "선생님이 수업과 상담을 맞춰 준비할 수 있게 적어 주세요.") + '</p>' +
       '<form class="card" id="su-form" novalidate>' + (hasCode ? '<p class="small muted" id="su-codeline">초대 코드 <b>' + esc(o.code) + '</b> · <a href="#" id="su-chcode">다른 코드</a></p>' : join ? codeField : "") +
       SU.formHtml(v, P) + (agreed ? "" : SU.consentHtml()) +
       '<button type="submit" class="btn primary su-go" id="su-go">' + btn + '</button>' + (o.back ? '<button type="button" class="btn su-back" id="su-back">' + (agreed ? "돌아가기" : "나중에 적을게요") + '</button>' : "") + '</form>' +

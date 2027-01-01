@@ -350,3 +350,13 @@ input[type=checkbox],input[type=radio]{accent-color:var(--primary)}
   .lv-r{grid-template-columns:74px minmax(0,1fr) auto;gap:6px 10px}
   .lv-r .d,.lv-r .why{grid-column:1/-1}
 }
+
+/* 학생 앱: 로고 = 홈페이지로 가는 버튼 */
+.lg-home{display:inline-flex;align-items:center;flex:none;min-height:46px;text-decoration:none;transition:transform .45s var(--spring)}
+.lg-home img{display:block;width:auto;height:46px}
+.lg-home:active{transform:scale(.96)}
+.topbar .wrap > .lg-home{margin:6px 0}
+.topbar .lg-cls{font-size:12px;color:var(--ink-3)}
+.login .lg-home.big{display:flex;width:fit-content;margin:0 0 22px}
+.login .lg-home.big img{width:min(250px,70vw);height:auto}
+@media (max-width:700px){.topbar .lg-cls{display:none}}

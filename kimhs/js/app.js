@@ -12,11 +12,40 @@
     return (ids || []).map(function (id) { for (var i = 0; i < classes.length; i++) if (classes[i].id === id) return classes[i].name; return id; }).join(", ");
   }
 
+  /* ---------- 로고 = 홈페이지로 가는 버튼 ---------- */
+  function homeLogo(big) {
+    return '<a class="lg-home' + (big ? ' big' : '') + '" href="index.html" aria-label="1교시 김현석 국어, 홈페이지로 가기"><img src="img/logo.webp" srcset="img/logo.webp 480w, img/logo@2x.webp 960w" sizes="' + (big ? 250 : 146) + 'px" alt="" width="480" height="153"></a>';
+  }
+  U.homeLogo = homeLogo; // 내 정보 적기 화면(signup.js)도 쓴다
+  // 아직 어디에도 저장되지 않은 답이나 글이 있는가. 스스로 저장되는 칸(약술 답, 셀프해설지, 논술 답안, 내 정보)은 뺀다
+  function unsaved() {
+    if (!me) return false;
+    if (cur && cur.type === "omr" && document.querySelector("#omr button:not([disabled])")) {
+      var at = (subs[cur.id] || {}).attempts || [], last = at[at.length - 1] || {}, n = U.itemsOf(cur, optPick).length;
+      for (var i = 0; i < n; i++) if ((answers[i] || 0) !== ((last.answers || [])[i] || 0) || (confs[i] || "") !== ((last.conf || [])[i] || "")) return true;
+    }
+    return U.$$("#root textarea, #root input").some(function (t) {
+      if (t.disabled || t.type === "hidden" || t.closest("#self, #su-form, .yin, .es-area")) return false;
+      if (t.type === "radio" || t.type === "checkbox") return t.checked && !t.defaultChecked;
+      return !!t.value.trim() && t.value !== t.defaultValue;
+    });
+  }
+  var leaveOk = 0;
+  root.addEventListener("click", function (e) {
+    var a = e.target.closest && e.target.closest("a.lg-home"); if (!a || e.metaKey || e.ctrlKey || e.shiftKey) return;
+    if (Date.now() > leaveOk && unsaved()) {
+      e.preventDefault(); leaveOk = Date.now() + 5000;
+      U.toast("보내지 않은 답이 있어요. 지우고 나가려면 로고를 한 번 더 눌러 주세요");
+    } else if (document.querySelector("#root .es-area")) { // 논술 답안은 쓰고 0.5초 뒤에 이 기기에 저장되므로 잠깐 기다렸다 나간다
+      e.preventDefault(); setTimeout(function () { location.href = a.href; }, 600);
+    }
+  });
+
   /* ---------- 로그인 ---------- */
   // 초대 링크로 온 학생: '구글로 시작하기' 한 번에 동의까지 받고, 구글 이름이 한글 실명이면 이름 화면 없이 바로 들어간다
   function renderLogin() {
     var invited = !!savedCode();
-    var h = '<div class="login">' + U.compo() + '<h1>' + (invited ? '초대받았어요' : '김현석 국어') + '</h1><p class="lead">' + (invited ? (KHS.signup.on() ? '구글로 로그인하고 내 정보를 적으면 시작해요.' : '버튼 하나면 바로 수업에 들어가요.') : '과제 · 강의 · 질문') + '</p>';
+    var h = '<div class="login">' + homeLogo("big") + U.compo() + (invited ? '<h1>초대받았어요</h1>' : '') + '<p class="lead">' + (invited ? (KHS.signup.on() ? '구글로 로그인하고 내 정보를 적으면 시작해요.' : '버튼 하나면 바로 수업에 들어가요.') : '과제 · 강의 · 질문') + '</p>';
     var gbtn = '<button class="btn primary" style="width:100%;min-height:56px;font-size:18px" id="g">구글로 시작하기</button>';
     if (invited) {
       h += U.inAppNotice() + '<div class="card" style="margin-top:16px">' + gbtn +
@@ -81,7 +110,7 @@
     var code = savedCode();
     if (!looksName(me.name)) me.name = ""; // 영어·별명은 비워 두고 실명을 쓰게 한다
     var codeField = '<div class="field"><label for="icode">초대 코드</label><input type="text" id="icode" maxlength="8" autocapitalize="characters" autocomplete="off" placeholder="예: KA27" value="' + esc(code) + '" style="text-transform:uppercase;letter-spacing:.25em;font-size:1.3rem;font-weight:700"></div>';
-    var h = '<div class="login">' + U.compo() + '<h1>' + (code ? '거의 다 됐어요' : '처음 오셨네요') + '</h1><p class="lead">' + (code ? '이름만 확인하면 시작해요.' : '선생님께 받은 초대 코드를 넣어 주세요.') + '</p>' +
+    var h = '<div class="login">' + homeLogo("big") + U.compo() + '<h1>' + (code ? '거의 다 됐어요' : '처음 오셨네요') + '</h1><p class="lead">' + (code ? '이름만 확인하면 시작해요.' : '선생님께 받은 초대 코드를 넣어 주세요.') + '</p>' +
       '<div class="card" style="margin-top:16px">' +
       (code ? '<p class="small muted" id="codeline" style="margin-bottom:12px">초대 코드 <b>' + esc(code) + '</b> 확인됨 · <a href="#" id="chcode">다른 코드</a></p><input type="hidden" id="icode" value="' + esc(code) + '">' : codeField) +
       '<div class="field"><label for="rn">이름 (실명)</label><input type="text" id="rn" value="' + esc(me.name || "") + '" autocomplete="name" placeholder="예: 홍길동"></div><p class="small muted" style="margin-top:-4px">선생님 출석부에 이 이름으로 보여요.</p>' + consentNote() +
@@ -116,12 +145,12 @@
   }
   // 초대 링크 + 버튼에서 동의 + 한글 실명 → 이름 화면을 건너뛰고 바로 들어간다. 안 맞으면 이름 화면으로
   function autoJoin() {
-    root.innerHTML = '<div class="login">' + U.compo() + '<h1>들어가는 중…</h1><p class="lead">' + esc(me.name) + ' 님, 반을 확인하고 있어요.</p></div>';
+    root.innerHTML = '<div class="login">' + homeLogo("big") + U.compo() + '<h1>들어가는 중…</h1><p class="lead">' + esc(me.name) + ' 님, 반을 확인하고 있어요.</p></div>';
     doJoin(savedCode(), me.name.trim(), consentAt(), true).catch(function (e) { renderJoin(); U.toast(joinErr(e)); });
   }
   function renderConsentGate(next) {
     if (KHS.signup.on()) return renderInfo("gate", next);
-    root.innerHTML = '<div class="login">' + U.compo() + '<h1>시작하기 전에</h1><p class="lead">학습 기록을 모아 수업을 다듬어요. 한 번만 확인해 주세요.</p>' + consentHtml() + '</div>';
+    root.innerHTML = '<div class="login">' + homeLogo("big") + U.compo() + '<h1>시작하기 전에</h1><p class="lead">학습 기록을 모아 수업을 다듬어요. 한 번만 확인해 주세요.</p>' + consentHtml() + '</div>';
     bindConsent(next);
   }
   // 카톡으로 받은 링크: app.html?a=과제 / l=강의 / m=자료 / n=공지 → 로그인 뒤 바로 그 화면으로
@@ -235,7 +264,7 @@
   function topbar() {
     var pv = me.preview ? '<div class="pvbar"><b>선생님 미리보기</b><select id="pvcls" aria-label="미리 볼 반">' + classes.map(function (c) { return '<option value="' + c.id + '"' + (me.classIds[0] === c.id ? " selected" : "") + '>' + esc(c.name) + '</option>'; }).join("") +
       '</select><span>여기서 누른 것은 저장되지 않아요</span><a href="teacher.html">선생님 화면으로</a></div>' : "";
-    return pv + '<header class="topbar"><div class="wrap"><a class="brand" href="index.html">' + U.mark() + '김현석 국어<small>' + esc(classNames(me.classIds)) + '</small></a>' +
+    return pv + '<header class="topbar"><div class="wrap">' + homeLogo() + '<small class="lg-cls">' + esc(classNames(me.classIds)) + '</small>' +
       '<span class="sp"></span><span class="who">' + esc(me.name) + '</span>' + (me.preview ? "" : '<button class="btn small" id="out">로그아웃</button>') + '</div></header>';
   }
   function loadAll() {
@@ -1820,7 +1849,7 @@
           if (/[?&]preview=1/.test(location.search)) return startPreview(u);
           if (S.mode === "demo") return renderLogin();
           // 선생님 계정으로 학생 페이지에 왔을 때: 바로 넘기지 않고 고르게 한다
-          root.innerHTML = '<div class="login">' + U.compo() + '<h1>선생님 계정이에요</h1><p class="lead">' + esc(u.email || "") + ' 로 로그인돼 있어요.</p>' +
+          root.innerHTML = '<div class="login">' + homeLogo("big") + U.compo() + '<h1>선생님 계정이에요</h1><p class="lead">' + esc(u.email || "") + ' 로 로그인돼 있어요.</p>' +
             '<div class="card" style="margin-top:16px;display:grid;gap:10px"><a class="btn primary" style="width:100%" href="teacher.html">선생님 화면으로</a>' +
             '<a class="btn" style="width:100%" href="app.html?preview=1">학생 화면 미리보기</a>' +
             '<button class="btn" style="width:100%" id="other">로그아웃하고 학생 계정으로 로그인</button>' +
@@ -1829,7 +1858,7 @@
           return;
         }
         if (u.status === "pending") return !KHS.signup.on() && savedCode() && consentAt() && looksName(u.name) ? autoJoin() : renderJoin();
-        if (u.status !== "active") { root.innerHTML = '<div class="login">' + U.compo() + '<h1>수강이 끝난 계정이에요</h1><p class="lead">다시 들으려면 선생님께 말씀해 주세요.</p><p style="text-align:center;margin-top:16px"><button class="btn" id="out">로그아웃</button></p></div>'; $("#out").onclick = function () { S.signOut(); }; return; }
+        if (u.status !== "active") { root.innerHTML = '<div class="login">' + homeLogo("big") + U.compo() + '<h1>수강이 끝난 계정이에요</h1><p class="lead">다시 들으려면 선생님께 말씀해 주세요.</p><p style="text-align:center;margin-top:16px"><button class="btn" id="out">로그아웃</button></p></div>'; $("#out").onclick = function () { S.signOut(); }; return; }
         if (!u.consentAt) return renderConsentGate(enter);
         enter();
       });
