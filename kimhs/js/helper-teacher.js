@@ -32,8 +32,8 @@
     };
     $("#hp-file").onchange = function () {
       var f = this.files[0]; if (!f) return; var r = new FileReader();
-      r.onload = function () { var k; try { k = JSON.parse(r.result); } catch (e) { k = null; } if (!k || !k.weeks || !k.classes) return U.toast("주간 안내 파일이 아니에요"); cfg.know = k; store("안내를 바꿨어요"); }; r.readAsText(f);
+      r.onload = function () { var k; try { k = JSON.parse(r.result); } catch (e) { k = null; } if (!k || !k.weeks || !k.classes) return U.toast("주간 안내 파일이 아니에요"); cfg.know = k; if (!cfg.classIds.length && !c.classes.some(function (x) { return x.helper; })) { U.toast("안내를 읽었어요. 반을 고르고 저장하면 함께 저장돼요"); return T.render(c); } store("안내를 바꿨어요"); }; r.readAsText(f);
     };
-    function store(t) { H.save(cfg).then(function () { U.toast(t); T.render(c); }, function (e) { U.toast("저장 실패: " + e.message); }); }
+    function store(t) { H.save(cfg, c.classes).then(function () { U.toast(t); T.render(c); }, function (e) { U.toast("저장 실패: " + e.message); }); }
   };
 })();

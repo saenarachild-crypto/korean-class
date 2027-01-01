@@ -1,5 +1,5 @@
 /* AI 도우미 · 화면 (ES5). 답은 helper-brain.js가 고르고, 여기서는 보여 주고 눌러 갈 곳으로 데려다준다.
-   - 설정은 settings/helper 한 장에 둔다: { on, classIds, kinds, know(주간 안내), ai:{ on, url } }. 이 문서가 없으면 도우미는 아무 데도 안 보인다.
+   - 설정은 반마다 classes/반 문서의 helper 칸에 둔다: { on, kinds, know(주간 안내를 글로), ai:{ on, url } }. 이 칸이 없는 반에는 도우미가 안 보인다.
    - 학생이 쓴 글은 화면을 닫으면 사라진다. 「선생님께 보내기」를 누른 글만 상담(messages)으로 간다.
    - AI 연결(ai.on)이 꺼져 있으면 정해 둔 답만 한다. 켜도 정해 둔 답이 먼저고, 모르는 질문만 서버 함수로 보낸다. 열쇠는 서버에만 있다. */
 (function () {
@@ -15,14 +15,25 @@
   function lsSet(k, v) { try { window.localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* 저장 불가 */ } }
 
   /* ---------- 설정과 저장 ---------- */
-  H.load = function () {
+  // 진짜 사이트에서는 반 문서(classes/반)의 helper 칸에 둔다: 수강생은 읽기만, 선생님만 고칠 수 있는 곳이라 보안 규칙을 바꾸지 않아도 된다
+  H.load = function (list) {
     if (!live()) { cfg = lsGet(KEY); return Promise.resolve(cfg); }
-    return db().collection("settings").doc("helper").get().then(function (d) { cfg = d.exists ? d.data() : null; if (cfg && typeof cfg.know === "string") cfg.know = JSON.parse(cfg.know); return cfg; }, function () { cfg = null; return null; });
+    return (list ? Promise.resolve(list) : S.listClasses()).then(function (cs) {
+      cfg = null; cs.forEach(function (c) {
+        var h = c.helper; if (!h) return;
+        if (!cfg) { var k = null; try { k = h.know ? JSON.parse(h.know) : null; } catch (e) { /* 안내 없이 */ } cfg = { on: false, classIds: [], kinds: h.kinds || {}, know: k, ai: h.ai || { on: false, url: "" } }; }
+        if (h.on) { cfg.on = true; cfg.classIds.push(c.id); }
+      }); return cfg;
+    }, function () { cfg = null; return null; });
   };
-  H.save = function (c) {
+  // list: 선생님 화면이 들고 있는 반 목록. 저장한 것을 여기에도 적어, 반 이름이나 초대 코드를 고칠 때 지워지지 않게 한다
+  H.save = function (c, list) {
     cfg = c; if (!live()) { lsSet(KEY, c); return Promise.resolve(c); }
-    var d = JSON.parse(JSON.stringify(c)); d.know = c.know ? JSON.stringify(c.know) : ""; // 겹친 목록이 있어 글로 저장한다
-    return db().collection("settings").doc("helper").set(d).then(function () { return c; });
+    var todo = (list || []).filter(function (k) { return k.helper || (c.classIds || []).indexOf(k.id) >= 0; });
+    return Promise.all(todo.map(function (k) {
+      var h = { on: (c.classIds || []).indexOf(k.id) >= 0, kinds: c.kinds || {}, know: c.know ? JSON.stringify(c.know) : "", ai: c.ai || { on: false, url: "" } };
+      return db().collection("classes").doc(k.id).update({ helper: h }).then(function () { k.helper = h; });
+    })).then(function () { return c; });
   };
   H.config = function () { return cfg; };
   H.enabledFor = function (ids) { return !!(cfg && cfg.on && (ids || []).some(function (i) { return (cfg.classIds || []).indexOf(i) >= 0; })); };

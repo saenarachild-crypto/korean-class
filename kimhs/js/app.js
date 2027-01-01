@@ -154,7 +154,7 @@
   function helpGo(t) { stopPlayer(); KHS.live.close(); tab = t; renderMain(); window.scrollTo(0, 0); }
   function loadHelper() {
     if (!KHS.helper) return null;
-    return KHS.helper.load().then(function () {
+    return KHS.helper.load(classes).then(function () {
       if (!KHS.helper.enabledFor(me.classIds)) return;
       KHS.helper.mount({ page: "app", ctx: function () { return { now: new Date(), me: me, className: classNames(me.classIds), assignments: assignments, upcoming: upcoming, subs: subs, lectures: lectures, allLecs: allLecs, views: views, materials: materials, lives: lives, liveSubs: liveSubs, stage: function (l) { return lecStage(l, views["lec_" + l.id]); } }; },
         api: { busy: helpBusy, live: openLive, tab: helpGo,
