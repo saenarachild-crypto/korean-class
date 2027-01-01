@@ -3,6 +3,7 @@
   var S = KHS.store, U = KHS.u, $ = U.$, esc = U.esc;
   var me = null, classes = [], students = [], assignments = [], allSubs = [];
   var tab = "today", selAid = null, editId = null, repClass = null, repWeek = null;
+  var infos = {}; // 학생 신상(views의 kind info)
   var lectures = [], materials = [], views = [], questions = [], faq = [], messages = [], threads = [];
   var learnEdit = null, qFilter = "open", talkUid = null, openLec = null, notices = [], nEdit = null;
   var REMIND_DEFAULT = "(이름), (과제명) 미제출이다. 얼른 해서 내라. 밀리면 끝이 없다.";
@@ -43,6 +44,8 @@
       infos = {}; r[6] = r[6].filter(function (v) { if (v.kind !== "info") return true; infos[v.uid] = v; return false; });
       views = r[6]; questions = r[7].sort(function (a, b) { return a.at < b.at ? 1 : -1; }); faq = r[8];
       messages = r[9].sort(function (a, b) { return a.at < b.at ? -1 : 1; }); threads = r[10];
+      var inf = views.filter(function (v) { return v.kind === "info"; }); // 가입 화면 쪽이 먼저 나눴으면 비어 있다
+      if (inf.length) { infos = {}; inf.forEach(function (v) { infos[v.uid] = v; }); views = views.filter(function (v) { return v.kind !== "info"; }); }
       if (!selAid || !asg(selAid)) selAid = pickDefault();
       syncJoins();
     });
@@ -61,7 +64,7 @@
       '<main class="wrap"><div class="tabs" role="tablist">' + tb("today", "오늘" + (todayCount() ? " " + todayCount() : "")) + tb("status", "과제 현황") + tb("students", "학생" + (pend ? " " + pend : "")) +
       '<button role="tab" data-t="more" aria-selected="' + (tab === "more" || isMore(tab)) + '">더보기</button></div>' + (isMore(tab) ? moreChips() : "") + body + '</main>';
     $("#out").onclick = function () { S.signOut(); };
-    U.$$(".tabs button, .more-chips button").forEach(function (b) { b.onclick = function () { tab = b.getAttribute("data-t"); editId = null; learnEdit = null; nEdit = null; pushData = null; lesEdit = null; offEdit = null; bankView = null; if (tab === "live") KHS.live.tGo(null); render(); }; });
+    U.$$(".tabs button, .more-chips button").forEach(function (b) { b.onclick = function () { tab = b.getAttribute("data-t"); editId = null; learnEdit = null; nEdit = null; pushData = null; lesEdit = null; offEdit = null; bankView = null; manage = false; if (tab === "live") KHS.live.tGo(null); render(); }; });
   }
   function openQ() { return questions.filter(function (q) { return q.status === "open"; }).length; }
   function unreadThreads() { return threads.filter(function (t) { return t.lastFrom === "student" && (!t.teacherReadAt || t.teacherReadAt < t.lastAt); }); }
@@ -126,6 +129,16 @@
     { id: "cnesN", name: "인문 논술반", academy: "", schedule: "온라인", order: 3, code: newCode() }
   ];
   function liveCtx() { return { lives: lives, keys: liveKeys, students: students, cls: cls, classBoxes: lecClassBoxes, frame: frame, reload: function () { return loadAll().then(render); } }; }
+  // 학생 한눈에 보기(js/roster.js): 오늘 챙길 학생 · 학생 명단 · 학생 한 명
+  var manage = false; // 학생 탭 안의 초대·승인·반 바꾸기 화면
+  function rosterCtx() {
+    return { students: students, classes: classes, assignments: assignments, lectures: lectures, subs: allSubs, views: views, infos: infos, questions: questions, messages: messages, threads: threads,
+      cls: cls, stu: stu, watchList: watchList, qtags: QTAGS, frame: frame, liveHtml: KHS.live.todayHtml(liveCtx()), attend: function (st) { return attOf(st, U.weeks(8)); },
+      essays: function () { var n = 0, aid = null; assignments.forEach(function (a) { if (a.type !== "essay") return; var k = targets(a).filter(function (st) { return KHS.essay.waiting(sub(a.id, st.uid)); }).length; if (k) { n += k; aid = aid || a.id; } }); return { n: n, aid: aid }; },
+      reload: function () { return loadAll().then(function () { if (tab === "today" || (tab === "students" && !manage)) { var y = window.pageYOffset; render(); window.scrollTo(0, y); } KHS.roster.refresh(rosterCtx()); }); },
+      goLive: function (id) { tab = "live"; KHS.live.tGo(id); render(); window.scrollTo(0, 0); },
+      go: function (t, o) { o = o || {}; tab = t; manage = !!o.manage; if (o.bank) bankView = o.bank; if (o.aid) selAid = o.aid; if (o.cls) { repClass = o.cls; repWeek = null; } render(); window.scrollTo(0, 0); } };
+  }
   function render() {
     KHS.live.tStop();
     if (!classes.length) {
@@ -135,6 +148,9 @@
       $("#mkc").onclick = function () { Promise.all(DEFAULT_CLASSES.map(function (c) { return S.saveClass(c); })).then(loadAll).then(render); };
       return;
     }
+    if (tab !== "students") manage = false;
+    if (KHS.roster && tab === "today") return KHS.roster.today(rosterCtx());
+    if (KHS.roster && tab === "students" && !manage) return KHS.roster.board(rosterCtx());
     if (tab === "today") return renderToday();
     if (tab === "more") return renderMore();
     if (tab === "status") return renderStatus();
@@ -1661,7 +1677,8 @@
           '<td><button class="btn small" data-save>저장</button></td></tr>';
       }).join("") + '</tbody></table></div>';
     if (S.mode === "firebase") h += '<p class="small muted" style="margin-top:10px">초대 코드를 넣은 학생은 바로 위 목록에 들어와요. 코드 없이 로그인만 한 학생은 승인 대기에 나타나요.</p>';
-    frame(h);
+    frame((KHS.roster ? '<p style="margin-bottom:12px"><button class="btn small" id="rsback">‹ 학생 명단</button></p>' : "") + h);
+    if ($("#rsback")) $("#rsback").onclick = function () { manage = false; render(); window.scrollTo(0, 0); };
     KHS.signup.teacherBind(suOpt);
     function collect(el, s) {
       s.name = el.querySelector("[data-name]").value.trim() || s.name;
